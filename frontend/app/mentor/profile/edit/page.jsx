@@ -29,10 +29,34 @@ import {
 import MentorPageShell from '../../mentor-page-shell';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
+import { mapMentorProfile } from '../mentor-profile-helpers';
+
+const EMPTY_FORM = {
+  name: '',
+  handle: '',
+  title: '',
+  organization: '',
+  location: '',
+  email: '',
+  avatarUrl: '',
+  avatarInitials: 'M',
+  avatarBg: '#0F1B2D',
+  hourlyRate: '',
+  availabilityStatus: '',
+  isAvailable: true,
+  bio: '',
+  expertiseDomains: [],
+  newDomainInput: '',
+  linkedin: '',
+  github: '',
+  twitter: '',
+  website: '',
+};
 
 export default function MentorProfileEditPage() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
+  const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const fileInputRef = useRef(null);
   const [toast, setToast] = useState('');
@@ -42,68 +66,44 @@ export default function MentorProfileEditPage() {
     setTimeout(() => setToast(''), 3000);
   };
 
-  const [formData, setFormData] = useState({
-    name: 'Dr. Sneha Roy',
-    handle: 'drsneha_tech',
-    title: 'Senior Technology Architect & Distributed Systems Specialist',
-    organization: 'Ex-Google Staff Eng • Adjunct Prof BITS Pilani',
-    location: 'Bengaluru, India (Open to Remote Globally)',
-    email: 'sneha.roy@techmentor.in',
-    avatarUrl: '',
-    avatarInitials: 'SR',
-    avatarBg: '#0F1B2D',
-    hourlyRate: '₹6,500',
-    proBonoHours: '3 hours / month for DPIIT pre-seed founders',
-    availabilityStatus: 'Accepting 2 new seed startups',
-    isAvailable: true,
-    bio: `15+ years architecting distributed transaction engines and cloud infrastructure at planetary scale. Formerly Staff Software Engineer at Google Core Systems. Currently mentoring high-growth Indian startups on transitioning from MVP hack to scalable multi-region microservices, enterprise SOC2 readiness, and engineering squad leadership.`,
-    advisoryPhilosophy: `I don't write code for you—I help founding teams build the architectural muscles to avoid expensive multi-crore technical debt before Series A. I focus on pragmatic, high-throughput architectures without premature microservice fragmentation.`,
-    expertiseDomains: [
-      'Distributed Systems & Concurrency',
-      'Cloud Infrastructure (AWS/GCP)',
-      'B2B FinTech & Transaction Scalability',
-      'Database Sharding & Read-Replicas',
-      'Engineering Leadership & Tech Hiring',
-      'SOC2 & ISO 27001 Security Readiness',
-    ],
-    newDomainInput: '',
-    linkedin: 'https://linkedin.com/in/drsneharoy',
-    github: 'https://github.com/drsneha-arch',
-    twitter: 'https://x.com/drsneha_tech',
-    website: 'https://sneharoy.tech',
-  });
+  const [formData, setFormData] = useState(EMPTY_FORM);
 
-  // Step 3c: hydrate from mentor profile + session user.
   useEffect(() => {
+    if (!user?.id) return;
     let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
         const mentor = await api.mentorProfile.me();
         if (cancelled) return;
+        const mapped = mapMentorProfile(user, mentor);
         setFormData((prev) => ({
           ...prev,
-          name: user?.display_name || prev.name,
-          handle: user?.handle || prev.handle,
-          email: user?.email || prev.email,
-          linkedin: user?.linkedin_url || prev.linkedin,
-          github: user?.github_url || prev.github,
-          twitter: user?.twitter_url || prev.twitter,
-          website: user?.website_url || prev.website,
-          title: mentor?.headline || prev.title,
-          bio: mentor?.bio || prev.bio,
-          isAvailable: mentor ? mentor.accepting_requests : prev.isAvailable,
-          availabilityStatus: mentor?.cadence || prev.availabilityStatus,
+          name: mapped.name,
+          handle: mapped.handle,
+          title: mapped.title,
+          organization: mapped.organization,
+          location: mapped.location,
+          email: mapped.email,
+          avatarUrl: mapped.avatarUrl,
+          avatarInitials: mapped.avatarInitials,
+          bio: mapped.bio,
+          isAvailable: mapped.isAvailable,
+          availabilityStatus: mapped.availabilityStatus,
           hourlyRate:
-            mentor?.hourly_fee != null
-              ? `₹${Number(mentor.hourly_fee).toLocaleString('en-IN')}`
-              : prev.hourlyRate,
-          expertiseDomains:
-            mentor && mentor.expertise.length ? mentor.expertise : prev.expertiseDomains
+            mapped.hourlyFeeRaw != null ? String(mapped.hourlyFeeRaw) : '',
+          expertiseDomains: mapped.expertise,
+          linkedin: mapped.social.linkedin,
+          github: mapped.social.github,
+          twitter: mapped.social.twitter,
+          website: mapped.social.website,
         }));
       } catch (err) {
         if (!cancelled) {
           notify(err instanceof ApiError ? err.message : 'Could not load your profile.');
         }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -155,27 +155,26 @@ export default function MentorProfileEditPage() {
     if (saving) return;
     setSaving(true);
     try {
-      // identity/socials -> users
       await api.users.updateMe({
         display_name: formData.name,
         handle: formData.handle || undefined,
+        prior_role: formData.organization || null,
+        region: formData.location || null,
         linkedin_url: formData.linkedin || null,
         github_url: formData.github || null,
         twitter_url: formData.twitter || null,
         website_url: formData.website || null,
       });
       await refreshUser();
-      // mentor profile (organization / pro-bono / advisory philosophy have
-      // no backend column yet — kept local until the schema grows, flagged).
       const feeMatch = String(formData.hourlyRate || '').replace(/[^\d.]/g, '');
       const mentorPayload = {
         headline: formData.title || null,
         bio: formData.bio || null,
         expertise: formData.expertiseDomains,
         cadence: formData.availabilityStatus || null,
-        accepting_requests: formData.isAvailable
+        accepting_requests: formData.isAvailable,
       };
-      if (feeMatch) mentorPayload.hourly_fee = Number(feeMatch);
+      if (feeMatch !== '') mentorPayload.hourly_fee = Number(feeMatch);
       await api.mentorProfile.updateMe(mentorPayload);
       notify('Mentor advisory profile updated successfully.');
       setTimeout(() => {
@@ -216,10 +215,11 @@ export default function MentorProfileEditPage() {
             <button
               type="submit"
               form="mentor-edit-form"
-              className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs"
+              disabled={saving || loading}
+              className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-60 transition shadow-xs"
             >
               <Save size={14} className="text-[#B8955A]" />
-              Save Profile
+              {saving ? 'Saving…' : 'Save Profile'}
             </button>
           </div>
         </div>
@@ -375,25 +375,13 @@ export default function MentorProfileEditPage() {
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Executive Advisory Bio
+                Executive Advisory Bio & Philosophy
               </label>
               <textarea
                 rows={4}
                 required
                 value={formData.bio}
                 onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Advisory Philosophy & Expectations for Founders
-              </label>
-              <textarea
-                rows={3}
-                value={formData.advisoryPhilosophy}
-                onChange={(e) => setFormData({ ...formData, advisoryPhilosophy: e.target.value })}
                 className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
               />
             </div>
@@ -409,10 +397,11 @@ export default function MentorProfileEditPage() {
             <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Advisory Rate (per hour)
+                  Advisory Rate (INR / hour, 0 for Pro-Bono)
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  min={0}
                   value={formData.hourlyRate}
                   onChange={(e) => setFormData({ ...formData, hourlyRate: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
@@ -421,24 +410,27 @@ export default function MentorProfileEditPage() {
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Pro-Bono Hours Allocation
+                  Accepting New Requests
                 </label>
-                <input
-                  type="text"
-                  value={formData.proBonoHours}
-                  onChange={(e) => setFormData({ ...formData, proBonoHours: e.target.value })}
+                <select
+                  value={formData.isAvailable ? 'yes' : 'no'}
+                  onChange={(e) => setFormData({ ...formData, isAvailable: e.target.value === 'yes' })}
                   className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
+                >
+                  <option value="yes">Yes — Accepting requests</option>
+                  <option value="no">No — Paused</option>
+                </select>
               </div>
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Availability Status
+                  Monthly Cadence / Availability
                 </label>
                 <input
                   type="text"
                   value={formData.availabilityStatus}
                   onChange={(e) => setFormData({ ...formData, availabilityStatus: e.target.value })}
+                  placeholder="e.g. 2–4 hours / month"
                   className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
                 />
               </div>
@@ -585,10 +577,11 @@ export default function MentorProfileEditPage() {
               </Link>
               <button
                 type="submit"
-                className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-6 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs"
+                disabled={saving || loading}
+                className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-6 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-60 transition shadow-xs"
               >
                 <Save size={14} className="text-[#B8955A]" />
-                Save Profile
+                {saving ? 'Saving…' : 'Save Profile'}
               </button>
             </div>
           </div>

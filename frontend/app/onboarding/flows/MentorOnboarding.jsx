@@ -4,9 +4,9 @@ import React, { useState, useEffect } from 'react';
 import StepProgress from '../components/StepProgress';
 import CelebrationModal from '../components/CelebrationModal';
 import { useAuth } from '@/lib/auth-context';
+import { api, ApiError } from '@/lib/api/client';
 import {
   initialStepFor,
-  saveOnboardingCompleted,
   saveOnboardingStep,
 } from '@/lib/onboarding-progress';
 import {
@@ -42,10 +42,27 @@ const ADVISORY_PILLARS = [
 
 const STAGES = ['Idea & Problem Validation', 'Prototype / Seed Stage', 'Series A Growth & Scale'];
 
+const YEARS_EXP_MAP = {
+  '5–7 years': 5,
+  '8–10 years': 8,
+  '11–15 years': 11,
+  '16+ years (Veteran Executive)': 16,
+};
+
+function yearsExpLabel(years) {
+  if (years == null) return null;
+  if (years >= 16) return '16+ years (Veteran Executive)';
+  if (years >= 11) return '11–15 years';
+  if (years >= 8) return '8–10 years';
+  return '5–7 years';
+}
+
 export default function MentorOnboarding() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [step, setStep] = useState(() => initialStepFor(user, STEPS));
   const [showCelebration, setShowCelebration] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
 
   const [formData, setFormData] = useState({
     fullName: '',
@@ -69,11 +86,55 @@ export default function MentorOnboarding() {
   });
 
   useEffect(() => {
+    let draft = {};
     try {
       const saved = localStorage.getItem('forma_onboarding_mentor');
-      if (saved) setFormData((prev) => ({ ...prev, ...JSON.parse(saved) }));
+      if (saved) draft = JSON.parse(saved);
     } catch {}
-  }, []);
+
+    let cancelled = false;
+    (async () => {
+      let mentor = null;
+      try {
+        mentor = await api.mentorProfile.me();
+      } catch {
+        // Best-effort prefill; user may not have a mentor_profiles row yet.
+      }
+      if (cancelled) return;
+      setFormData((prev) => ({
+        ...prev,
+        fullName: draft.fullName ?? user?.display_name ?? prev.fullName,
+        currentCompany: draft.currentCompany ?? user?.prior_role ?? prev.currentCompany,
+        city: draft.city ?? user?.region ?? prev.city,
+        linkedin: draft.linkedin ?? user?.linkedin_url ?? prev.linkedin,
+        headline: draft.headline ?? mentor?.headline ?? prev.headline,
+        philosophy: draft.philosophy ?? mentor?.bio ?? prev.philosophy,
+        expertise:
+          draft.expertise?.length
+            ? draft.expertise
+            : mentor?.expertise?.length
+              ? mentor.expertise
+              : prev.expertise,
+        sectors:
+          draft.sectors?.length
+            ? draft.sectors
+            : mentor?.sectors?.length
+              ? mentor.sectors
+              : prev.sectors,
+        yearsExp:
+          draft.yearsExp ?? yearsExpLabel(mentor?.years_experience) ?? prev.yearsExp,
+        hoursPerMonth: draft.hoursPerMonth ?? mentor?.cadence ?? prev.hoursPerMonth,
+        ...(draft.targetStages ? { targetStages: draft.targetStages } : {}),
+        ...(draft.formats ? { formats: draft.formats } : {}),
+        ...(draft.compModel ? { compModel: draft.compModel } : {}),
+        ...(draft.calendarUrl ? { calendarUrl: draft.calendarUrl } : {}),
+        ...(typeof draft.acceptTerms === 'boolean' ? { acceptTerms: draft.acceptTerms } : {}),
+      }));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.id, user?.display_name, user?.prior_role, user?.region, user?.linkedin_url]);
 
   useEffect(() => {
     try {
@@ -96,15 +157,51 @@ export default function MentorOnboarding() {
     });
   };
 
-  const handleNext = (e) => {
+  const handleNext = async (e) => {
     e.preventDefault();
+    if (saving) return;
+    setError('');
     if (step < STEPS.length) {
       setStep((prev) => prev + 1);
       saveOnboardingStep(STEPS[step].id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      saveOnboardingCompleted();
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await api.users.updateMe({
+        display_name: formData.fullName.trim() || undefined,
+        prior_role: formData.currentCompany.trim() || null,
+        region: formData.city.trim() || null,
+        linkedin_url: formData.linkedin.trim() || null,
+        onboarding_step: 'completed',
+      });
+      const mentorPayload = {
+        headline: formData.headline.trim() || null,
+        bio: formData.philosophy.trim() || null,
+        expertise: formData.expertise,
+        sectors: formData.sectors,
+        years_experience: YEARS_EXP_MAP[formData.yearsExp] ?? null,
+        cadence: formData.hoursPerMonth || null,
+      };
+      if (formData.compModel.startsWith('Pro-Bono')) {
+        mentorPayload.hourly_fee = 0;
+      }
+      await api.mentorProfile.updateMe(mentorPayload);
+      await refreshUser();
+      try {
+        localStorage.removeItem('forma_onboarding_mentor');
+      } catch {}
       setShowCelebration(true);
+    } catch (err) {
+      setError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not save your mentor profile. Please try again.'
+      );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -450,6 +547,11 @@ export default function MentorOnboarding() {
           )}
 
           {/* Actions */}
+          {error && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+              {error}
+            </div>
+          )}
           <div className="flex items-center justify-between border-t border-[#E5E1D8] pt-5">
             {step > 1 ? (
               <button
@@ -465,9 +567,14 @@ export default function MentorOnboarding() {
 
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0F1B2D] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1A2E4C] transition"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0F1B2D] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1A2E4C] disabled:opacity-60 transition"
             >
-              {step === STEPS.length ? 'Activate Mentor Profile' : 'Continue'}
+              {saving
+                ? 'Saving…'
+                : step === STEPS.length
+                  ? 'Activate Mentor Profile'
+                  : 'Continue'}
               <ArrowRight size={14} />
             </button>
           </div>
