@@ -25,6 +25,7 @@ import MentorPageShell from '../mentor-page-shell';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
 import { mapMentorProfile } from './mentor-profile-helpers';
+import WeeklyAvailabilitySection from './weekly-availability';
 
 const ADVISED_STATUSES = new Set(['active', 'paused', 'completed']);
 
@@ -80,6 +81,14 @@ export default function MentorProfilePage() {
     setLoadStatus('loading');
     hydrate(user);
   };
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('tab') === 'availability' || window.location.hash === '#availability') {
+      setActiveTab('availability');
+    }
+  }, []);
 
   useEffect(() => {
     if (user?.id) {
@@ -262,12 +271,13 @@ export default function MentorProfilePage() {
                   >
                     {profile.availabilityStatus || 'Cadence not configured'}
                   </p>
-                  <Link
-                    href="/mentor/sessions"
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('availability')}
                     className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-[#0F1B2D] hover:underline"
                   >
-                    Manage calendar slots →
-                  </Link>
+                    Manage Availability Slots →
+                  </button>
                 </div>
               </div>
             </div>
@@ -306,6 +316,7 @@ export default function MentorProfilePage() {
           <div className="mt-6 flex overflow-x-auto border-b border-[#E5E1D8] text-xs font-semibold">
             {[
               { id: 'overview', label: 'Overview & Philosophy' },
+              { id: 'availability', label: 'Availability Slots' },
               { id: 'expertise', label: 'Domain Expertise' },
               { id: 'startups', label: 'Advised Startups & Reviews' },
               { id: 'credentials', label: 'Background & Details' },
@@ -442,7 +453,12 @@ export default function MentorProfilePage() {
             </div>
           )}
 
-          {/* Tab 2: Domain Expertise */}
+          {/* Tab 2: Availability Slots */}
+          {activeTab === 'availability' && (
+            <WeeklyAvailabilitySection notify={notify} />
+          )}
+
+          {/* Tab 3: Domain Expertise */}
           {activeTab === 'expertise' && (
             <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
               <h3 className="font-serif text-base font-bold text-[#0F1B2D] mb-4 flex items-center gap-2">
