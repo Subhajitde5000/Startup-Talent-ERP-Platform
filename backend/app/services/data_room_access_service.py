@@ -518,14 +518,24 @@ async def list_public_documents(
     slug: str | None = None,
     org_id: uuid.UUID | None = None,
     user: User | None = None,
+    identifier: str | None = None,
     limit: int = 20,
     offset: int = 0,
 ) -> Page[PublicDocumentRead]:
     """List documents with visibility='public' for a startup profile."""
-    if org_id is not None:
+    if identifier is not None:
+        assert user is not None
+        from app.services import discovery_service
+
+        detail = await discovery_service.get_startup(db, user, identifier)
+        if detail is None:
+            raise not_found("Startup not found.")
+        target_org_id = detail.id
+    elif org_id is not None:
         assert user is not None
         org = await organization_service.startup_org_or_404(db, org_id)
         await organization_service.require_membership(db, org.id, user)
+        target_org_id = org.id
     else:
         assert slug is not None
         row = (
@@ -541,11 +551,13 @@ async def list_public_documents(
         ).one_or_none()
         if row is None:
             raise not_found("Startup not found.")
-        org = row[0]
+        target_org_id = row[0].id
 
     room = (
         await db.execute(
-            select(DataRoom).where(DataRoom.org_id == org.id, DataRoom.is_active.is_(True))
+            select(DataRoom).where(
+                DataRoom.org_id == target_org_id, DataRoom.is_active.is_(True)
+            )
         )
     ).scalar_one_or_none()
     if room is None:
@@ -582,26 +594,42 @@ async def public_content(
     db: AsyncSession,
     document_id: uuid.UUID,
     storage: Storage,
+    *,
+    identifier: str | None = None,
+    user: User | None = None,
 ) -> tuple[bytes, str]:
-    """Stream bytes for a document marked visibility='public' on a public startup profile."""
-    row = (
-        await db.execute(
-            select(DataRoomDocument, DataRoom, Organization)
-            .join(DataRoomFolder, DataRoomFolder.id == DataRoomDocument.folder_id)
-            .join(DataRoom, DataRoom.id == DataRoomFolder.data_room_id)
-            .join(Organization, Organization.id == DataRoom.org_id)
-            .join(StartupProfile, StartupProfile.org_id == Organization.id)
-            .where(
-                DataRoomDocument.id == document_id,
-                DataRoomDocument.deleted_at.is_(None),
-                DataRoomDocument.visibility == "public",
-                DataRoomFolder.deleted_at.is_(None),
-                DataRoom.is_active.is_(True),
-                Organization.deleted_at.is_(None),
-                StartupProfile.profile_visibility == ProfileVisibility.public,
-            )
+    """Stream bytes for a document marked visibility='public'."""
+    expected_org_id: uuid.UUID | None = None
+    if identifier is not None:
+        assert user is not None
+        from app.services import discovery_service
+
+        detail = await discovery_service.get_startup(db, user, identifier)
+        if detail is None:
+            raise not_found("Document not found.")
+        expected_org_id = detail.id
+
+    query = (
+        select(DataRoomDocument, DataRoom, Organization)
+        .join(DataRoomFolder, DataRoomFolder.id == DataRoomDocument.folder_id)
+        .join(DataRoom, DataRoom.id == DataRoomFolder.data_room_id)
+        .join(Organization, Organization.id == DataRoom.org_id)
+        .join(StartupProfile, StartupProfile.org_id == Organization.id)
+        .where(
+            DataRoomDocument.id == document_id,
+            DataRoomDocument.deleted_at.is_(None),
+            DataRoomDocument.visibility == "public",
+            DataRoomFolder.deleted_at.is_(None),
+            DataRoom.is_active.is_(True),
+            Organization.deleted_at.is_(None),
         )
-    ).one_or_none()
+    )
+    if expected_org_id is not None:
+        query = query.where(Organization.id == expected_org_id)
+    else:
+        query = query.where(StartupProfile.profile_visibility == ProfileVisibility.public)
+
+    row = (await db.execute(query)).one_or_none()
     if row is None:
         raise not_found("Document not found.")
     doc, _room, org = row

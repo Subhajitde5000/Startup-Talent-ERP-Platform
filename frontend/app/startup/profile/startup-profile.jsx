@@ -7,7 +7,7 @@ import {api, ApiError, fileFieldErrors} from '@/lib/api/client';
 import FileUploadControl from '@/components/files/FileUploadControl';
 import PrivateFileImage from '@/components/files/PrivateFileImage';
 import OrganizationFiles from '@/components/files/OrganizationFiles';
-import { Preview, buttonClass, date as formatDocDate, usePrivatePreview } from '@/components/data-room/shared';
+import { PublicDocumentsPanel } from '@/components/data-room/shared';
 import {
   Users,Search,Bell,ChevronDown,Check,ArrowUpRight,ArrowRight,Plus,
   LockKeyhole,CheckCircle2,Globe,MapPin,CalendarDays,FileText,
@@ -43,72 +43,20 @@ const VISIBILITY_OPTIONS = [
 ];
 
 function PublicDocumentsPreview({orgId}) {
-  const [docs, setDocs] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [selected, setSelected] = useState(null);
-
-  useEffect(() => {
-    if (!orgId) return;
-    const ctrl = new AbortController();
-    setLoading(true);
-    api.dataRooms
-      .orgPublicDocuments(orgId, {limit: 20}, ctrl.signal)
-      .then((res) => {
-        if (!ctrl.signal.aborted) setDocs(res.items || []);
-      })
-      .catch(() => {
-        if (!ctrl.signal.aborted) setDocs([]);
-      })
-      .finally(() => {
-        if (!ctrl.signal.aborted) setLoading(false);
-      });
-    return () => ctrl.abort();
-  }, [orgId]);
-
-  const loadPreview = useCallback(
-    (signal) => api.dataRooms.content(selected.id, undefined, signal),
-    [selected]
+  const loadList = useCallback(
+    (signal) => api.dataRooms.orgPublicDocuments(orgId, {limit: 20}, signal),
+    [orgId]
   );
-  const preview = usePrivatePreview(selected ? loadPreview : null);
-
-  if (loading) return <p className="text-sm text-[#4A5568]">Loading public documents…</p>;
-  if (!docs.length) {
-    return (
-      <p className="text-sm text-[#4A5568]">
-        No public documents shared yet. Documents placed in the Public folder of your Data Room appear here.
-      </p>
-    );
-  }
+  const loadContent = useCallback(
+    (docId, signal) => api.dataRooms.content(docId, undefined, signal),
+    []
+  );
   return (
-    <div className="space-y-3">
-      {docs.map((doc) => (
-        <div key={doc.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E1D8] p-3 text-xs">
-          <div>
-            <p className="font-semibold text-[#0F1B2D] flex items-center gap-1.5">
-              <FileText size={14} className="text-[#806236]" />
-              {doc.name}
-            </p>
-            <p className="text-[11px] text-[#4A5568] mt-0.5">
-              {doc.version} · Updated {formatDocDate(doc.updated_at)}
-            </p>
-          </div>
-          <button type="button" className={buttonClass} onClick={() => setSelected(doc)}>
-            Preview
-          </button>
-        </div>
-      ))}
-      {selected && (
-        <div className="mt-4 border-t border-[#E5E1D8] pt-4">
-          <div className="mb-2 flex items-center justify-between">
-            <b className="text-xs text-[#0F1B2D]">{selected.name}</b>
-            <button type="button" className={buttonClass} onClick={() => setSelected(null)}>
-              Close preview
-            </button>
-          </div>
-          <Preview preview={preview} title={selected.name} />
-        </div>
-      )}
-    </div>
+    <PublicDocumentsPanel
+      loadList={loadList}
+      loadContent={loadContent}
+      emptyHint="No public documents shared yet. Documents placed in the Public folder of your Data Room appear here."
+    />
   );
 }
 

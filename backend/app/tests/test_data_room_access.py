@@ -745,7 +745,7 @@ async def test_public_folder_and_public_documents_visibility_and_hide(client, wo
     assert public_folder is not None
 
     # Create a public document in the Public folder.
-    f_res = await upload_ready(client, w["owner"], w["org"]["id"], "pitch_deck", "public-deck.pdf")
+    f_res = await uploaded(client, w["owner"], w["org"]["id"])
     created = await client.post(
         w["base"] + "/documents",
         headers=w["owner"]["headers"],
@@ -798,7 +798,20 @@ async def test_public_folder_and_public_documents_visibility_and_hide(client, wo
 
     pub_bytes = await client.get(f"/api/v1/public/data-room-documents/{doc_id}/content")
     assert pub_bytes.status_code == 200
-    assert pub_bytes.content == b"%PDF-1.4\n%test\n"
+    assert pub_bytes.content == PDF
+
+    # Signed-in investor can also list and read the public document via /startups/{id}/public-documents.
+    inv = await _signup_verified(client, "inv-pub@test.dev", role="investor")
+    inv_list = await client.get(
+        f"/api/v1/startups/{w['org']['id']}/public-documents", headers=inv["headers"]
+    )
+    assert inv_list.status_code == 200
+    assert [d["id"] for d in inv_list.json()["items"]] == [doc_id]
+    inv_bytes = await client.get(
+        f"/api/v1/startups/{w['org']['id']}/public-documents/{doc_id}/content",
+        headers=inv["headers"],
+    )
+    assert inv_bytes.status_code == 200 and inv_bytes.content == PDF
 
     # Hide the document (visibility='private') -> immediately hidden from both endpoints.
     hide = await client.patch(

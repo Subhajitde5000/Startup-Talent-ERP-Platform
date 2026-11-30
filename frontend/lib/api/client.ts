@@ -1353,6 +1353,10 @@ export const api = {
       apiRequest<RoomPage<PublicDocumentRead>>(`/public/startups/${encodeURIComponent(slug)}/documents`, { auth: false, query, signal }),
     publicContent: (documentId: string, signal?: AbortSignal) =>
       apiRequest<Blob>(`/public/data-room-documents/${documentId}/content`, { auth: false, responseType: "blob", signal }),
+    startupPublicDocuments: (identifier: string, query: RoomQuery = {}, signal?: AbortSignal) =>
+      apiRequest<RoomPage<PublicDocumentRead>>(`/startups/${encodeURIComponent(identifier)}/public-documents`, { query, signal }),
+    startupPublicContent: (identifier: string, documentId: string, signal?: AbortSignal) =>
+      apiRequest<Blob>(`/startups/${encodeURIComponent(identifier)}/public-documents/${documentId}/content`, { responseType: "blob", signal }),
     versions: (orgId: string, id: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<VersionRead>>(`${roomPath(orgId)}/documents/${id}/versions`, { query, signal }),
     addVersion: (orgId: string, id: string, fileId: string) => apiRequest<VersionRead>(`${roomPath(orgId)}/documents/${id}/versions`, { body: { file_id: fileId } }),
     views: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<ViewRead>>(`${roomPath(orgId)}/document-views`, { query, signal }),

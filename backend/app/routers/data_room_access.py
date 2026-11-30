@@ -385,3 +385,39 @@ async def public_document_content(
 ) -> Response:
     data, mime = await service.public_content(db, document_id, storage)
     return private_bytes(data, mime)
+
+
+@router.get(
+    "/startups/{identifier}/public-documents",
+    response_model=Page[PublicDocumentRead],
+    summary="List public data-room documents for a discoverable startup",
+)
+async def startup_public_documents(
+    identifier: str,
+    db: DB,
+    user: Actor,
+    limit: Limit = 20,
+    offset: Offset = 0,
+):
+    return await service.list_public_documents(
+        db, identifier=identifier, user=user, limit=limit, offset=offset
+    )
+
+
+@router.get(
+    "/startups/{identifier}/public-documents/{document_id}/content",
+    response_class=Response,
+    summary="Retrieve bytes of a public data-room document for a discoverable startup",
+    responses={200: {"content": {"application/pdf": {}, "application/octet-stream": {}}}},
+)
+async def startup_public_document_content(
+    identifier: str,
+    document_id: uuid.UUID,
+    db: DB,
+    user: Actor,
+    storage: Store,
+) -> Response:
+    data, mime = await service.public_content(
+        db, document_id, storage, identifier=identifier, user=user
+    )
+    return private_bytes(data, mime)
