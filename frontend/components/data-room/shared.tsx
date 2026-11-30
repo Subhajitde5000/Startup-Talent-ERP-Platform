@@ -96,7 +96,11 @@ export function usePrivatePreview(load: ((signal: AbortSignal) => Promise<Blob>)
     const controller = new AbortController(); let objectUrl = '';
     setUrl(''); setMime(''); setError(''); setLoading(!!load);
     if (load) load(controller.signal).then(blob => {
-      if (!controller.signal.aborted) { objectUrl = URL.createObjectURL(blob); setUrl(objectUrl); setMime(blob.type); }
+      if (!controller.signal.aborted) {
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+        setMime((blob.type || '').split(';')[0].trim().toLowerCase());
+      }
     }).catch(error => { if (!controller.signal.aborted) setError(message(error)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [load]);
@@ -106,8 +110,21 @@ export function Preview({ preview, title }: { preview: ReturnType<typeof usePriv
   if (preview.loading) return <LoadingBlock label="Retrieving protected content…" rows={1} />;
   if (preview.error) return <ErrorBlock message={preview.error} />;
   if (!preview.url) return <EmptyBlock title="Select a document to preview" />;
+  const isPdf = preview.mime === 'application/pdf';
+  const isImage = preview.mime.startsWith('image/');
+  const isText = preview.mime.startsWith('text/');
   return <div className="space-y-3"><p className="text-xs text-[#4A5568]">Confidential. This retrieval is audited. Authorized recipients can save or capture content; this is not DRM.</p>
-    {preview.mime === 'application/pdf' || preview.mime.startsWith('image/') || preview.mime === 'text/plain' ? <iframe title={title} src={preview.url} sandbox="allow-same-origin" referrerPolicy="no-referrer" className="h-[480px] w-full rounded-xl border bg-[#F4F1EA]" /> : <EmptyBlock title="Inline preview is unavailable for this file type" hint="Use the authorized file link to open it in a compatible application." />}
+    {isPdf ? (
+      <object data={preview.url} type="application/pdf" aria-label={title} className="h-[520px] w-full rounded-xl border bg-[#F4F1EA]">
+        <iframe title={title} src={preview.url} className="h-[520px] w-full rounded-xl border bg-[#F4F1EA]" />
+      </object>
+    ) : isImage ? (
+      <img src={preview.url} alt={title} className="max-h-[520px] w-full rounded-xl border bg-[#F4F1EA] object-contain" />
+    ) : isText ? (
+      <iframe title={title} src={preview.url} sandbox="allow-same-origin" referrerPolicy="no-referrer" className="h-[480px] w-full rounded-xl border bg-[#F4F1EA]" />
+    ) : (
+      <EmptyBlock title="Inline preview is unavailable for this file type" hint="Use the authorized file link to open it in a compatible application." />
+    )}
     <a href={preview.url} download={title} className={buttonClass}>Open / save authorized file</a>
   </div>;
 }
