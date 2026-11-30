@@ -640,3 +640,18 @@ async def public_content(
     doc.view_count += 1
     await db.commit()
     return data, file.mime_type
+
+
+async def startup_nda_content(
+    db: AsyncSession, user: User, org_id: uuid.UUID, storage: Storage
+) -> tuple[bytes, str]:
+    """Stream bytes of the startup's configured NDA policy PDF for its members."""
+    await core.startup_access(db, user, org_id)
+    room = await core.room_for_org(db, org_id)
+    if not room.nda_file_id:
+        raise not_found("NDA not found.")
+    file = await db.get(File, room.nda_file_id)
+    if file is None or file.owner_org_id != room.org_id:
+        raise not_found("NDA not found.")
+    data = await read_bytes(storage, file)
+    return data, file.mime_type

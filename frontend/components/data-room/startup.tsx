@@ -36,11 +36,22 @@ function RoomWorkspace({ org, requests }: { org: OrganizationRead; requests: boo
         // Ignore if concurrent creation or rate limit; user can still create manually.
       }
     }
-    return { room, folders };
+    let ndaFile: FileRead | null = null;
+    if (room.nda_file_id) {
+      try { ndaFile = await api.files.get(room.nda_file_id, signal); } catch { /* ignore */ }
+    }
+    return { room, folders, ndaFile };
   }, [org.id, manage]));
   const [form, setForm] = useState<FormSpec | null>(null);
   const [folderId, setFolderId] = useState('');
-  const room = resource.data?.room, folders = resource.data?.folders ?? [];
+  const [showNdaPreview, setShowNdaPreview] = useState(false);
+  const room = resource.data?.room, folders = resource.data?.folders ?? [], ndaFile = resource.data?.ndaFile ?? null;
+  const loadNdaPreview = useCallback(
+    (signal: AbortSignal) => api.dataRooms.ndaContent(org.id, signal),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [org.id, ndaFile?.id]
+  );
+  const ndaPreview = usePrivatePreview(showNdaPreview && ndaFile ? loadNdaPreview : null);
   useEffect(() => {
     if (resource.data && !resource.data.folders.some(f => f.id === folderId)) setFolderId(resource.data.folders[0]?.id ?? '');
   }, [resource.data, folderId]);
@@ -59,7 +70,41 @@ function RoomWorkspace({ org, requests }: { org: OrganizationRead; requests: boo
       manage ? <AccessRequests org={org} room={room} folders={folders} /> : <EmptyBlock title="Owner or administrator access required" hint="Members and viewers cannot manage investor grants or read the audit log." />
     ) : <>
       <div className="mb-5 rounded-xl border border-[#E5E1D8] bg-white p-4"><div className="flex flex-wrap items-center justify-between gap-3"><div><b className="text-sm">{room.name} · {room.is_active ? 'Active' : 'Inactive'}</b><p className="mt-1 text-xs text-[#4A5568]">{room.nda_required ? (room.nda_file_id ? 'NDA required for new approvals' : 'Configure a ready legal PDF before approving access') : 'NDA not required for new approvals'} · Completeness checklist unavailable</p></div><div className="flex gap-2">{manage && <button className={buttonClass} onClick={() => setForm({ title: 'Data room settings', fields: [{ name: 'name', label: 'Room name', value: room.name, required: true, maxLength: 200 }, { name: 'is_active', label: 'Room is active', type: 'checkbox', value: room.is_active }, { name: 'nda_required', label: 'Require NDA for new approvals', type: 'checkbox', value: room.nda_required }], hint: 'Policy changes do not alter existing grants. Upload a legal PDF below to replace the policy agreement.', save: values => api.dataRooms.save(org.id, { name: String(values.name), is_active: !!values.is_active, nda_required: !!values.nda_required }) })}>Settings</button>}<Link className={buttonClass} href="/startup/data-room/requests">Access requests</Link></div></div>
-        {manage && <div className="mt-3 border-t pt-3"><FileUploadControl orgId={org.id} kind="legal" label={room.nda_file_id ? 'Replace NDA policy PDF' : 'Upload NDA policy PDF'} onReady={async file => { await api.dataRooms.save(org.id, { nda_file_id: file.id }); resource.reload(); }} /><p className="mt-1 text-[11px] text-[#4A5568]">Only ready, clean legal PDFs are accepted as NDA policies. Existing approved agreements remain pinned.</p></div>}
+        {(ndaFile || manage) && (
+          <div className="mt-3 space-y-3 border-t pt-3">
+            {ndaFile && (
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs">
+                <div className="min-w-0">
+                  <p className="flex items-center gap-1.5 font-semibold text-[#0F1B2D]">
+                    <FileText size={14} className="shrink-0 text-[#806236]" />
+                    <span className="truncate">{ndaFile.file_name}</span>
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#4A5568]">
+                    Current NDA policy · {(ndaFile.byte_size / 1024).toFixed(1)} KB · Uploaded {date(ndaFile.created_at)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={buttonClass}
+                  onClick={() => setShowNdaPreview((v) => !v)}
+                >
+                  {showNdaPreview ? 'Close preview' : 'Preview NDA'}
+                </button>
+              </div>
+            )}
+            {showNdaPreview && ndaFile && (
+              <div className="rounded-xl border border-[#E5E1D8] bg-white p-4">
+                <Preview preview={ndaPreview} title={ndaFile.file_name} />
+              </div>
+            )}
+            {manage && (
+              <>
+                <FileUploadControl orgId={org.id} kind="legal" label={room.nda_file_id ? 'Replace NDA policy PDF' : 'Upload NDA policy PDF'} onReady={async file => { await api.dataRooms.save(org.id, { nda_file_id: file.id }); resource.reload(); }} />
+                <p className="text-[11px] text-[#4A5568]">Only ready, clean legal PDFs are accepted as NDA policies. Existing approved agreements remain pinned.</p>
+              </>
+            )}
+          </div>
+        )}
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-4"><aside className="rounded-xl border border-[#E5E1D8] bg-white p-4"><h2 className="mb-3 text-sm font-semibold">Folders</h2>
         {folders.length === 0 && <p className="text-xs text-[#4A5568]">No folders yet.</p>}{folders.map(folder => <div key={folder.id} className="mb-2"><button className={`flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left text-xs ${folder.id === folderId ? 'bg-[#F3EBDD] font-semibold text-[#806236]' : 'hover:bg-[#FAF8F4]'}`} onClick={() => setFolderId(folder.id)}><Folder size={15} />{folder.name}{folder.parent_id && <small className="ml-auto">Nested</small>}</button>{manage && folder.id === folderId && <div className="flex gap-3 pl-3 text-[11px]"><button onClick={() => editFolder(folder)}>Edit / move</button><button onClick={() => setForm({ title: 'Delete empty folder?', hint: 'Folders containing documents or child folders cannot be deleted.', save: () => api.dataRooms.deleteFolder(org.id, folder.id) })}>Delete</button></div>}</div>)}{manage && <button className={buttonClass} onClick={() => editFolder()}>+ New folder</button>}

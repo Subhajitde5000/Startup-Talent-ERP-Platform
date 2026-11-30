@@ -356,6 +356,22 @@ async def public_startup_documents(
 
 
 @router.get(
+    S + "/nda-content",
+    response_class=Response,
+    summary="Retrieve bytes of the startup's configured NDA policy PDF",
+    responses={200: {"content": {"application/pdf": {}, "application/octet-stream": {}}}},
+)
+async def startup_nda_content(
+    org_id: uuid.UUID,
+    db: DB,
+    user: Actor,
+    storage: Store,
+) -> Response:
+    data, mime = await service.startup_nda_content(db, user, org_id, storage)
+    return private_bytes(data, mime)
+
+
+@router.get(
     S + "/public-documents",
     response_model=Page[PublicDocumentRead],
     summary="List public data-room documents for member profile preview",

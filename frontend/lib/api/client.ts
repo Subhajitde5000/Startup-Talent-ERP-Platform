@@ -1347,6 +1347,8 @@ export const api = {
     createDocument: (orgId: string, body: DocumentCreate) => apiRequest<DocumentRead>(`${roomPath(orgId)}/documents`, { body }),
     updateDocument: (orgId: string, id: string, body: DocumentUpdate) => apiRequest<DocumentRead>(`${roomPath(orgId)}/documents/${id}`, { method: "PATCH", body }),
     deleteDocument: (orgId: string, id: string) => apiRequest<void>(`${roomPath(orgId)}/documents/${id}`, { method: "DELETE" }),
+    ndaContent: (orgId: string, signal?: AbortSignal) =>
+      apiRequest<Blob>(`${roomPath(orgId)}/nda-content`, { responseType: "blob", signal }),
     orgPublicDocuments: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) =>
       apiRequest<RoomPage<PublicDocumentRead>>(`${roomPath(orgId)}/public-documents`, { query, signal }),
     publicDocuments: (slug: string, query: RoomQuery = {}, signal?: AbortSignal) =>
