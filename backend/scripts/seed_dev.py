@@ -29,6 +29,7 @@ import uuid
 from datetime import UTC, date, datetime, time, timedelta
 from decimal import Decimal
 from pathlib import Path
+from typing import Any
 
 # Allow `python scripts/seed_dev.py` from backend/ without installing the pkg.
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -3522,6 +3523,491 @@ async def seed_step7lm(db: AsyncSession, candidate: User) -> None:
             db.add(JobAlert(id=alert_id, user_id=candidate.id, title=title, criteria=criteria, frequency=frequency))
     await db.commit()
 
+# Step 10a: the 11 demo spaces from the frontend's community-data.js (dev
+# seed only; the migration never inserts rows). Display numbers from the mock
+# (memberCount, answeredRate) are deliberately NOT seeded: member_count is
+# derived from real membership rows. "poll" stays in allowed_post_types as the
+# UI lists it; posting polls is rejected in 10b (D6).
+STEP10A_SPACES: list[dict[str, Any]] = [
+    {
+        "slug": "ask-community",
+        "name": "Ask the Community",
+        "category": "open",
+        "description": "Practical questions about running, financing, scaling, and compliance for Indian "
+        "startups.",
+        "rules": [
+            "Include what you have already tried and your business context.",
+            "Mark the most accurate response as the Accepted Answer.",
+            "No confidential terms, data room credentials, or personal contact info.",
+        ],
+        "audience": "All verified members",
+        "allowed_roles": [],
+        "allowed_post_types": ["question", "discussion", "poll"],
+        "anonymous_allowed": False,
+        "icon": "HelpCircle",
+        "display_order": 10,
+    },
+    {
+        "slug": "product-tech",
+        "name": "Product & Engineering",
+        "category": "open",
+        "description": "System architecture, Next.js, cloud infra optimization, databases, and tech "
+        "benchmarks.",
+        "rules": [
+            "Include benchmarks, tech stack details, and code snippets where relevant.",
+            "Constructive peer architectural reviews only.",
+        ],
+        "audience": "All verified members",
+        "allowed_roles": [],
+        "allowed_post_types": ["question", "discussion", "resource", "poll"],
+        "anonymous_allowed": False,
+        "icon": "Layers",
+        "display_order": 20,
+    },
+    {
+        "slug": "fundraising-basics",
+        "name": "Fundraising & Finance",
+        "category": "open",
+        "description": "Educational discussions on i-SAFEs, CCDs, cap tables, diligence readiness, and "
+        "DPIIT tax exemptions.",
+        "rules": [
+            'Strictly educational: zero public solicitations or "invest in my startup" pitches.',
+            "No sharing of confidential cap tables or unannounced term sheets.",
+        ],
+        "audience": "All verified members",
+        "allowed_roles": [],
+        "allowed_post_types": ["question", "discussion", "resource", "poll"],
+        "anonymous_allowed": False,
+        "icon": "TrendingUp",
+        "display_order": 30,
+    },
+    {
+        "slug": "hiring-careers",
+        "name": "Hiring & Culture",
+        "category": "open",
+        "description": "Compensation benchmarks in India, ESOP grant mechanics, hiring pipelines, and "
+        "workplace questions.",
+        "rules": [
+            "Hiring posts must reference verified platform listings.",
+            "No employer defamation or public salary leaks of identifiable persons.",
+        ],
+        "audience": "All verified members",
+        "allowed_roles": [],
+        "allowed_post_types": ["question", "discussion", "resource", "looking_for", "poll"],
+        "anonymous_allowed": True,
+        "icon": "Users",
+        "display_order": 40,
+    },
+    {
+        "slug": "wins-milestones",
+        "name": "Wins & Milestones",
+        "category": "open",
+        "description": "Celebrate startup launches, first 100 customers, revenue milestones, and "
+        "breakthrough hires.",
+        "rules": [
+            "Celebrate traction and genuine wins with lessons learned for other founders.",
+            "No stealth fundraising pitches dressed up as milestones.",
+        ],
+        "audience": "All verified members",
+        "allowed_roles": [],
+        "allowed_post_types": ["milestone", "discussion"],
+        "anonymous_allowed": False,
+        "icon": "Sparkles",
+        "display_order": 50,
+    },
+    {
+        "slug": "tools-stack",
+        "name": "Tools, SaaS & Stack",
+        "category": "open",
+        "description": "Tool recommendations, cloud infrastructure discounts, Indian banking/GST "
+        "software reviews.",
+        "rules": [
+            "Mandatory relationship disclosure if you are affiliated with the tool provider."
+        ],
+        "audience": "All verified members",
+        "allowed_roles": [],
+        "allowed_post_types": ["question", "discussion", "resource", "poll"],
+        "anonymous_allowed": False,
+        "icon": "Compass",
+        "display_order": 60,
+    },
+    {
+        "slug": "founders-lounge",
+        "name": "Founders Lounge",
+        "category": "lounge",
+        "description": "Private room for verified startup founders. Candid peer discussions on cash "
+        "runway, co-founder dynamics, and market conditions.",
+        "rules": [
+            "Strictly confidential to verified founders. What is discussed in the lounge stays in "
+            "the lounge.",
+            "No pitching to fellow founders.",
+        ],
+        "audience": "Verified Startup Founders only",
+        "allowed_roles": ["startup", "admin"],
+        "allowed_post_types": ["question", "discussion", "poll"],
+        "anonymous_allowed": False,
+        "icon": "Briefcase",
+        "display_order": 70,
+    },
+    {
+        "slug": "mentors-circle",
+        "name": "Mentors Circle",
+        "category": "lounge",
+        "description": "Private room for verified platform mentors. Exchange advisory best practices, "
+        "discuss mentee progress frameworks, and coordinate office hours.",
+        "rules": [
+            "Peer mentor discussions only.",
+            "Maintain confidentiality of mentored startups.",
+        ],
+        "audience": "Verified Mentors only",
+        "allowed_roles": ["mentor", "admin"],
+        "allowed_post_types": ["question", "discussion", "resource"],
+        "anonymous_allowed": False,
+        "icon": "UserCheck",
+        "display_order": 80,
+    },
+    {
+        "slug": "investors-forum",
+        "name": "Investors Forum",
+        "category": "lounge",
+        "description": "Private forum for accredited angels, syndicate leads, and venture partners. "
+        "Market trends, syndication mechanics, and macro diligence.",
+        "rules": ["Accredited investors only.", "No sharing of non-public portfolio company data."],
+        "audience": "Verified Investors only",
+        "allowed_roles": ["investor", "admin"],
+        "allowed_post_types": ["discussion", "resource", "poll"],
+        "anonymous_allowed": False,
+        "icon": "TrendingUp",
+        "display_order": 90,
+    },
+    {
+        "slug": "talent-lounge",
+        "name": "Talent & Candidates",
+        "category": "lounge",
+        "description": "Safe space for job seekers and developers. Anonymous compensation checks, "
+        "interview prep tips, and portfolio critiques.",
+        "rules": ["No recruiter poaching in this lounge.", "Supportive peer advice only."],
+        "audience": "Job Seekers only",
+        "allowed_roles": ["jobseeker", "admin"],
+        "allowed_post_types": ["question", "discussion", "poll"],
+        "anonymous_allowed": True,
+        "icon": "Users",
+        "display_order": 100,
+    },
+    {
+        "slug": "employers-guild",
+        "name": "Employers Guild",
+        "category": "lounge",
+        "description": "Hiring managers, founders, and talent leaders benchmarking tech talent salaries "
+        "and offer acceptance rates.",
+        "rules": ["Verified employers only.", "No candidate blacklisting or defamation."],
+        "audience": "Verified Employers only",
+        "allowed_roles": ["employer", "admin"],
+        "allowed_post_types": ["discussion", "poll", "resource"],
+        "anonymous_allowed": False,
+        "icon": "Briefcase",
+        "display_order": 110,
+    },
+]
+
+# Spaces the founder dev account follows (the mock's isJoined=true), joined only
+# where the founder actually has access (allowed_roles).
+STEP10A_FOUNDER_JOINS = ["ask-community", "product-tech", "wins-milestones", "founders-lounge"]
+
+
+async def seed_step10a_community(db: AsyncSession) -> tuple[int, int]:
+    """Fill-only community spaces (by case-insensitive slug) plus the founder's
+    follows; never rewrites an existing row. Returns (spaces, memberships)
+    added. Dev only."""
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Step 10a samples require ENVIRONMENT=development")
+    from sqlalchemy import update
+
+    from app.models.community import CommunitySpace, CommunitySpaceMember, SpaceRole
+    from app.schemas.community import CommunitySpaceCreate
+    from app.services.community_space_service import active_roles, can_access
+
+    spaces_added = 0
+    by_slug: dict[str, CommunitySpace] = {}
+    for spec in STEP10A_SPACES:
+        payload = CommunitySpaceCreate(**spec)  # same validation as the admin API
+        space = (
+            await db.execute(
+                select(CommunitySpace).where(
+                    func.lower(CommunitySpace.slug) == payload.slug.lower()
+                )
+            )
+        ).scalar_one_or_none()
+        if space is None:
+            space = CommunitySpace(
+                slug=payload.slug,
+                name=payload.name,
+                category=payload.category.value,
+                description=payload.description,
+                rules=payload.rules,
+                audience=payload.audience,
+                allowed_roles=[r.value for r in payload.allowed_roles],
+                allowed_post_types=[t.value for t in payload.allowed_post_types],
+                anonymous_allowed=payload.anonymous_allowed,
+                icon=payload.icon,
+                display_order=payload.display_order,
+            )
+            db.add(space)
+            await db.flush()
+            spaces_added += 1
+        by_slug[payload.slug] = space
+
+    joins_added = 0
+    founder = (
+        await db.execute(select(User).where(User.primary_email == "founder@forma.dev"))
+    ).scalar_one_or_none()
+    if founder is not None and founder.status == AccountStatus.active:
+        roles = await active_roles(db, founder.id)
+        for slug in STEP10A_FOUNDER_JOINS:
+            space = by_slug.get(slug)
+            if space is None or space.is_archived or not can_access(space, roles):
+                continue
+            exists = await db.get(CommunitySpaceMember, (space.id, founder.id))
+            if exists is not None:
+                continue
+            db.add(
+                CommunitySpaceMember(
+                    space_id=space.id, user_id=founder.id, role_in_space=SpaceRole.member.value
+                )
+            )
+            await db.execute(
+                update(CommunitySpace)
+                .where(CommunitySpace.id == space.id)
+                .values(member_count=CommunitySpace.member_count + 1)
+            )
+            joins_added += 1
+    await db.commit()
+    return spaces_added, joins_added
+
+
+# Step 10e: the two demo AMAs from the frontend's community-data.js
+# (UPCOMING_AMAS), hosted by existing dev accounts. Start times are relative
+# to the seed run (days ahead + IST clock time, kept as strings so the list
+# stays one plain str->str mapping); the mock attendee counts
+# are not seeded: attendee_count is the real RSVP count.
+STEP10E_AMAS: list[dict[str, str]] = [
+    {
+        "title": "Architecting for High Throughput on Indian 4G/5G Networks",
+        "host": "mentor@forma.dev",
+        "host_title": "Ex-Google Staff Eng • BITS Pilani",
+        "topic": "Next.js SSR streaming, WebSocket backpressure, and low-latency database queries.",
+        "days_ahead": "3",
+        "ist": "17:00",
+    },
+    {
+        "title": "Demystifying i-SAFE Notes & Valuation Caps for Seed Founders",
+        "host": "investor@forma.dev",
+        "host_title": "Lead Angel • Zenith Capital",
+        "topic": "Pre-money vs Post-money i-SAFE dilution math, pro-rata rights, and clean cap "
+        "table hygiene.",
+        "days_ahead": "7",
+        "ist": "18:30",
+    },
+]
+
+
+async def seed_step10e_amas(db: AsyncSession) -> int:
+    """Fill-only demo AMAs: one is added only when no AMA with the same title
+    has yet to end, so re-running never duplicates a live one. Returns the
+    number added. Dev only."""
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Step 10e samples require ENVIRONMENT=development")
+    from datetime import timezone
+
+    from app.models.community import CommunityAma
+    from app.schemas.community import CommunityAmaCreate
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+    now = datetime.now(UTC)
+    added = 0
+    for spec in STEP10E_AMAS:
+        host = (
+            await db.execute(select(User).where(User.primary_email == spec["host"]))
+        ).scalar_one_or_none()
+        if host is None or host.status != AccountStatus.active:
+            continue
+        hour, minute = (int(part) for part in spec["ist"].split(":"))
+        day = (now.astimezone(ist) + timedelta(days=int(spec["days_ahead"]))).date()
+        starts = datetime(day.year, day.month, day.day, hour, minute, tzinfo=ist)
+        payload = CommunityAmaCreate(  # same validation as the admin API
+            title=spec["title"],
+            host_user_id=host.id,
+            host_title=spec["host_title"],
+            topic=spec["topic"],
+            starts_at=starts,
+            ends_at=starts + timedelta(hours=1),
+        )
+        exists = (
+            await db.execute(
+                select(CommunityAma.id).where(
+                    CommunityAma.title == payload.title, CommunityAma.ends_at > now
+                )
+            )
+        ).first()
+        if exists is not None:
+            continue
+        db.add(
+            CommunityAma(
+                title=payload.title,
+                host_user_id=host.id,
+                host_title=payload.host_title,
+                topic=payload.topic,
+                starts_at=payload.starts_at.astimezone(UTC),
+                ends_at=payload.ends_at.astimezone(UTC),
+            )
+        )
+        added += 1
+    await db.commit()
+    return added
+
+
+# Step 10f: the three demo events from the mentor mock (mentor-data.js
+# initialEvents; the investor mock lists the same events). Dates are relative
+# to the seed run (days ahead + IST clock time) so they stay upcoming. The
+# mock "slots" become capacity. End times are not in the mock and are
+# assumed. Mock attendee counts / "registered" labels are per viewer and are
+# not seeded, except that the invite-only event invites the demo mentor and
+# investor so the Invitations tab has a real row.
+STEP10F_EVENTS: list[dict[str, str]] = [
+    {
+        "name": "Fintech Founder Demo Day",
+        "host_name": "Forma + Fintech Founders Network",
+        "format": "hybrid",
+        "location": "Mumbai",
+        "focus": "Fintech · Pre-seed and Seed",
+        "access": "members",
+        "allowed_roles": "mentor,investor",
+        "description": "A focused day for early-stage fintech startups to share progress "
+        "with a curated group of investors and operators.",
+        "capacity": "18",
+        "days_ahead": "5",
+        "ist": "10:00",
+        "hours": "6",
+        "invite": "",
+    },
+    {
+        "name": "Investor Office Hours: Early Stage",
+        "host_name": "Forma Investor Network",
+        "format": "virtual",
+        "location": "",
+        "focus": "B2B SaaS · Seed",
+        "access": "invite",
+        "allowed_roles": "",
+        "description": "Small-group office hours for founders preparing to fundraise.",
+        "capacity": "8",
+        "days_ahead": "14",
+        "ist": "14:00",
+        "hours": "1.5",
+        "invite": "mentor@forma.dev,investor@forma.dev",
+    },
+    {
+        "name": "Climate Impact Evening",
+        "host_name": "Impact Ventures Forum",
+        "format": "in_person",
+        "location": "Bengaluru",
+        "focus": "Climate · Idea to Seed",
+        "access": "open",
+        "allowed_roles": "",
+        "description": "Meet climate founders and impact investors for conversations and "
+        "short founder showcases.",
+        "capacity": "24",
+        "days_ahead": "47",
+        "ist": "17:00",
+        "hours": "3",
+        "invite": "",
+    },
+]
+
+
+async def seed_step10f_events(db: AsyncSession) -> tuple[int, int]:
+    """Fill-only demo events: one is added only when no scheduled event with
+    the same name has yet to end; invitations only when the user has no row
+    for that event. Returns (events added, invitations added). Dev only."""
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Step 10f samples require ENVIRONMENT=development")
+    from datetime import timezone
+
+    from app.models.event import (
+        Event,
+        EventAccess,
+        EventFormat,
+        EventRegistration,
+        EventStatus,
+    )
+    from app.schemas.event import EventCreate
+
+    ist = timezone(timedelta(hours=5, minutes=30))
+    now = datetime.now(UTC)
+    added = invited = 0
+    for spec in STEP10F_EVENTS:
+        hour, minute = (int(part) for part in spec["ist"].split(":"))
+        day = (now.astimezone(ist) + timedelta(days=int(spec["days_ahead"]))).date()
+        starts = datetime(day.year, day.month, day.day, hour, minute, tzinfo=ist)
+        payload = EventCreate(  # same validation as the admin API
+            name=spec["name"],
+            host_name=spec["host_name"],
+            format=EventFormat(spec["format"]),
+            location=spec["location"] or None,
+            focus=spec["focus"],
+            access=EventAccess(spec["access"]),
+            allowed_roles=[UserRole(r) for r in spec["allowed_roles"].split(",") if r],
+            description=spec["description"],
+            capacity=int(spec["capacity"]),
+            starts_at=starts,
+            ends_at=starts + timedelta(hours=float(spec["hours"])),
+        )
+        event = (
+            await db.execute(
+                select(Event).where(
+                    Event.name == payload.name,
+                    Event.status == EventStatus.scheduled,
+                    Event.ends_at > now,
+                )
+            )
+        ).scalar_one_or_none()
+        if event is None:
+            event = Event(
+                name=payload.name,
+                host_name=payload.host_name,
+                format=payload.format,
+                location=payload.location,
+                focus=payload.focus,
+                access=payload.access,
+                allowed_roles=[str(r) for r in payload.allowed_roles or []],
+                description=payload.description,
+                capacity=payload.capacity,
+                starts_at=payload.starts_at.astimezone(UTC),
+                ends_at=payload.ends_at.astimezone(UTC),
+            )
+            db.add(event)
+            await db.flush()
+            added += 1
+        for email in (e for e in spec["invite"].split(",") if e):
+            user = (
+                await db.execute(select(User).where(User.primary_email == email))
+            ).scalar_one_or_none()
+            if user is None or user.status != AccountStatus.active:
+                continue
+            has_row = (
+                await db.execute(
+                    select(EventRegistration.id).where(
+                        EventRegistration.event_id == event.id,
+                        EventRegistration.user_id == user.id,
+                    )
+                )
+            ).first()
+            if has_row is None:
+                db.add(EventRegistration(event_id=event.id, user_id=user.id, status="invited"))
+                invited += 1
+    await db.commit()
+    return added, invited
+
+
 async def seed() -> None:
     settings = get_settings()
     if settings.ENVIRONMENT != "development":
@@ -5450,6 +5936,15 @@ async def seed() -> None:
         # and 5i criteria bootstrap so the stage-criterion link resolves).
         await seed_step7t(db)
 
+        # Step 10a: community spaces and the founder's follows.
+        community_spaces_added, community_joins_added = await seed_step10a_community(db)
+
+        # Step 10e: the two demo AMAs (after the users exist).
+        community_amas_added = await seed_step10e_amas(db)
+
+        # Step 10f: the three demo events and two invitations.
+        events_added, event_invites_added = await seed_step10f_events(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -5499,6 +5994,10 @@ async def seed() -> None:
     print(f"  + diligence items (9k): {diligence_items_added}")
     print(f"  + activity events (9l): {activity_added}")
     print(f"  + hub activity events (9m): {hub_activity_added}")
+    print(f"  + community spaces (10a): {community_spaces_added}")
+    print(f"  + community follows (10a): {community_joins_added}")
+    print(f"  + community AMAs (10e): {community_amas_added}")
+    print(f"  + events (10f): {events_added}, invitations: {event_invites_added}")
     print(f"\nPassword for all seeded accounts: {DEV_PASSWORD}")
 
 

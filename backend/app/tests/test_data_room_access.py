@@ -745,13 +745,15 @@ async def test_public_folder_and_public_documents_visibility_and_hide(client, wo
     assert public_folder is not None
 
     # Create a public document in the Public folder.
-    f_res = await uploaded(client, w["owner"], w["storage"], org=w["org"])
+    public_file_id = await uploaded(
+        client, w["owner"], w["storage"], org=w["org"], kind="pitch_deck", name="public.pdf"
+    )
     created = await client.post(
         w["base"] + "/documents",
         headers=w["owner"]["headers"],
         json={
             "folder_id": public_folder["id"],
-            "file_id": f_res["id"],
+            "file_id": public_file_id,
             "name": "Public Pitch Deck",
             "visibility": "public",
         },

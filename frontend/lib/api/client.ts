@@ -1147,7 +1147,40 @@ const hiringRequestPath = (id: string) => `/hiring-requests/${id}`;
 const talentOrgPath = (orgId: string) => `/organizations/${orgId}/talent`;
 const shortlistPath = (id: string) => `/talent/shortlists/${id}`;
 
+// Step 10a: community spaces and following. `can_access` false marks a
+// locked lounge row (name / audience / roles only) from `include_locked`.
+export type CommunitySpaceRead = components["schemas"]["CommunitySpaceRead"];
+export type CommunitySpacePage = components["schemas"]["CommunitySpacePage"];
+export type CommunitySpaceQuery = NonNullable<
+  import("./schema").operations["list_spaces_api_v1_community_spaces_get"]["parameters"]["query"]
+>;
+
 export const api = {
+  /**
+   * Step 10a: community spaces. Reading needs a login; following needs an
+   * active account with a verified email. Both follow calls are idempotent;
+   * `join` returns the space with the caller's new state.
+   */
+  community: {
+    spaces: (query: CommunitySpaceQuery = {}, signal?: AbortSignal) =>
+      apiRequest<CommunitySpacePage>("/community/spaces", { method: "GET", query, signal }),
+    space: (slug: string, signal?: AbortSignal) =>
+      apiRequest<CommunitySpaceRead>(`/community/spaces/${encodeURIComponent(slug)}`, {
+        method: "GET",
+        signal,
+      }),
+    join: (slug: string) =>
+      apiRequest<CommunitySpaceRead>(
+        `/community/spaces/${encodeURIComponent(slug)}/membership`,
+        { method: "PUT" },
+      ),
+    /** 204: re-read the list afterwards for the new member count. */
+    leave: (slug: string) =>
+      apiRequest<void>(`/community/spaces/${encodeURIComponent(slug)}/membership`, {
+        method: "DELETE",
+      }),
+  },
+
   applicants: {
     listOrg: (org: string, query: OrgApplicantQuery = {}, signal?: AbortSignal) => apiRequest<components["schemas"]["ApplicantPage"]>(`/organizations/${org}/applications`, { query, signal }),
     list: (org: string, job: string, query: ApplicantQuery = {}, signal?: AbortSignal) => apiRequest<components["schemas"]["ApplicantPage"]>(`${pipelinePath(org, job)}/applications`, { query, signal }),
