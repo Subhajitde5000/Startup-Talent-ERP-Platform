@@ -1344,6 +1344,7 @@ export const api = {
     create: (body: AccessCreate) => apiRequest<AccessRead>(accessPath, { body }),
     list: (query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<AccessRead>>(accessPath, { query, signal }),
     get: (id: string, signal?: AbortSignal) => apiRequest<AccessRead>(`${accessPath}/${id}`, { signal }),
+    withdraw: (id: string) => apiRequest<AccessRead>(`${accessPath}/${id}/withdraw`, { body: {} }),
     forStartup: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<AccessRead>>(`${roomPath(orgId)}/access-requests`, { query, signal }),
     decide: (orgId: string, id: string, body: AccessDecision) => apiRequest<AccessRead>(`${roomPath(orgId)}/access-requests/${id}/decisions`, { body }),
     nda: (id: string, signal?: AbortSignal) => apiRequest<Blob>(`${accessPath}/${id}/nda-content`, { responseType: "blob", signal }),

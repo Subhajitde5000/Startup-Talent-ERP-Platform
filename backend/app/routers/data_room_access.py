@@ -100,6 +100,19 @@ async def own_request(request_id: uuid.UUID, db: DB, user: Actor):
     return await service.present_request(db, row)
 
 
+@router.post(
+    INVESTOR_REQUESTS + "/{request_id}/withdraw",
+    response_model=AccessRead,
+    summary="Withdraw your own pending data-room access request",
+    responses={
+        404: {"description": "Request not found or not owned by caller"},
+        409: {"description": "Request is no longer pending"},
+    },
+)
+async def withdraw_request(request_id: uuid.UUID, db: DB, user: Actor):
+    return await service.present_request(db, await service.withdraw_request(db, user, request_id))
+
+
 @router.get(
     S + "/access-requests",
     response_model=Page[AccessRead],

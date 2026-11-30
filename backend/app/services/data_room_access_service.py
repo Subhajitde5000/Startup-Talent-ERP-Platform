@@ -128,6 +128,22 @@ async def create_request(
     return row
 
 
+async def withdraw_request(
+    db: AsyncSession, user: User, request_id: uuid.UUID
+) -> DataRoomAccessRequest:
+    """Withdraw an investor's own pending data-room access request."""
+    room, row = await own_request(db, user, request_id, write=True)
+    if row.status != "pending":
+        await db.commit()
+        raise conflict("Only pending access requests can be withdrawn.")
+    row.status = "revoked"
+    row.decided_by = user.id
+    row.decided_at = core.now()
+    access_audit(db, room, user, row, "withdrawn")
+    await db.commit()
+    return row
+
+
 async def own_request(
     db: AsyncSession,
     user: User,

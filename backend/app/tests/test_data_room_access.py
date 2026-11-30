@@ -697,3 +697,39 @@ async def test_authorized_frontend_projections_and_startup_filter(client, worksp
                 json={"startup_org_id": w["org"]["id"], field: "forged"},
             )
         ).status_code == 422
+
+
+async def test_investor_withdraw_pending_request_and_reapply(client, workspace, applicant):
+    w, a = workspace, applicant
+    h = a["actor"]["headers"]
+    rid = a["request"]["id"]
+
+    res = await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=h)
+    assert res.status_code == 200
+    assert res.json()["status"] == "revoked"
+
+    again = await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=h)
+    assert again.status_code == 409
+
+    reapply = await client.post(
+        INVESTOR_REQUESTS, headers=h, json={"startup_org_id": w["org"]["id"]}
+    )
+    assert reapply.status_code == 201
+    assert reapply.json()["id"] != rid
+    assert reapply.json()["status"] == "pending"
+
+
+async def test_investor_withdraw_auth_and_non_pending_guards(client, workspace, applicant):
+    w, a = workspace, applicant
+    rid = a["request"]["id"]
+    colleague = await _signup_verified(client, "colleague-wd@test.dev", role="investor")
+    await _invite_member(client, a["actor"], colleague, a["org"], "member")
+
+    assert (
+        await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=colleague["headers"])
+    ).status_code == 404
+
+    await approve(client, w, a)
+    assert (
+        await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=a["actor"]["headers"])
+    ).status_code == 409
