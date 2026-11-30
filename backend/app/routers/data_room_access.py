@@ -11,7 +11,7 @@ from app.models.data_room import DataRoomDocument, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
 from app.routers.data_room import DB, Actor, Limit, Offset
 from app.routers.files import FileRoute
-from app.schemas.data_room import Page
+from app.schemas.data_room import Page, PublicDocumentRead
 from app.schemas.data_room_access import (
     AccessCreate,
     AccessDecision,
@@ -339,3 +339,49 @@ async def views(
             row.document_name = indexed[row.id].name
             row.viewer_name = indexed[row.id].display_name
     return result
+
+
+@router.get(
+    "/public/startups/{slug}/documents",
+    response_model=Page[PublicDocumentRead],
+    summary="List public data-room documents for a public startup profile",
+)
+async def public_startup_documents(
+    slug: str,
+    db: DB,
+    limit: Limit = 20,
+    offset: Offset = 0,
+):
+    return await service.list_public_documents(db, slug=slug, limit=limit, offset=offset)
+
+
+@router.get(
+    S + "/public-documents",
+    response_model=Page[PublicDocumentRead],
+    summary="List public data-room documents for member profile preview",
+)
+async def org_public_documents(
+    org_id: uuid.UUID,
+    db: DB,
+    user: Actor,
+    limit: Limit = 20,
+    offset: Offset = 0,
+):
+    return await service.list_public_documents(
+        db, org_id=org_id, user=user, limit=limit, offset=offset
+    )
+
+
+@router.get(
+    "/public/data-room-documents/{document_id}/content",
+    response_class=Response,
+    summary="Retrieve bytes of a public data-room document",
+    responses={200: {"content": {"application/pdf": {}, "application/octet-stream": {}}}},
+)
+async def public_document_content(
+    document_id: uuid.UUID,
+    db: DB,
+    storage: Store,
+) -> Response:
+    data, mime = await service.public_content(db, document_id, storage)
+    return private_bytes(data, mime)

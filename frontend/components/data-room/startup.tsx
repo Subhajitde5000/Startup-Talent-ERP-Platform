@@ -3,11 +3,18 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { Folder, FileText, Upload } from 'lucide-react';
-import { api, AccessRead, DocumentRead, FileKind, FileRead, FolderRead, OrganizationRead, RoomRead, VersionRead } from '@/lib/api/client';
+import { api, AccessRead, DocumentRead, DocumentVisibility, FileKind, FileRead, FolderRead, OrganizationRead, RoomRead, VersionRead } from '@/lib/api/client';
 import FileUploadControl from '@/components/files/FileUploadControl';
 import { Card, EmptyBlock, allFolders, buttonClass, date, DialogForm, FormField, inputClass, isNotFound, Pager, Preview, primaryClass, ResourceState, usePrivatePreview, useResource, useRoomOrganization, Values } from './shared';
 
-const visibilityOptions = [{ value: 'private', label: 'Private' }, { value: 'approved_investors', label: 'Approved investors' }];
+const visibilityOptions: { value: DocumentVisibility; label: string }[] = [
+  { value: 'private', label: 'Private' },
+  { value: 'approved_investors', label: 'Approved investors' },
+  { value: 'public', label: 'Public (visible on profile)' },
+];
+const isPublicFolderName = (name?: string | null) => (name ?? '').trim().toLowerCase() === 'public';
+const visibilityLabel = (v: string) =>
+  v === 'public' ? 'Public (on profile)' : v === 'private' ? 'Private' : 'Approved investors';
 const folderOptions = (folders: FolderRead[]) => folders.map(folder => ({ value: folder.id, label: folder.name }));
 type FormSpec = { title: string; fields?: FormField[]; hint?: string; save: (values: Values) => Promise<unknown> };
 
@@ -20,8 +27,17 @@ function RoomWorkspace({ org, requests }: { org: OrganizationRead; requests: boo
   const resource = useResource(useCallback(async (signal: AbortSignal) => {
     let room: RoomRead;
     try { room = await api.dataRooms.get(org.id, signal); } catch (error) { if (isNotFound(error)) return null; throw error; }
-    return { room, folders: await allFolders(org.id, signal) };
-  }, [org.id]));
+    let folders = await allFolders(org.id, signal);
+    if (manage && !folders.some(f => isPublicFolderName(f.name))) {
+      try {
+        await api.dataRooms.createFolder(org.id, { name: 'Public', parent_id: null, display_order: 0 });
+        folders = await allFolders(org.id, signal);
+      } catch {
+        // Ignore if concurrent creation or rate limit; user can still create manually.
+      }
+    }
+    return { room, folders };
+  }, [org.id, manage]));
   const [form, setForm] = useState<FormSpec | null>(null);
   const [folderId, setFolderId] = useState('');
   const room = resource.data?.room, folders = resource.data?.folders ?? [];
@@ -52,13 +68,13 @@ function RoomWorkspace({ org, requests }: { org: OrganizationRead; requests: boo
     {form && <DialogForm key={form.title} title={form.title} fields={form.fields} onClose={() => setForm(null)} onSubmit={async values => { await form.save(values); resource.reload(); }}><p className="text-xs text-[#4A5568]">{form.hint}</p></DialogForm>}
   </ResourceState>;
 }
-function UploadDocument({ orgId, folderId, document, onClose, onSaved }: { orgId: string; folderId: string; document?: DocumentRead; onClose: () => void; onSaved: () => void }) {
+function UploadDocument({ orgId, folderId, folderName, document, onClose, onSaved }: { orgId: string; folderId: string; folderName?: string; document?: DocumentRead; onClose: () => void; onSaved: () => void }) {
   const [kind, setKind] = useState<FileKind>('pitch_deck'), [name, setName] = useState(''), [busy, setBusy] = useState(false);
-  const [visibility, setVisibility] = useState<'private' | 'approved_investors'>('approved_investors');
+  const [visibility, setVisibility] = useState<DocumentVisibility>(isPublicFolderName(folderName) ? 'public' : 'approved_investors');
   return <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4"><section role="dialog" aria-modal="true" aria-label={document ? 'Upload new version' : 'Upload document'} className="w-full max-w-lg rounded-2xl bg-white p-6"><h2 className="serif text-xl font-bold">{document ? `New version · ${document.name}` : 'Upload document'}</h2>
     <label className="mt-4 block text-xs">File category<select className={inputClass} disabled={busy} value={kind} onChange={event => setKind(event.target.value as FileKind)}>{['pitch_deck', 'financial_model', 'legal', 'document', 'other'].map(kind => <option key={kind} value={kind}>{kind.replaceAll('_', ' ')}</option>)}</select></label>
     {!document && <label className="mt-3 block text-xs">Document name (optional; otherwise use file name)<input className={inputClass} maxLength={200} disabled={busy} value={name} onChange={event => setName(event.target.value)} /></label>}
-    {!document && <label className="mt-3 block text-xs">Investor visibility<select className={inputClass} disabled={busy} value={visibility} onChange={event => setVisibility(event.target.value as 'private' | 'approved_investors')}><option value="approved_investors">Approved investors</option><option value="private">Private (team only)</option></select></label>}
+    {!document && <label className="mt-3 block text-xs">Visibility<select className={inputClass} disabled={busy} value={visibility} onChange={event => setVisibility(event.target.value as DocumentVisibility)}>{visibilityOptions.map(opt => <option key={opt.value} value={opt.value}>{opt.label}</option>)}</select></label>}
     <div className="mt-4"><FileUploadControl orgId={orgId} kind={kind} onBusyChange={setBusy} onReady={async file => { if (document) await api.dataRooms.addVersion(orgId, document.id, file.id); else await api.dataRooms.createDocument(orgId, { folder_id: folderId, file_id: file.id, name: name.trim() || file.file_name, visibility }); onSaved(); onClose(); }} /></div>
     <p className="mt-3 text-xs text-[#4A5568]">The document is attached only after validation and scanning succeed.</p><button className={buttonClass + ' mt-4'} disabled={busy} onClick={onClose}>Close</button>
   </section></div>;
@@ -77,9 +93,9 @@ function Documents({ org, folderId, folders }: { org: OrganizationRead; folderId
   const refresh = () => { setSelected(null); resource.reload(); };
   return <Card title={`${folders.find(f => f.id === folderId)?.name ?? 'Folder'} documents`} action={write ? <button className={primaryClass} onClick={() => setUpload(true)}><Upload size={14} className="mr-1" />Upload</button> : <span className="text-xs">Read only</span>}>
     <p className="mb-3 rounded-lg bg-[#FAF8F4] p-3 text-xs text-[#4A5568]">Private by default. Investor access requires an effective personal folder grant and any pinned NDA acknowledgment. No watermark/DRM guarantee.</p>
-    <ResourceState resource={resource}>{resource.data && <>{resource.data.page.items.length === 0 ? <EmptyBlock title="No documents in this folder" hint={write ? 'Upload the first document.' : 'A team member can upload documents.'} /> : <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead className="border-b text-[#4A5568]"><tr>{['Name', 'Size', 'Updated', 'Access', 'Views', 'Actions'].map(label => <th className="py-3" key={label}>{label}</th>)}</tr></thead><tbody>{resource.data.page.items.map(doc => <tr className="border-b border-[#E5E1D8]" key={doc.id}><td className="py-3"><FileText size={14} className="mr-1 inline" />{doc.name}<small className="block">{doc.version}</small></td><td>{(resource.data!.files[doc.file_id].byte_size / 1024).toFixed(1)} KB</td><td>{date(doc.updated_at)}</td><td>{doc.visibility === 'private' ? 'Private' : 'Approved investors'}</td><td>{doc.view_count}</td><td><div className="flex max-w-xs flex-wrap gap-2"><button className={buttonClass} onClick={() => { setSelected(doc); setPreviewKey(k => k + 1); }}>Preview</button><button className={buttonClass} onClick={() => setHistory(doc)}>Versions</button>{write && <><button className={buttonClass} onClick={() => setUpload(doc)}>New version</button><button className={buttonClass} onClick={() => setForm({ title: 'Edit document', fields: [{ name: 'name', label: 'Name', required: true, maxLength: 200, value: doc.name }, ...(manage ? [{ name: 'folder_id', label: 'Folder', type: 'select' as const, value: doc.folder_id, options: folderOptions(folders) }, { name: 'visibility', label: 'Visibility', type: 'select' as const, value: doc.visibility, options: visibilityOptions }] : [])], save: values => api.dataRooms.updateDocument(org.id, doc.id, { name: String(values.name), ...(manage ? { folder_id: String(values.folder_id), visibility: String(values.visibility) as 'private' | 'approved_investors' } : {}) }) })}>Edit</button></>}{manage && <button className={buttonClass} onClick={() => setForm({ title: 'Delete document?', hint: 'The document will be hidden; versions and retrieval evidence are retained.', save: () => api.dataRooms.deleteDocument(org.id, doc.id) })}>Delete</button>}</div></td></tr>)}</tbody></table></div>}<Pager page={resource.data.page} offset={offset} onChange={setOffset} /></>}</ResourceState>
+    <ResourceState resource={resource}>{resource.data && <>{resource.data.page.items.length === 0 ? <EmptyBlock title="No documents in this folder" hint={write ? 'Upload the first document.' : 'A team member can upload documents.'} /> : <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead className="border-b text-[#4A5568]"><tr>{['Name', 'Size', 'Updated', 'Access', 'Views', 'Actions'].map(label => <th className="py-3" key={label}>{label}</th>)}</tr></thead><tbody>{resource.data.page.items.map(doc => <tr className="border-b border-[#E5E1D8]" key={doc.id}><td className="py-3"><FileText size={14} className="mr-1 inline" />{doc.name}<small className="block">{doc.version}</small></td><td>{(resource.data!.files[doc.file_id].byte_size / 1024).toFixed(1)} KB</td><td>{date(doc.updated_at)}</td><td>{visibilityLabel(doc.visibility)}</td><td>{doc.view_count}</td><td><div className="flex max-w-xs flex-wrap gap-2"><button className={buttonClass} onClick={() => { setSelected(doc); setPreviewKey(k => k + 1); }}>Preview</button><button className={buttonClass} onClick={() => setHistory(doc)}>Versions</button>{write && <><button className={buttonClass} onClick={() => setUpload(doc)}>New version</button><button className={buttonClass} onClick={() => setForm({ title: 'Edit document', fields: [{ name: 'name', label: 'Name', required: true, maxLength: 200, value: doc.name }, ...(manage ? [{ name: 'folder_id', label: 'Folder', type: 'select' as const, value: doc.folder_id, options: folderOptions(folders) }, { name: 'visibility', label: 'Visibility', type: 'select' as const, value: doc.visibility, options: visibilityOptions }] : [])], save: values => api.dataRooms.updateDocument(org.id, doc.id, { name: String(values.name), ...(manage ? { folder_id: String(values.folder_id), visibility: String(values.visibility) as DocumentVisibility } : {}) }) })}>Edit</button></>}{manage && <button className={buttonClass} onClick={async () => { await api.dataRooms.updateDocument(org.id, doc.id, { name: doc.name, visibility: doc.visibility === 'public' ? 'private' : 'public' }); refresh(); }}>{doc.visibility === 'public' ? 'Hide' : 'Make public'}</button>}{manage && <button className={buttonClass} onClick={() => setForm({ title: 'Delete document?', hint: 'The document will be hidden; versions and retrieval evidence are retained.', save: () => api.dataRooms.deleteDocument(org.id, doc.id) })}>Delete</button>}</div></td></tr>)}</tbody></table></div>}<Pager page={resource.data.page} offset={offset} onChange={setOffset} /></>}</ResourceState>
     {selected && <div className="mt-5 border-t pt-4"><div className="mb-3 flex items-center justify-between"><b className="text-sm">{selected.name}</b><button className={buttonClass} onClick={() => setSelected(null)}>Close preview</button></div><Preview preview={preview} title={selected.name} /></div>}
-    {upload && <UploadDocument orgId={org.id} folderId={folderId} document={upload === true ? undefined : upload} onClose={() => setUpload(null)} onSaved={refresh} />}
+    {upload && <UploadDocument orgId={org.id} folderId={folderId} folderName={folders.find(f => f.id === folderId)?.name} document={upload === true ? undefined : upload} onClose={() => setUpload(null)} onSaved={refresh} />}
     {form && <DialogForm title={form.title} fields={form.fields} onClose={() => setForm(null)} onSubmit={async values => { await form.save(values); refresh(); }}><p className="text-xs">{form.hint}</p></DialogForm>}
     {history && <Versions orgId={org.id} doc={history} onClose={() => setHistory(null)} />}
   </Card>;

@@ -915,9 +915,21 @@ export type RoomPut = components["schemas"]["RoomPut"];
 export type FolderRead = components["schemas"]["FolderRead"];
 export type FolderCreate = components["schemas"]["FolderCreate"];
 export type FolderUpdate = components["schemas"]["FolderUpdate"];
+export type DocumentVisibility = "private" | "approved_investors" | "public";
 export type DocumentRead = components["schemas"]["DocumentRead"];
-export type DocumentCreate = components["schemas"]["DocumentCreate"];
-export type DocumentUpdate = components["schemas"]["DocumentUpdate"];
+export type DocumentCreate = Omit<components["schemas"]["DocumentCreate"], "visibility"> & {
+  visibility?: DocumentVisibility;
+};
+export type DocumentUpdate = Omit<components["schemas"]["DocumentUpdate"], "visibility"> & {
+  visibility?: DocumentVisibility;
+};
+export type PublicDocumentRead = {
+  id: string;
+  name: string;
+  version: string;
+  folder_name?: string | null;
+  updated_at: string;
+};
 export type VersionRead = components["schemas"]["VersionRead"];
 export type AccessRead = components["schemas"]["AccessRead"];
 export type AccessCreate = components["schemas"]["AccessCreate"];
@@ -1335,6 +1347,12 @@ export const api = {
     createDocument: (orgId: string, body: DocumentCreate) => apiRequest<DocumentRead>(`${roomPath(orgId)}/documents`, { body }),
     updateDocument: (orgId: string, id: string, body: DocumentUpdate) => apiRequest<DocumentRead>(`${roomPath(orgId)}/documents/${id}`, { method: "PATCH", body }),
     deleteDocument: (orgId: string, id: string) => apiRequest<void>(`${roomPath(orgId)}/documents/${id}`, { method: "DELETE" }),
+    orgPublicDocuments: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) =>
+      apiRequest<RoomPage<PublicDocumentRead>>(`${roomPath(orgId)}/public-documents`, { query, signal }),
+    publicDocuments: (slug: string, query: RoomQuery = {}, signal?: AbortSignal) =>
+      apiRequest<RoomPage<PublicDocumentRead>>(`/public/startups/${encodeURIComponent(slug)}/documents`, { auth: false, query, signal }),
+    publicContent: (documentId: string, signal?: AbortSignal) =>
+      apiRequest<Blob>(`/public/data-room-documents/${documentId}/content`, { auth: false, responseType: "blob", signal }),
     versions: (orgId: string, id: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<VersionRead>>(`${roomPath(orgId)}/documents/${id}/versions`, { query, signal }),
     addVersion: (orgId: string, id: string, fileId: string) => apiRequest<VersionRead>(`${roomPath(orgId)}/documents/${id}/versions`, { body: { file_id: fileId } }),
     views: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<ViewRead>>(`${roomPath(orgId)}/document-views`, { query, signal }),

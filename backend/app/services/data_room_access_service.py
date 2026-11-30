@@ -21,8 +21,9 @@ from app.models.data_room import DataRoom, DataRoomDocument, DataRoomDocumentVer
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
 from app.models.file import File
 from app.models.organization import MemberStatus, Organization, OrganizationMember
+from app.models.startup import ProfileVisibility, StartupProfile
 from app.models.user import User, UserRole, UserRoleRow
-from app.schemas.data_room import Page
+from app.schemas.data_room import Page, PublicDocumentRead
 from app.schemas.data_room_access import AccessCreate, AccessDecision, AccessRead, NDAAcceptance
 from app.services import activity_service, organization_service
 from app.services import data_room_service as core
@@ -509,3 +510,105 @@ async def present_request(db: AsyncSession, row: DataRoomAccessRequest) -> Acces
 async def present_page(db: AsyncSession, page: Page) -> Page:
     page.items = await present_requests(db, page.items)
     return page
+
+
+async def list_public_documents(
+    db: AsyncSession,
+    *,
+    slug: str | None = None,
+    org_id: uuid.UUID | None = None,
+    user: User | None = None,
+    limit: int = 20,
+    offset: int = 0,
+) -> Page[PublicDocumentRead]:
+    """List documents with visibility='public' for a startup profile."""
+    if org_id is not None:
+        assert user is not None
+        org = await organization_service.startup_org_or_404(db, org_id)
+        await organization_service.require_membership(db, org.id, user)
+    else:
+        assert slug is not None
+        row = (
+            await db.execute(
+                select(Organization, StartupProfile)
+                .join(StartupProfile, StartupProfile.org_id == Organization.id)
+                .where(
+                    Organization.slug == slug,
+                    Organization.deleted_at.is_(None),
+                    StartupProfile.profile_visibility == ProfileVisibility.public,
+                )
+            )
+        ).one_or_none()
+        if row is None:
+            raise not_found("Startup not found.")
+        org = row[0]
+
+    room = (
+        await db.execute(
+            select(DataRoom).where(DataRoom.org_id == org.id, DataRoom.is_active.is_(True))
+        )
+    ).scalar_one_or_none()
+    if room is None:
+        return Page(items=[], total=0, limit=limit, offset=offset)
+
+    query = (
+        select(
+            DataRoomDocument.id,
+            DataRoomDocument.name,
+            DataRoomDocument.version,
+            DataRoomFolder.name.label("folder_name"),
+            DataRoomDocument.updated_at,
+        )
+        .join(DataRoomFolder, DataRoomFolder.id == DataRoomDocument.folder_id)
+        .where(
+            DataRoomFolder.data_room_id == room.id,
+            DataRoomFolder.deleted_at.is_(None),
+            DataRoomDocument.deleted_at.is_(None),
+            DataRoomDocument.visibility == "public",
+        )
+        .order_by(DataRoomDocument.created_at.desc(), DataRoomDocument.id)
+    )
+    from sqlalchemy import func as sa_func
+
+    total = (
+        await db.execute(select(sa_func.count()).select_from(query.subquery()))
+    ).scalar_one()
+    rows = (await db.execute(query.limit(limit).offset(offset))).mappings().all()
+    items = [PublicDocumentRead.model_validate(dict(r)) for r in rows]
+    return Page(items=items, total=total, limit=limit, offset=offset)
+
+
+async def public_content(
+    db: AsyncSession,
+    document_id: uuid.UUID,
+    storage: Storage,
+) -> tuple[bytes, str]:
+    """Stream bytes for a document marked visibility='public' on a public startup profile."""
+    row = (
+        await db.execute(
+            select(DataRoomDocument, DataRoom, Organization)
+            .join(DataRoomFolder, DataRoomFolder.id == DataRoomDocument.folder_id)
+            .join(DataRoom, DataRoom.id == DataRoomFolder.data_room_id)
+            .join(Organization, Organization.id == DataRoom.org_id)
+            .join(StartupProfile, StartupProfile.org_id == Organization.id)
+            .where(
+                DataRoomDocument.id == document_id,
+                DataRoomDocument.deleted_at.is_(None),
+                DataRoomDocument.visibility == "public",
+                DataRoomFolder.deleted_at.is_(None),
+                DataRoom.is_active.is_(True),
+                Organization.deleted_at.is_(None),
+                StartupProfile.profile_visibility == ProfileVisibility.public,
+            )
+        )
+    ).one_or_none()
+    if row is None:
+        raise not_found("Document not found.")
+    doc, _room, org = row
+    file = await db.get(File, doc.file_id)
+    if file is None or file.owner_org_id != org.id:
+        raise not_found("Document not found.")
+    data = await read_bytes(storage, file)
+    doc.view_count += 1
+    await db.commit()
+    return data, file.mime_type

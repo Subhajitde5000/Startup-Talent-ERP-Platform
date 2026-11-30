@@ -41,13 +41,13 @@ class DocumentCreate(Input):
     folder_id: uuid.UUID
     file_id: uuid.UUID
     name: str = Field(min_length=1, max_length=200)
-    visibility: Literal["private", "approved_investors"] = "private"
+    visibility: Literal["private", "approved_investors", "public"] = "private"
 
 
 class DocumentUpdate(Input):
     name: str = Field(default="", min_length=1, max_length=200)
     folder_id: uuid.UUID | None = None
-    visibility: Literal["private", "approved_investors"] = "private"
+    visibility: Literal["private", "approved_investors", "public"] = "private"
 
 
 class VersionCreate(Input):
@@ -85,6 +85,15 @@ class DocumentRead(Read):
     version_number: int
     view_count: int
     updated_by: uuid.UUID | None
+
+
+class PublicDocumentRead(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: uuid.UUID
+    name: str
+    version: str
+    folder_name: str | None = None
+    updated_at: datetime
 
 
 class VersionRead(Read):
