@@ -9,6 +9,9 @@ import {
   ArrowRight,
   ArrowLeft,
   Check,
+  Eye,
+  FileText,
+  Star,
 } from 'lucide-react';
 import { JobSeekerShell } from '@/components';
 import { JobBtn, SafetyStrip } from '@/components/jobseeker-ui';
@@ -19,9 +22,36 @@ import {
   ResourceState,
   Pagination,
   errorLabel,
-  Unavailable,
 } from '@/components/career-data';
 import { ApiError } from '@/lib/api/client';
+import { ResumePreviewModal } from '@/components/resume-preview-modal';
+import {
+  buildResumePdfFile,
+  exportResumeAsDocx,
+  exportResumeAsPdf,
+} from '@/lib/resume-export';
+
+async function uploadAndPollResumeFile(file, onStatus) {
+  let saved = await api.files.uploadPersonal('resume', file);
+  for (let attempt = 0; attempt < 20 && saved.upload_status !== 'ready'; attempt++) {
+    onStatus?.('Uploaded. Validating and scanning…');
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    saved = await api.files.get(saved.id);
+    if (
+      saved.upload_status === 'rejected' ||
+      saved.upload_status === 'expired' ||
+      saved.scan_status === 'infected'
+    ) {
+      throw new Error(
+        'The resume failed validation or security scan. Please choose a different file.'
+      );
+    }
+    if (saved.scan_status === 'failed') {
+      throw new Error('Security scanning is temporarily unavailable. Please retry later.');
+    }
+  }
+  return saved.upload_status === 'ready' && saved.scan_status === 'clean' ? saved : null;
+}
 
 export default function JobApplyPage() {
   const params = useParams();
@@ -43,7 +73,14 @@ export default function JobApplyPage() {
       signal
     )
   );
-  const [selectedResume, setSelectedResume] = useState(null);
+  const studioResumes = useCareerResource('apply-studio-resumes', (signal) =>
+    api.resumes.list({ sort: 'updated_at', order: 'desc', limit: 50 }, signal)
+  );
+  const [selectedResume, setSelectedResume] = useState(null); // null | { type: 'studio', resume } | { type: 'file', file }
+  const [saveToResumes, setSaveToResumes] = useState(true);
+  const [previewResume, setPreviewResume] = useState(null);
+  const [previewBusyId, setPreviewBusyId] = useState(null);
+  const [exporting, setExporting] = useState(false);
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -103,25 +140,21 @@ export default function JobApplyPage() {
     setUploading(true);
     setUploadMessage('Uploading resume to private storage…');
     try {
-      let saved = await api.files.uploadPersonal('resume', file);
-      for (let attempt = 0; attempt < 20 && saved.upload_status !== 'ready'; attempt++) {
-        setUploadMessage('Uploaded. Validating and scanning…');
-        await new Promise((resolve) => setTimeout(resolve, 1000));
-        saved = await api.files.get(saved.id);
-        if (
-          saved.upload_status === 'rejected' ||
-          saved.upload_status === 'expired' ||
-          saved.scan_status === 'infected'
-        ) {
-          throw new Error('The resume failed validation or security scan. Please choose a different file.');
+      const saved = await uploadAndPollResumeFile(file, setUploadMessage);
+      if (saved) {
+        setSelectedResume({ type: 'file', file: saved });
+        if (saveToResumes) {
+          const cleanTitle = file.name.replace(/\.[^/.]+$/, '').trim().slice(0, 120) || 'Uploaded Resume';
+          await api.resumes.create({
+            title: cleanTitle,
+            target_role: job?.title ? String(job.title).slice(0, 120) : null,
+            summary: `Uploaded resume file: ${file.name}`,
+          });
+          studioResumes.reload();
+          setUploadMessage('Resume uploaded, saved to My Resumes, and selected.');
+        } else {
+          setUploadMessage('Resume uploaded and selected for this application only.');
         }
-        if (saved.scan_status === 'failed') {
-          throw new Error('Security scanning is temporarily unavailable. Please retry later.');
-        }
-      }
-      if (saved.upload_status === 'ready' && saved.scan_status === 'clean') {
-        setSelectedResume(saved);
-        setUploadMessage('Resume uploaded and selected.');
       } else {
         setUploadMessage(
           'Upload received. Still processing; refresh the list shortly to select it.'
@@ -135,6 +168,41 @@ export default function JobApplyPage() {
       e.target.value = '';
     }
   };
+
+  const contactSnapshot = {
+    display_name: formData.fullName,
+    email: formData.email,
+    phone: formData.phone,
+    linkedin_url: formData.linkedin,
+    github_url: formData.github,
+  };
+
+  const handlePreviewStudioResume = async (resumeId) => {
+    setPreviewBusyId(resumeId);
+    setUploadMessage('');
+    try {
+      const full = await api.resumes.get(resumeId);
+      setPreviewResume(full);
+    } catch (err) {
+      setUploadMessage(errorLabel(err, 'Could not load resume preview.'));
+    } finally {
+      setPreviewBusyId(null);
+    }
+  };
+
+  const handlePreviewFile = async (fileId) => {
+    setPreviewBusyId(fileId);
+    setUploadMessage('');
+    try {
+      const link = await api.files.download(fileId);
+      window.open(link.url, '_blank', 'noopener,noreferrer');
+    } catch (err) {
+      setUploadMessage(errorLabel(err, 'Could not open file preview.'));
+    } finally {
+      setPreviewBusyId(null);
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (step !== 4 || locked.current || !context?.can_apply) return;
@@ -143,6 +211,19 @@ export default function JobApplyPage() {
     setErrors({});
     setSubmitError('');
     try {
+      let resumeFileId = null;
+      if (selectedResume?.type === 'file') {
+        resumeFileId = selectedResume.file.id;
+      } else if (selectedResume?.type === 'studio') {
+        const full = await api.resumes.get(selectedResume.resume.id);
+        const pdfFile = buildResumePdfFile(full, contactSnapshot);
+        const uploaded = await uploadAndPollResumeFile(pdfFile);
+        if (!uploaded) {
+          throw new Error('Could not prepare your selected resume for submission. Please try again.');
+        }
+        resumeFileId = uploaded.id;
+      }
+
       const result = await api.careers.submit(rawId, {
         contact: {
           name: formData.fullName,
@@ -152,7 +233,7 @@ export default function JobApplyPage() {
           linkedin_url: formData.linkedin || null,
           github_url: formData.github || null,
         },
-        resume_file_id: selectedResume?.id || null,
+        resume_file_id: resumeFileId,
         cover_note: formData.coverNote || null,
         salary_expectation: formData.salaryExpectation || null,
         currency: formData.currency,
@@ -342,9 +423,9 @@ export default function JobApplyPage() {
                   1. Select Your Application Resume
                 </h2>
                 <p className="text-xs text-[#6B7280]">
-                  A resume is optional. Only your personal, ready, clean files
-                  can be shared.
+                  Choose an existing resume from My Resumes, pick an uploaded file, or upload a new one.
                 </p>
+
                 <label className="flex items-center gap-2 text-sm">
                   <input
                     type="radio"
@@ -354,65 +435,219 @@ export default function JobApplyPage() {
                   />
                   Apply without a resume
                 </label>
+
                 {selectedResume && (
-                  <p className="text-xs">
-                    Selected: {selectedResume.file_name}
-                  </p>
-                )}
-                <ResourceState
-                  resource={files}
-                  empty={!files.data?.items.length}
-                  emptyLabel="No personal resume files yet. You can continue without one."
-                />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {files.data?.items.map((file) => (
-                    <label
-                      key={file.id}
-                      className="rounded-xl border border-[#E5E1D8] p-4 text-xs space-x-2"
+                  <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#286749]/30 bg-[#E7F3EC]/40 px-3.5 py-2 text-xs text-[#0F1B2D]">
+                    <span>
+                      Selected:{' '}
+                      <strong>
+                        {selectedResume.type === 'studio'
+                          ? selectedResume.resume.title
+                          : selectedResume.file.file_name}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        selectedResume.type === 'studio'
+                          ? handlePreviewStudioResume(selectedResume.resume.id)
+                          : handlePreviewFile(selectedResume.file.id)
+                      }
+                      disabled={
+                        previewBusyId ===
+                        (selectedResume.type === 'studio'
+                          ? selectedResume.resume.id
+                          : selectedResume.file.id)
+                      }
+                      className="inline-flex items-center gap-1 font-semibold text-[#286749] hover:underline"
                     >
-                      <input
-                        type="radio"
-                        name="resume"
-                        checked={selectedResume?.id === file.id}
-                        disabled={
-                          file.upload_status !== 'ready' ||
-                          file.scan_status !== 'clean'
-                        }
-                        onChange={() => setSelectedResume(file)}
-                      />
-                      <span>
-                        {file.file_name} · {file.upload_status} /{' '}
-                        {file.scan_status}
-                      </span>
-                    </label>
-                  ))}
-                </div>
-                <Pagination page={files.data} onChange={setFileOffset} />
-                <label className="block text-xs font-semibold">
-                  {uploading
-                    ? 'Uploading…'
-                    : 'Upload a personal resume (PDF/DOCX, up to 10 MiB)'}
-                  <input
-                    aria-label="Upload personal resume"
-                    type="file"
-                    accept=".pdf,.docx"
-                    disabled={uploading}
-                    onChange={upload}
-                    className="block mt-2"
-                  />
-                </label>
-                <JobBtn secondary small onClick={files.reload}>
-                  Refresh resume list
-                </JobBtn>
-                {uploadMessage && (
-                  <p role="status" className="text-xs">
-                    {uploadMessage}
-                  </p>
+                      <Eye size={13} /> Preview
+                    </button>
+                  </div>
                 )}
+
+                {/* Saved Resumes from /jobseeker/resumes */}
+                <div className="space-y-2.5 border-t border-[#F0EBE0] pt-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
+                      Saved Resumes (My Resumes)
+                    </h3>
+                    <Link
+                      href="/jobseeker/resumes"
+                      className="text-xs font-semibold text-[#806236] hover:underline"
+                    >
+                      Open Resume Studio →
+                    </Link>
+                  </div>
+                  <ResourceState
+                    resource={studioResumes}
+                    empty={!studioResumes.data?.items?.length}
+                    emptyLabel="No saved resumes in Resume Studio yet."
+                  />
+                  {studioResumes.data?.items?.length > 0 && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {studioResumes.data.items.map((res) => {
+                        const isSelected =
+                          selectedResume?.type === 'studio' &&
+                          selectedResume.resume.id === res.id;
+                        return (
+                          <div
+                            key={res.id}
+                            className={`flex items-start justify-between gap-2 rounded-xl border p-3.5 text-xs transition ${
+                              isSelected
+                                ? 'border-[#0F1B2D] bg-[#FAF8F4]'
+                                : 'border-[#E5E1D8] bg-white'
+                            }`}
+                          >
+                            <label className="flex items-start gap-2.5 cursor-pointer flex-1 min-w-0">
+                              <input
+                                type="radio"
+                                name="resume"
+                                checked={isSelected}
+                                onChange={() =>
+                                  setSelectedResume({ type: 'studio', resume: res })
+                                }
+                                className="mt-0.5"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-semibold text-[#0F1B2D] truncate flex items-center gap-1.5">
+                                  <FileText size={13} className="shrink-0 text-[#B8955A]" />
+                                  <span className="truncate">{res.title}</span>
+                                </p>
+                                <div className="mt-1 flex flex-wrap items-center gap-1.5 text-[11px] text-[#6B7280]">
+                                  {res.target_role && <span>{res.target_role}</span>}
+                                  {res.is_default && (
+                                    <span className="inline-flex items-center gap-0.5 rounded bg-[#FAF3E3] px-1.5 py-0.5 text-[10px] font-semibold text-[#806236]">
+                                      <Star size={10} className="fill-current" /> Primary
+                                    </span>
+                                  )}
+                                  {res.ats_score != null && (
+                                    <span className="rounded bg-[#E7F3EC] px-1.5 py-0.5 text-[10px] font-semibold text-[#286749]">
+                                      ATS {res.ats_score}%
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </label>
+                            <button
+                              type="button"
+                              onClick={() => handlePreviewStudioResume(res.id)}
+                              disabled={previewBusyId === res.id}
+                              className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
+                            >
+                              <Eye size={12} /> Preview
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+
+                {/* Uploaded Resume Files */}
+                <div className="space-y-2.5 border-t border-[#F0EBE0] pt-4">
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-[#6B7280]">
+                    Uploaded Resume Files
+                  </h3>
+                  <ResourceState
+                    resource={files}
+                    empty={!files.data?.items.length}
+                    emptyLabel="No uploaded resume files yet."
+                  />
+                  {files.data?.items?.length > 0 && (
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      {files.data.items.map((file) => {
+                        const readyClean =
+                          file.upload_status === 'ready' && file.scan_status === 'clean';
+                        const isSelected =
+                          selectedResume?.type === 'file' &&
+                          selectedResume.file.id === file.id;
+                        return (
+                          <div
+                            key={file.id}
+                            className={`flex items-center justify-between gap-2 rounded-xl border p-3.5 text-xs ${
+                              isSelected
+                                ? 'border-[#0F1B2D] bg-[#FAF8F4]'
+                                : 'border-[#E5E1D8] bg-white'
+                            }`}
+                          >
+                            <label className="flex items-center gap-2 min-w-0 cursor-pointer">
+                              <input
+                                type="radio"
+                                name="resume"
+                                checked={isSelected}
+                                disabled={!readyClean}
+                                onChange={() =>
+                                  setSelectedResume({ type: 'file', file })
+                                }
+                              />
+                              <span className="truncate">
+                                {file.file_name} · {file.upload_status} / {file.scan_status}
+                              </span>
+                            </label>
+                            {readyClean && (
+                              <button
+                                type="button"
+                                onClick={() => handlePreviewFile(file.id)}
+                                disabled={previewBusyId === file.id}
+                                className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
+                              >
+                                <Eye size={12} /> Preview
+                              </button>
+                            )}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                  <Pagination page={files.data} onChange={setFileOffset} />
+                </div>
+
+                {/* Upload New Resume */}
+                <div className="space-y-3 rounded-xl border border-dashed border-[#D6CFC2] bg-[#FAF8F4]/70 p-4">
+                  <label className="block text-xs font-semibold text-[#0F1B2D]">
+                    {uploading
+                      ? 'Uploading…'
+                      : 'Upload a personal resume (PDF/DOCX, up to 10 MiB)'}
+                    <input
+                      aria-label="Upload personal resume"
+                      type="file"
+                      accept=".pdf,.docx"
+                      disabled={uploading}
+                      onChange={upload}
+                      className="block mt-2 text-xs"
+                    />
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-[#0F1B2D] cursor-pointer select-none">
+                    <input
+                      type="checkbox"
+                      checked={saveToResumes}
+                      onChange={(e) => setSaveToResumes(e.target.checked)}
+                      className="h-4 w-4 rounded border-[#E5E1D8] accent-[#0F1B2D]"
+                    />
+                    <span>
+                      <strong>Save to My Resumes</strong> (store in Resume Studio so you can reuse and preview it on /jobseeker/resumes)
+                    </span>
+                  </label>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <JobBtn
+                      secondary
+                      small
+                      onClick={() => {
+                        files.reload();
+                        studioResumes.reload();
+                      }}
+                    >
+                      Refresh resume list
+                    </JobBtn>
+                    {uploadMessage && (
+                      <p role="status" className="text-xs text-[#0F1B2D]">
+                        {uploadMessage}
+                      </p>
+                    )}
+                  </div>
+                </div>
                 {fieldError('resume_file_id')}
-                <Unavailable>
-                  Builder resumes, tailoring and ATS scores
-                </Unavailable>
               </section>
             )}
 
@@ -703,7 +938,11 @@ export default function JobApplyPage() {
                   <div className="flex justify-between border-b border-[#E5E1D8] pb-2">
                     <span className="text-[#6B7280]">Selected Resume:</span>
                     <strong className="text-[#0F1B2D]">
-                      {selectedResume?.file_name || 'No resume attached'}
+                      {selectedResume
+                        ? selectedResume.type === 'studio'
+                          ? selectedResume.resume.title
+                          : selectedResume.file.file_name
+                        : 'No resume attached'}
                     </strong>
                   </div>
                   <div className="flex justify-between border-b border-[#E5E1D8] pb-2">
@@ -843,6 +1082,31 @@ export default function JobApplyPage() {
           </form>
         )}
       </div>
+      <ResumePreviewModal
+        open={Boolean(previewResume)}
+        onClose={() => setPreviewResume(null)}
+        resumeData={previewResume}
+        contact={contactSnapshot}
+        exporting={exporting}
+        onExportPdf={() => {
+          if (!previewResume) return;
+          setExporting(true);
+          try {
+            exportResumeAsPdf(previewResume, contactSnapshot);
+          } finally {
+            setExporting(false);
+          }
+        }}
+        onExportDocx={async () => {
+          if (!previewResume) return;
+          setExporting(true);
+          try {
+            await exportResumeAsDocx(previewResume, contactSnapshot);
+          } finally {
+            setExporting(false);
+          }
+        }}
+      />
     </JobSeekerShell>
   );
 }
