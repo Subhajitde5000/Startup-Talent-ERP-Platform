@@ -697,3 +697,130 @@ async def test_authorized_frontend_projections_and_startup_filter(client, worksp
                 json={"startup_org_id": w["org"]["id"], field: "forged"},
             )
         ).status_code == 422
+
+
+async def test_investor_withdraw_pending_request_and_reapply(client, workspace, applicant):
+    w, a = workspace, applicant
+    h = a["actor"]["headers"]
+    rid = a["request"]["id"]
+
+    res = await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=h)
+    assert res.status_code == 200
+    assert res.json()["status"] == "revoked"
+
+    again = await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=h)
+    assert again.status_code == 409
+
+    reapply = await client.post(
+        INVESTOR_REQUESTS, headers=h, json={"startup_org_id": w["org"]["id"]}
+    )
+    assert reapply.status_code == 201
+    assert reapply.json()["id"] != rid
+    assert reapply.json()["status"] == "pending"
+
+
+async def test_investor_withdraw_auth_and_non_pending_guards(client, workspace, applicant):
+    w, a = workspace, applicant
+    rid = a["request"]["id"]
+    colleague = await _signup_verified(client, "colleague-wd@test.dev", role="investor")
+    await _invite_member(client, a["actor"], colleague, a["org"], "member")
+
+    assert (
+        await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=colleague["headers"])
+    ).status_code == 404
+
+    await approve(client, w, a)
+    assert (
+        await client.post(f"{INVESTOR_REQUESTS}/{rid}/withdraw", headers=a["actor"]["headers"])
+    ).status_code == 409
+
+
+async def test_public_folder_and_public_documents_visibility_and_hide(client, workspace):
+    w = workspace
+    # Default "Public" folder was auto-created when the room was created.
+    folders = (
+        await client.get(w["base"] + "/folders", headers=w["owner"]["headers"])
+    ).json()["items"]
+    public_folder = next((f for f in folders if f["name"] == "Public"), None)
+    assert public_folder is not None
+
+    # Create a public document in the Public folder.
+    f_res = await uploaded(client, w["owner"], w["storage"], org=w["org"])
+    created = await client.post(
+        w["base"] + "/documents",
+        headers=w["owner"]["headers"],
+        json={
+            "folder_id": public_folder["id"],
+            "file_id": f_res["id"],
+            "name": "Public Pitch Deck",
+            "visibility": "public",
+        },
+    )
+    assert created.status_code == 201
+    doc_id = created.json()["id"]
+
+    # Member preview endpoint returns the public document even before profile_visibility='public'.
+    preview_list = await client.get(
+        w["base"] + "/public-documents", headers=w["owner"]["headers"]
+    )
+    assert preview_list.status_code == 200
+    assert [d["id"] for d in preview_list.json()["items"]] == [doc_id]
+
+    # Anonymous public endpoint is 404 while startup profile is not public.
+    slug = w["org"]["slug"]
+    assert (await client.get(f"/api/v1/public/startups/{slug}/documents")).status_code == 404
+    assert (
+        await client.get(f"/api/v1/public/data-room-documents/{doc_id}/content")
+    ).status_code == 404
+
+    # Make startup profile public -> anonymous endpoint lists & streams ONLY public docs.
+    from app.models.startup import ProfileVisibility, StartupProfile
+
+    async with TestSessionFactory() as db:
+        prof = (
+            await db.execute(
+                select(StartupProfile).where(StartupProfile.org_id == uuid.UUID(w["org"]["id"]))
+            )
+        ).scalar_one_or_none()
+        if prof is None:
+            prof = StartupProfile(
+                org_id=uuid.UUID(w["org"]["id"]),
+                profile_visibility=ProfileVisibility.public,
+            )
+            db.add(prof)
+        else:
+            prof.profile_visibility = ProfileVisibility.public
+        await db.commit()
+
+    pub_list = await client.get(f"/api/v1/public/startups/{slug}/documents")
+    assert pub_list.status_code == 200
+    assert [d["id"] for d in pub_list.json()["items"]] == [doc_id]
+
+    pub_bytes = await client.get(f"/api/v1/public/data-room-documents/{doc_id}/content")
+    assert pub_bytes.status_code == 200
+    assert pub_bytes.content == PDF
+
+    # Signed-in investor can also list and read the public document via /startups/{id}/public-documents.
+    inv = await _signup_verified(client, "inv-pub@test.dev", role="investor")
+    inv_list = await client.get(
+        f"/api/v1/startups/{w['org']['id']}/public-documents", headers=inv["headers"]
+    )
+    assert inv_list.status_code == 200
+    assert [d["id"] for d in inv_list.json()["items"]] == [doc_id]
+    inv_bytes = await client.get(
+        f"/api/v1/startups/{w['org']['id']}/public-documents/{doc_id}/content",
+        headers=inv["headers"],
+    )
+    assert inv_bytes.status_code == 200 and inv_bytes.content == PDF
+
+    # Hide the document (visibility='private') -> immediately hidden from both endpoints.
+    hide = await client.patch(
+        w["base"] + f"/documents/{doc_id}",
+        headers=w["owner"]["headers"],
+        json={"name": "Public Pitch Deck", "visibility": "private"},
+    )
+    assert hide.status_code == 200
+    assert (await client.get(f"/api/v1/public/startups/{slug}/documents")).json()["total"] == 0
+    assert (
+        await client.get(f"/api/v1/public/data-room-documents/{doc_id}/content")
+    ).status_code == 404

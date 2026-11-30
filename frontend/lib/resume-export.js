@@ -37,9 +37,9 @@ function buildContactLine(contact) {
 }
 
 /**
- * Generate and download an industry-standard, ATS-friendly PDF resume.
+ * Build an industry-standard, ATS-friendly jsPDF document for a resume.
  */
-export function exportResumeAsPdf(data, contact = null) {
+function buildResumePdfDocument(data, contact = null) {
   const doc = new jsPDF({ unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const pageHeight = doc.internal.pageSize.getHeight();
@@ -189,7 +189,26 @@ export function exportResumeAsPdf(data, contact = null) {
     }
   }
 
+  return doc;
+}
+
+/**
+ * Generate and download an industry-standard, ATS-friendly PDF resume.
+ */
+export function exportResumeAsPdf(data, contact = null) {
+  const doc = buildResumePdfDocument(data, contact);
   doc.save(`${slugifyFilename(data.title)}.pdf`);
+}
+
+/**
+ * Generate an ATS-friendly PDF File object for uploading to an application.
+ */
+export function buildResumePdfFile(data, contact = null) {
+  const doc = buildResumePdfDocument(data, contact);
+  const blob = doc.output('blob');
+  return new File([blob], `${slugifyFilename(data.title)}.pdf`, {
+    type: 'application/pdf',
+  });
 }
 
 function docxSectionHeading(text) {

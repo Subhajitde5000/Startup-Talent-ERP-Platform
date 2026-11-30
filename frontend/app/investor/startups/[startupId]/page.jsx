@@ -1,5 +1,5 @@
 'use client';
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Bookmark, Send, Check, X } from 'lucide-react';
@@ -7,6 +7,7 @@ import { InvestorShell, Card, Button } from '@/components';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
 import { LoadingBlock, EmptyBlock, ErrorBlock } from '@/components/async-state';
+import { PublicDocumentsPanel } from '@/components/data-room/shared';
 import { InvestorBadge, InvestorDisclaimer } from '../../investor-data';
 
 const STAGE_LABELS = {
@@ -197,6 +198,15 @@ export default function InvestorStartupProfilePage({ params }) {
       setIntroSending(false);
     }
   };
+
+  const loadPublicDocs = useCallback(
+    (signal) => api.dataRooms.startupPublicDocuments(startup.org_id, { limit: 20 }, signal),
+    [startup?.org_id]
+  );
+  const loadPublicDocContent = useCallback(
+    (docId, signal) => api.dataRooms.startupPublicContent(startup.org_id, docId, signal),
+    [startup?.org_id]
+  );
 
   const tabs = [
     'Overview',
@@ -540,10 +550,26 @@ export default function InvestorStartupProfilePage({ params }) {
                   )}
 
                   {tab === 'Documents' && (
-                    <EmptyBlock
-                      title="Documents arrive in a later step"
-                      description="The data room and document sharing are managed in a later step of the deal-flow build."
-                    />
+                    <div className="space-y-4">
+                      <Card title="Public documents">
+                        <PublicDocumentsPanel
+                          loadList={loadPublicDocs}
+                          loadContent={loadPublicDocContent}
+                          emptyHint="This startup has not shared any public documents yet."
+                        />
+                      </Card>
+                      <Card title="Confidential data room">
+                        <p className="text-xs text-[#4A5568]">
+                          Private and investor-only documents require an approved data-room access request.
+                        </p>
+                        <Link
+                          href="/investor/data-rooms"
+                          className="mt-3 inline-block text-xs font-semibold text-[#9A7A45] hover:underline"
+                        >
+                          Manage data-room access requests →
+                        </Link>
+                      </Card>
+                    </div>
                   )}
 
                   {tab === 'Updates' && (

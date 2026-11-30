@@ -17,18 +17,33 @@ export function InvestorDataRoomList() {
 }
 function AccessList({ org }: { org: OrganizationRead }) {
   const [status, setStatus] = useState<Status>('approved'), [offset, setOffset] = useState(0), [ndaOnly, setNdaOnly] = useState(false), [requesting, setRequesting] = useState(false);
+  const [withdrawingId, setWithdrawingId] = useState<string | null>(null), [actionError, setActionError] = useState('');
   const write = ['owner', 'admin', 'member'].includes(org.my_role ?? '');
   const resource = useResource(useCallback((signal: AbortSignal) => api.dataRoomAccess.list({ status, limit: 20, offset }, signal), [status, offset]));
   const rows = resource.data?.items ?? [];
   const displayed = ndaOnly ? rows.filter(request => request.nda_required && !request.nda_signed_at) : rows;
   const effective = rows.filter(request => request.status === 'approved' && (!request.nda_required || request.nda_signed_at) && request.expires_at && Date.parse(request.expires_at) > Date.now());
+  const withdraw = async (id: string) => {
+    if (withdrawingId) return;
+    setWithdrawingId(id);
+    setActionError('');
+    try {
+      await api.dataRoomAccess.withdraw(id);
+      resource.reload();
+    } catch (error) {
+      setActionError(message(error));
+    } finally {
+      setWithdrawingId(null);
+    }
+  };
   return <>
     <div className="mb-5 flex justify-end"><button className={buttonClass} disabled={!write} onClick={() => setRequesting(true)}>Request new access</button></div>
+    {actionError && <div className="mb-4"><ErrorBlock message={actionError} /></div>}
     <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">{[['Rooms open on this page', effective.length], ['NDAs to acknowledge on this page', rows.filter(request => request.status === 'approved' && request.nda_required && !request.nda_signed_at).length], ['Expiring in 7 days on this page', rows.filter(request => request.status === 'approved' && request.expires_at && Date.parse(request.expires_at) > Date.now() && Date.parse(request.expires_at) <= Date.now() + 7 * 86400000).length], ['New documents', 'Not tracked']].map(([label, value]) => <div key={String(label)} className="rounded-xl border border-[#E5E1D8] bg-white p-5"><span className="text-xs text-[#4A5568]">{label}</span><span className="serif mt-1 block text-3xl font-semibold">{resource.loading || resource.error || !resource.data ? '—' : value}</span></div>)}</div>
     <div className="mb-6 flex flex-wrap gap-2">{(['approved', 'pending', 'expired', 'revoked', 'denied'] as const).map(value => <button key={value} className={status === value ? primaryClass : buttonClass} onClick={() => { setStatus(value); setNdaOnly(false); setOffset(0); }}>{({ approved: 'Access granted', pending: 'Requested', expired: 'Expired', revoked: 'Revoked', denied: 'Declined' })[value]}</button>)}{status === 'approved' && <label className="flex items-center gap-2 px-2 text-xs"><input type="checkbox" checked={ndaOnly} onChange={event => setNdaOnly(event.target.checked)} />NDA pending on this page</label>}<button className={buttonClass} onClick={resource.reload}>Refresh</button></div>
     <ResourceState resource={resource}>{resource.data && <>{displayed.length === 0 ? <EmptyBlock title={ndaOnly ? 'No pending NDAs on this page' : `No ${status} requests`} hint={ndaOnly ? 'Try another page or remove the NDA filter.' : 'Request access to a startup’s data room to begin.'} /> : <div className="space-y-4">{displayed.map(request => <Card key={request.id} title={<div className="flex items-center gap-2"><span>{request.startup_name ?? 'Startup'}</span><span className="rounded-full bg-[#F3EBDD] px-2 py-1 text-xs">{request.status}</span></div>} action={<span className="text-xs text-[#4A5568]">Expires {date(request.expires_at)}</span>}>
       <div className="my-2 grid gap-4 border-y border-[#E5E1D8] py-3.5 text-xs sm:grid-cols-3"><div><span className="block text-[#4A5568]">Approved scope</span><b className="mt-1 block">{request.status === 'pending' ? 'Awaiting founder approval' : `${request.scope.length} explicitly approved folders`}</b></div><div><span className="block text-[#4A5568]">NDA status</span><b className="mt-1 block">{request.status === 'pending' ? 'Policy pinned on approval' : !request.nda_required ? 'Not required' : request.nda_signed_at ? `Acknowledged ${date(request.nda_signed_at)}` : 'Pending acknowledgment'}</b></div><div><span className="block text-[#4A5568]">Access policy</span><b className="mt-1 block">Personal access only · retrievals audited</b></div></div>
-      <div className="mt-4 flex flex-wrap gap-3">{request.status === 'approved' && request.startup_org_id && <Link className={primaryClass} href={`/investor/data-rooms/${request.startup_org_id}${request.nda_required && !request.nda_signed_at ? '/nda' : ''}`}>{request.nda_required && !request.nda_signed_at ? 'Acknowledge NDA to open' : 'Open data room'}</Link>}<p className="self-center text-xs text-[#4A5568]">Scope extensions and follow-up messaging are not available here.</p></div>
+      <div className="mt-4 flex flex-wrap gap-3">{request.status === 'approved' && request.startup_org_id && <Link className={primaryClass} href={`/investor/data-rooms/${request.startup_org_id}${request.nda_required && !request.nda_signed_at ? '/nda' : ''}`}>{request.nda_required && !request.nda_signed_at ? 'Acknowledge NDA to open' : 'Open data room'}</Link>}{request.status === 'pending' && write && <button type="button" className={buttonClass} disabled={withdrawingId === request.id} onClick={() => withdraw(request.id)}>{withdrawingId === request.id ? 'Withdrawing…' : 'Withdraw request'}</button>}<p className="self-center text-xs text-[#4A5568]">Scope extensions and follow-up messaging are not available here.</p></div>
     </Card>)}</div>}<Pager page={resource.data} offset={offset} onChange={setOffset} /></>}</ResourceState>
     <InvestorDisclaimer onLearnMore={undefined} />
     {requesting && <NewRequest onClose={() => setRequesting(false)} onSaved={() => { setStatus('pending'); setOffset(0); resource.reload(); }} />}

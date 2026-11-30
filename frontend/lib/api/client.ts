@@ -915,9 +915,21 @@ export type RoomPut = components["schemas"]["RoomPut"];
 export type FolderRead = components["schemas"]["FolderRead"];
 export type FolderCreate = components["schemas"]["FolderCreate"];
 export type FolderUpdate = components["schemas"]["FolderUpdate"];
+export type DocumentVisibility = "private" | "approved_investors" | "public";
 export type DocumentRead = components["schemas"]["DocumentRead"];
-export type DocumentCreate = components["schemas"]["DocumentCreate"];
-export type DocumentUpdate = components["schemas"]["DocumentUpdate"];
+export type DocumentCreate = Omit<components["schemas"]["DocumentCreate"], "visibility"> & {
+  visibility?: DocumentVisibility;
+};
+export type DocumentUpdate = Omit<components["schemas"]["DocumentUpdate"], "visibility"> & {
+  visibility?: DocumentVisibility;
+};
+export type PublicDocumentRead = {
+  id: string;
+  name: string;
+  version: string;
+  folder_name?: string | null;
+  updated_at: string;
+};
 export type VersionRead = components["schemas"]["VersionRead"];
 export type AccessRead = components["schemas"]["AccessRead"];
 export type AccessCreate = components["schemas"]["AccessCreate"];
@@ -1335,6 +1347,18 @@ export const api = {
     createDocument: (orgId: string, body: DocumentCreate) => apiRequest<DocumentRead>(`${roomPath(orgId)}/documents`, { body }),
     updateDocument: (orgId: string, id: string, body: DocumentUpdate) => apiRequest<DocumentRead>(`${roomPath(orgId)}/documents/${id}`, { method: "PATCH", body }),
     deleteDocument: (orgId: string, id: string) => apiRequest<void>(`${roomPath(orgId)}/documents/${id}`, { method: "DELETE" }),
+    ndaContent: (orgId: string, signal?: AbortSignal) =>
+      apiRequest<Blob>(`${roomPath(orgId)}/nda-content`, { responseType: "blob", signal }),
+    orgPublicDocuments: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) =>
+      apiRequest<RoomPage<PublicDocumentRead>>(`${roomPath(orgId)}/public-documents`, { query, signal }),
+    publicDocuments: (slug: string, query: RoomQuery = {}, signal?: AbortSignal) =>
+      apiRequest<RoomPage<PublicDocumentRead>>(`/public/startups/${encodeURIComponent(slug)}/documents`, { auth: false, query, signal }),
+    publicContent: (documentId: string, signal?: AbortSignal) =>
+      apiRequest<Blob>(`/public/data-room-documents/${documentId}/content`, { auth: false, responseType: "blob", signal }),
+    startupPublicDocuments: (identifier: string, query: RoomQuery = {}, signal?: AbortSignal) =>
+      apiRequest<RoomPage<PublicDocumentRead>>(`/startups/${encodeURIComponent(identifier)}/public-documents`, { query, signal }),
+    startupPublicContent: (identifier: string, documentId: string, signal?: AbortSignal) =>
+      apiRequest<Blob>(`/startups/${encodeURIComponent(identifier)}/public-documents/${documentId}/content`, { responseType: "blob", signal }),
     versions: (orgId: string, id: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<VersionRead>>(`${roomPath(orgId)}/documents/${id}/versions`, { query, signal }),
     addVersion: (orgId: string, id: string, fileId: string) => apiRequest<VersionRead>(`${roomPath(orgId)}/documents/${id}/versions`, { body: { file_id: fileId } }),
     views: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<ViewRead>>(`${roomPath(orgId)}/document-views`, { query, signal }),
@@ -1344,6 +1368,7 @@ export const api = {
     create: (body: AccessCreate) => apiRequest<AccessRead>(accessPath, { body }),
     list: (query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<AccessRead>>(accessPath, { query, signal }),
     get: (id: string, signal?: AbortSignal) => apiRequest<AccessRead>(`${accessPath}/${id}`, { signal }),
+    withdraw: (id: string) => apiRequest<AccessRead>(`${accessPath}/${id}/withdraw`, { body: {} }),
     forStartup: (orgId: string, query: RoomQuery = {}, signal?: AbortSignal) => apiRequest<RoomPage<AccessRead>>(`${roomPath(orgId)}/access-requests`, { query, signal }),
     decide: (orgId: string, id: string, body: AccessDecision) => apiRequest<AccessRead>(`${roomPath(orgId)}/access-requests/${id}/decisions`, { body }),
     nda: (id: string, signal?: AbortSignal) => apiRequest<Blob>(`${accessPath}/${id}/nda-content`, { responseType: "blob", signal }),

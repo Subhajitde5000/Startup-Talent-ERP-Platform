@@ -1,7 +1,8 @@
 'use client';
 
 import { ComponentProps, FormEvent, ReactNode, useCallback, useEffect, useRef, useState } from 'react';
-import { api, ApiError, OrganizationRead, RoomPage, FolderRead } from '@/lib/api/client';
+import { FileText } from 'lucide-react';
+import { api, ApiError, OrganizationRead, PublicDocumentRead, RoomPage, FolderRead } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
 import { LoadingBlock, ErrorBlock as LegacyError, EmptyBlock as LegacyEmpty, FieldError, fieldErrorsFrom as legacyFieldErrors } from '@/components/async-state';
 import { Card as LegacyCard, InvestorShell as LegacyShell } from '@/components';
@@ -95,7 +96,11 @@ export function usePrivatePreview(load: ((signal: AbortSignal) => Promise<Blob>)
     const controller = new AbortController(); let objectUrl = '';
     setUrl(''); setMime(''); setError(''); setLoading(!!load);
     if (load) load(controller.signal).then(blob => {
-      if (!controller.signal.aborted) { objectUrl = URL.createObjectURL(blob); setUrl(objectUrl); setMime(blob.type); }
+      if (!controller.signal.aborted) {
+        objectUrl = URL.createObjectURL(blob);
+        setUrl(objectUrl);
+        setMime((blob.type || '').split(';')[0].trim().toLowerCase());
+      }
     }).catch(error => { if (!controller.signal.aborted) setError(message(error)); }).finally(() => { if (!controller.signal.aborted) setLoading(false); });
     return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
   }, [load]);
@@ -105,10 +110,85 @@ export function Preview({ preview, title }: { preview: ReturnType<typeof usePriv
   if (preview.loading) return <LoadingBlock label="Retrieving protected content…" rows={1} />;
   if (preview.error) return <ErrorBlock message={preview.error} />;
   if (!preview.url) return <EmptyBlock title="Select a document to preview" />;
+  const isPdf = preview.mime === 'application/pdf';
+  const isImage = preview.mime.startsWith('image/');
+  const isText = preview.mime.startsWith('text/');
   return <div className="space-y-3"><p className="text-xs text-[#4A5568]">Confidential. This retrieval is audited. Authorized recipients can save or capture content; this is not DRM.</p>
-    {preview.mime === 'application/pdf' || preview.mime.startsWith('image/') || preview.mime === 'text/plain' ? <iframe title={title} src={preview.url} sandbox="allow-same-origin" referrerPolicy="no-referrer" className="h-[480px] w-full rounded-xl border bg-[#F4F1EA]" /> : <EmptyBlock title="Inline preview is unavailable for this file type" hint="Use the authorized file link to open it in a compatible application." />}
+    {isPdf ? (
+      <object data={preview.url} type="application/pdf" aria-label={title} className="h-[520px] w-full rounded-xl border bg-[#F4F1EA]">
+        <iframe title={title} src={preview.url} className="h-[520px] w-full rounded-xl border bg-[#F4F1EA]" />
+      </object>
+    ) : isImage ? (
+      <img src={preview.url} alt={title} className="max-h-[520px] w-full rounded-xl border bg-[#F4F1EA] object-contain" />
+    ) : isText ? (
+      <iframe title={title} src={preview.url} sandbox="allow-same-origin" referrerPolicy="no-referrer" className="h-[480px] w-full rounded-xl border bg-[#F4F1EA]" />
+    ) : (
+      <EmptyBlock title="Inline preview is unavailable for this file type" hint="Use the authorized file link to open it in a compatible application." />
+    )}
     <a href={preview.url} download={title} className={buttonClass}>Open / save authorized file</a>
   </div>;
 }
 export function emptyPage<T>(): RoomPage<T> { return { items: [], total: 0, limit: 20, offset: 0 }; }
 export function isNotFound(error: unknown) { return error instanceof ApiError && error.status === 404; }
+
+export function PublicDocumentsPanel({
+  loadList,
+  loadContent,
+  emptyHint = 'No public documents shared yet.',
+}: {
+  loadList: (signal: AbortSignal) => Promise<RoomPage<PublicDocumentRead>>;
+  loadContent: (docId: string, signal: AbortSignal) => Promise<Blob>;
+  emptyHint?: string;
+}) {
+  const resource = useResource(loadList);
+  const [selected, setSelected] = useState<PublicDocumentRead | null>(null);
+  const loader = useCallback(
+    (signal: AbortSignal) => loadContent(selected!.id, signal),
+    [loadContent, selected]
+  );
+  const preview = usePrivatePreview(selected ? loader : null);
+  const docs = resource.data?.items ?? [];
+
+  return (
+    <ResourceState resource={resource}>
+      {resource.data && (
+        docs.length === 0 ? (
+          <p className="text-sm text-[#4A5568]">{emptyHint}</p>
+        ) : (
+          <div className="space-y-3">
+            {docs.map((doc) => (
+              <div
+                key={doc.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E5E1D8] p-3 text-xs"
+              >
+                <div>
+                  <p className="flex items-center gap-1.5 font-semibold text-[#0F1B2D]">
+                    <FileText size={14} className="text-[#806236]" />
+                    {doc.name}
+                  </p>
+                  <p className="mt-0.5 text-[11px] text-[#4A5568]">
+                    {doc.version} · Updated {date(doc.updated_at)}
+                  </p>
+                </div>
+                <button type="button" className={buttonClass} onClick={() => setSelected(doc)}>
+                  Preview
+                </button>
+              </div>
+            ))}
+            {selected && (
+              <div className="mt-4 border-t border-[#E5E1D8] pt-4">
+                <div className="mb-2 flex items-center justify-between">
+                  <b className="text-xs text-[#0F1B2D]">{selected.name}</b>
+                  <button type="button" className={buttonClass} onClick={() => setSelected(null)}>
+                    Close preview
+                  </button>
+                </div>
+                <Preview preview={preview} title={selected.name} />
+              </div>
+            )}
+          </div>
+        )
+      )}
+    </ResourceState>
+  );
+}

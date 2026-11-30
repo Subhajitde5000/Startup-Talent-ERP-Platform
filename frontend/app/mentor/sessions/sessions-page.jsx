@@ -80,23 +80,11 @@ export default function MentorSessionsPage() {
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
 
-  // --- weekly availability template (Step 8c) ------------------------------
+  // --- weekly availability template (Step 8c, read-only summary) ----------
   const [weekSlots, setWeekSlots] = useState([]);
   const [weekTimezone, setWeekTimezone] = useState(IST);
   const [weekPhase, setWeekPhase] = useState('loading'); // loading|ready|error
   const [weekError, setWeekError] = useState('');
-  const [editAvailability, setEditAvailability] = useState(false);
-  const [availabilityDraft, setAvailabilityDraft] = useState([
-    { weekday: 0, name: 'Monday', enabled: true, start_time: '10:00', end_time: '17:00' },
-    { weekday: 1, name: 'Tuesday', enabled: true, start_time: '10:00', end_time: '17:00' },
-    { weekday: 2, name: 'Wednesday', enabled: true, start_time: '10:00', end_time: '17:00' },
-    { weekday: 3, name: 'Thursday', enabled: true, start_time: '10:00', end_time: '17:00' },
-    { weekday: 4, name: 'Friday', enabled: true, start_time: '10:00', end_time: '17:00' },
-    { weekday: 5, name: 'Saturday', enabled: false, start_time: '10:00', end_time: '14:00' },
-    { weekday: 6, name: 'Sunday', enabled: false, start_time: '10:00', end_time: '14:00' },
-  ]);
-  const [savingAvailability, setSavingAvailability] = useState(false);
-  const [availabilityModalError, setAvailabilityModalError] = useState('');
 
   // --- schedule form -----------------------------------------------------
   const [form, setForm] = useState({
@@ -203,61 +191,6 @@ export default function MentorSessionsPage() {
       alive = false;
     };
   }, [reload, myHandle]);
-
-  const openEditAvailability = () => {
-    setAvailabilityModalError('');
-    const dayNames = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-    const days = [0, 1, 2, 3, 4, 5, 6].map((d) => {
-      const existing = weekSlots.find((s) => s.weekday === d);
-      return {
-        weekday: d,
-        name: dayNames[d],
-        enabled: Boolean(existing && existing.is_active !== false),
-        start_time: existing ? existing.start_time.slice(0, 5) : '10:00',
-        end_time: existing ? existing.end_time.slice(0, 5) : '17:00',
-      };
-    });
-    setAvailabilityDraft(days);
-    setEditAvailability(true);
-  };
-
-  const saveAvailability = async () => {
-    setAvailabilityModalError('');
-    const slotsToSave = [];
-    for (const d of availabilityDraft) {
-      if (d.enabled) {
-        if (!d.start_time || !d.end_time) {
-          setAvailabilityModalError(`Please provide both start and end times for ${d.name}.`);
-          return;
-        }
-        if (d.end_time <= d.start_time) {
-          setAvailabilityModalError(`End time must be after start time for ${d.name}.`);
-          return;
-        }
-        slotsToSave.push({
-          weekday: d.weekday,
-          start_time: d.start_time.length === 5 ? `${d.start_time}:00` : d.start_time,
-          end_time: d.end_time.length === 5 ? `${d.end_time}:00` : d.end_time,
-          timezone: weekTimezone || IST,
-          is_active: true,
-        });
-      }
-    }
-
-    setSavingAvailability(true);
-    try {
-      const updatedWeek = await api.availability.replaceWeek({ slots: slotsToSave });
-      setWeekSlots(updatedWeek.slots || []);
-      if (updatedWeek.timezone) setWeekTimezone(updatedWeek.timezone);
-      setEditAvailability(false);
-      notify('Weekly availability updated.');
-      setReload((n) => n + 1);
-    } catch (err) {
-      setAvailabilityModalError(err instanceof ApiError ? err.message : 'Could not save availability.');
-    } finally {
-      setSavingAvailability(false);
-    }
-  };
 
   const mentorshipById = useMemo(() => {
     const map = new Map();
@@ -783,13 +716,12 @@ export default function MentorSessionsPage() {
                 </div>
               </div>
             )}
-            <button
-              type="button"
-              onClick={openEditAvailability}
+            <Link
+              href="/mentor/profile?tab=availability"
               className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A7A45] hover:text-[#0F1B2D] transition"
             >
-              <CalendarDays size={13} /> Edit availability
-            </button>
+              <CalendarDays size={13} /> Manage availability slots →
+            </Link>
           </Card>
         </aside>
       </div>
@@ -881,16 +813,12 @@ export default function MentorSessionsPage() {
                     <p className="text-xs text-[#4A5568]">
                       No open slots in the next 28 days.
                     </p>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSchedule(false);
-                        openEditAvailability();
-                      }}
+                    <Link
+                      href="/mentor/profile?tab=availability"
                       className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[#9A7A45] underline hover:text-[#0F1B2D]"
                     >
-                      Set weekly availability now
-                    </button>
+                      Set weekly availability now →
+                    </Link>
                   </div>
                 ) : (
                   <div className="mt-2 grid max-h-48 gap-2 overflow-y-auto sm:grid-cols-2">
@@ -966,166 +894,6 @@ export default function MentorSessionsPage() {
                 className="min-h-10 rounded-lg bg-[#0F1B2D] px-4 text-sm font-semibold text-white hover:bg-[#1C2B42] disabled:opacity-60"
               >
                 {saving ? 'Scheduling…' : 'Schedule session'}
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
-      {editAvailability && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#0F1B2D]/45 p-4 overflow-y-auto">
-          <section
-            role="dialog"
-            aria-modal="true"
-            className="w-full max-w-xl rounded-2xl bg-white p-6 shadow-xl my-8"
-          >
-            <div className="mb-4 flex items-center justify-between border-b border-[#E5E1D8] pb-3">
-              <div>
-                <h2 className="serif text-xl font-semibold text-[#0F1B2D]">
-                  Edit Weekly Availability
-                </h2>
-                <p className="text-xs text-[#5A6E85]">
-                  Set recurring days and hours when startups can book 1:1 advisory sessions.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditAvailability(false)}
-                aria-label="Close"
-                className="text-[#4A5568] hover:text-[#0F1B2D]"
-              >
-                <X size={18} />
-              </button>
-            </div>
-
-            <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[#FAF8F4] p-3 text-xs text-[#5A6E85] border border-[#E5E1D8]">
-              <div>
-                <span className="font-semibold text-[#0F1B2D]">Timezone:</span>{' '}
-                {weekTimezone || 'Asia/Kolkata (IST)'}
-              </div>
-              <div className="flex gap-2">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAvailabilityDraft((prev) =>
-                      prev.map((d) => ({
-                        ...d,
-                        enabled: d.weekday >= 0 && d.weekday <= 4, // Mon-Fri
-                        start_time: '10:00',
-                        end_time: '17:00',
-                      }))
-                    );
-                  }}
-                  className="rounded px-2 py-1 text-[11px] font-semibold text-[#9A7A45] hover:bg-[#F4F1EA]"
-                >
-                  Mon–Fri Preset
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAvailabilityDraft((prev) =>
-                      prev.map((d) => ({ ...d, enabled: false }))
-                    );
-                  }}
-                  className="rounded px-2 py-1 text-[11px] font-medium text-[#7B8CA3] hover:bg-[#F4F1EA]"
-                >
-                  Clear All
-                </button>
-              </div>
-            </div>
-
-            <div className="space-y-2.5 max-h-[50vh] overflow-y-auto pr-1">
-              {availabilityDraft.map((day, idx) => (
-                <div
-                  key={day.weekday}
-                  className={`flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 transition ${
-                    day.enabled
-                      ? 'border-[#0F1B2D]/20 bg-white shadow-xs'
-                      : 'border-[#E5E1D8] bg-[#FAF8F4] opacity-75'
-                  }`}
-                >
-                  <label className="flex items-center gap-2.5 cursor-pointer select-none">
-                    <input
-                      type="checkbox"
-                      checked={day.enabled}
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        setAvailabilityDraft((prev) =>
-                          prev.map((item, i) =>
-                            i === idx ? { ...item, enabled: checked } : item
-                          )
-                        );
-                      }}
-                      className="h-4 w-4 rounded border-[#E5E1D8] accent-[#0F1B2D]"
-                    />
-                    <span
-                      className={`text-xs font-semibold ${
-                        day.enabled ? 'text-[#0F1B2D]' : 'text-[#7B8CA3]'
-                      }`}
-                    >
-                      {day.name}
-                    </span>
-                  </label>
-
-                  {day.enabled ? (
-                    <div className="flex items-center gap-2 text-xs">
-                      <input
-                        type="time"
-                        value={day.start_time}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setAvailabilityDraft((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, start_time: val } : item
-                            )
-                          );
-                        }}
-                        className="h-8 rounded-lg border border-[#E5E1D8] bg-white px-2 text-xs font-medium text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                      />
-                      <span className="text-[#7B8CA3]">to</span>
-                      <input
-                        type="time"
-                        value={day.end_time}
-                        onChange={(e) => {
-                          const val = e.target.value;
-                          setAvailabilityDraft((prev) =>
-                            prev.map((item, i) =>
-                              i === idx ? { ...item, end_time: val } : item
-                            )
-                          );
-                        }}
-                        className="h-8 rounded-lg border border-[#E5E1D8] bg-white px-2 text-xs font-medium text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                      />
-                    </div>
-                  ) : (
-                    <span className="text-[11px] font-medium text-[#7B8CA3] italic">
-                      Unavailable
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-
-            {availabilityModalError && (
-              <div className="mt-4 rounded-lg bg-[#FEE4E2] p-2.5 text-xs text-[#B42318]">
-                {availabilityModalError}
-              </div>
-            )}
-
-            <div className="mt-6 flex items-center justify-end gap-2 border-t border-[#E5E1D8] pt-4">
-              <button
-                type="button"
-                onClick={() => setEditAvailability(false)}
-                className="min-h-10 px-4 text-xs font-semibold text-[#4A5568] hover:text-[#0F1B2D]"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={saveAvailability}
-                disabled={savingAvailability}
-                className="min-h-10 rounded-lg bg-[#0F1B2D] px-5 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-60 transition shadow-xs"
-              >
-                {savingAvailability ? 'Saving availability…' : 'Save availability'}
               </button>
             </div>
           </section>

@@ -172,6 +172,8 @@ async def put_room(db: AsyncSession, user: User, org_id: uuid.UUID, payload: Roo
         room = DataRoom(org_id=org_id)
         db.add(room)
         await db.flush()
+        db.add(DataRoomFolder(data_room_id=room.id, name="Public", display_order=0))
+        await db.flush()
     data = payload.model_dump(exclude_unset=True)
     if data.get("nda_file_id") is not None:
         await usable_file(db, room, data["nda_file_id"], nda=True)

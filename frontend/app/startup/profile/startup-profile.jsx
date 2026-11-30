@@ -1,5 +1,5 @@
 'use client';
-import {useEffect, useState} from 'react';
+import {useCallback, useEffect, useState} from 'react';
 import Link from 'next/link';
 import { StartupSidebar, Card } from '../../../components';
 import {useAuth} from '@/lib/auth-context';
@@ -7,6 +7,7 @@ import {api, ApiError, fileFieldErrors} from '@/lib/api/client';
 import FileUploadControl from '@/components/files/FileUploadControl';
 import PrivateFileImage from '@/components/files/PrivateFileImage';
 import OrganizationFiles from '@/components/files/OrganizationFiles';
+import { PublicDocumentsPanel } from '@/components/data-room/shared';
 import {
   Users,Search,Bell,ChevronDown,Check,ArrowUpRight,ArrowRight,Plus,
   LockKeyhole,CheckCircle2,Globe,MapPin,CalendarDays,FileText,
@@ -40,6 +41,24 @@ const VISIBILITY_OPTIONS = [
   },
   {value: 'public', label: 'Public', desc: 'Anyone with your link can discover this profile.'}
 ];
+
+function PublicDocumentsPreview({orgId}) {
+  const loadList = useCallback(
+    (signal) => api.dataRooms.orgPublicDocuments(orgId, {limit: 20}, signal),
+    [orgId]
+  );
+  const loadContent = useCallback(
+    (docId, signal) => api.dataRooms.content(docId, undefined, signal),
+    []
+  );
+  return (
+    <PublicDocumentsPanel
+      loadList={loadList}
+      loadContent={loadContent}
+      emptyHint="No public documents shared yet. Documents placed in the Public folder of your Data Room appear here."
+    />
+  );
+}
 
 const STAGE_LABELS = {
   idea: 'Idea',
@@ -790,7 +809,7 @@ export default function StartupProfile() {
                   setOrg(current => current?.logo_file_id === id ? {...current, logo_file_id: null} : current);
                   setProfile(current => current?.pitch_deck_file_id === id ? {...current, pitch_deck_file_id: null} : current);
                 }}
-              /> : <p className="text-sm text-[#4A5568]">Organization files are private and are not included in the public profile. Data-room sharing belongs to a later step.</p>}
+              /> : orgId ? <PublicDocumentsPreview orgId={orgId} /> : <p className="text-sm text-[#4A5568]">No public documents shared.</p>}
             </Card>
 
             {isEdit && (
