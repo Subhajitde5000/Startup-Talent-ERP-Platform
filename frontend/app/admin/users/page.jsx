@@ -59,6 +59,7 @@ function AdminUsersView({ initialTab }) {
   const [searchQuery, setSearchQuery] = useState('');
   const [offset, setOffset] = useState(0);
   const [selectedUser, setSelectedUser] = useState(null);
+  const [selectedOrg, setSelectedOrg] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirming, setConfirming] = useState(null);
 
@@ -228,7 +229,9 @@ function AdminUsersView({ initialTab }) {
         </div>
 
         <div>
-          <label htmlFor="user-search-input" className="sr-only">Search users</label>
+          <label htmlFor="user-search-input" className="sr-only">
+            {isStartupTab ? 'Search startups' : 'Search users'}
+          </label>
           <input
             id="user-search-input"
             type="text"
