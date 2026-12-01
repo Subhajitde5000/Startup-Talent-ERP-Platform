@@ -47,6 +47,12 @@ Errors use the usual `{error: {code, message, details}}` shape. New codes: `INVA
 | Users and organizations (Step 15c, see `ADMIN_USERS.md`): view, suspend/restore, force logout | | ✓ | ✓ | ✓ |
 | Verify users and organizations, suspend organizations (15c) | | | ✓ | ✓ |
 | Delete a user account (15c, soft delete) | | | | ✓ |
+| Verification queue totals (Step 15d, see `VERIFICATIONS.md`) | ✓ | ✓ | ✓ | ✓ |
+| Verification queue, request detail, evidence download, record check results (15d) | | ✓ | ✓ | ✓ |
+| Approve, reject or revoke a verification (15d) | | | ✓ | ✓ |
+| Moderation queue totals (Step 15e, see `MODERATION.md`) | ✓ | ✓ | ✓ | ✓ |
+| Moderation cases and user reports (with reporter); open, update, self-assign, escalate; dismiss a report; resolve as dismissed or warned (15e) | | ✓ | ✓ | ✓ |
+| Resolve as removed or suspended, assign cases to others, change or resolve escalated cases (15e) | | | ✓ | ✓ |
 
 Guards: nobody can change their own level, revoke themselves or reset their own MFA in the console (409 `SELF_ACTION`). The last active super_admin can never be demoted or revoked (409 `LAST_SUPER_ADMIN`). Editing your own IP allow-list must keep your current IP inside it (422). A `user_id` that is not an admin member gets 404.
 

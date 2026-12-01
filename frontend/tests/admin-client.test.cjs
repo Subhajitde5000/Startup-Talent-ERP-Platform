@@ -173,3 +173,92 @@ test('Step 15b: a 409 SELF_ACTION surfaces as ApiError with its code', async () 
     return true;
   });
 });
+
+test('Step 15d verification calls: admin queue on the admin token, submission on the user token', async () => {
+  const requests = [];
+  const client = loadClient(async (url, options) => {
+    requests.push({ url, options });
+    if (url.endsWith('/admin/auth/mfa/verify')) return json(tokenBody('admin-access'));
+    if (url.endsWith('/evidence')) return json({ url: 'https://files.example.com/e', expires_in: 60, file_name: 'a.pdf' });
+    return json({ items: [], total: 0, limit: 20, offset: 0 });
+  });
+  client.setTokens({ access_token: 'user-access', refresh_token: 'user-refresh' });
+  await client.api.admin.auth.verifyMfa({ challenge_token: 'chal', code: '123456' });
+
+  await client.api.admin.verifications.list({ status: 'pending', category: 'employer', q: undefined, sort: 'sla_asc', limit: 20 });
+  assert.equal(requests[1].url, '/api/v1/admin/verifications?status=pending&category=employer&sort=sla_asc&limit=20');
+  assert.equal(authOf(requests[1].options), 'Bearer admin-access');
+
+  await client.api.admin.verifications.summary();
+  assert.equal(requests[2].url, '/api/v1/admin/verifications/summary');
+
+  await client.api.admin.verifications.updateCheck('v1', 'c1', { result: 'passed', detail: null, reason: 'Matches MCA' });
+  assert.equal(requests[3].url, '/api/v1/admin/verifications/v1/checks/c1');
+  assert.equal(requests[3].options.method, 'PATCH');
+  assert.deepEqual(JSON.parse(requests[3].options.body), { result: 'passed', detail: null, reason: 'Matches MCA' });
+
+  await client.api.admin.verifications.approve('v1', 'All good');
+  assert.deepEqual(JSON.parse(requests[4].options.body), { reason: 'All good' });
+  await client.api.admin.verifications.reject('v1', { reason: 'Stale', applicant_message: 'Upload a fresh copy' });
+  assert.equal(requests[5].url, '/api/v1/admin/verifications/v1/reject');
+  assert.deepEqual(JSON.parse(requests[5].options.body), { reason: 'Stale', applicant_message: 'Upload a fresh copy' });
+  await client.api.admin.verifications.revoke('v1', { reason: 'Fraud' });
+  assert.equal(requests[6].url, '/api/v1/admin/verifications/v1/revoke');
+
+  const link = await client.api.admin.verifications.evidence('v1', 'c1');
+  assert.equal(link.url, 'https://files.example.com/e');
+  assert.equal(requests[7].url, '/api/v1/admin/verifications/v1/checks/c1/evidence');
+
+  await client.api.verifications.listOrganization('org1', { limit: 50 });
+  assert.equal(requests[8].url, '/api/v1/organizations/org1/verifications?limit=50');
+  assert.equal(authOf(requests[8].options), 'Bearer user-access');
+  await client.api.verifications.submitOrganization('org1', { verification_type: 'company', documents: [] });
+  assert.equal(requests[9].options.method, 'POST');
+  assert.equal(authOf(requests[9].options), 'Bearer user-access');
+  await client.api.verifications.listMine();
+  assert.equal(requests[10].url, '/api/v1/users/me/verifications');
+  // The admin token is never persisted.
+  assert.ok(![...client.localStorage.data.values()].includes('admin-access'));
+  assert.equal(client.sessionStorage.data.size, 0);
+});
+
+test('Step 15e moderation calls use the admin token, drop empty filters and send strict bodies', async () => {
+  const requests = [];
+  const client = loadClient(async (url, options) => {
+    requests.push({ url, options });
+    if (url.endsWith('/admin/auth/mfa/verify')) return json(tokenBody('admin-access'));
+    return json({ items: [], total: 0, limit: 20, offset: 0 });
+  });
+  await client.api.admin.auth.verifyMfa({ challenge_token: 'chal', code: '123456' });
+
+  await client.api.admin.moderation.summary();
+  assert.equal(requests[1].url, '/api/v1/admin/moderation/summary');
+  assert.equal(authOf(requests[1].options), 'Bearer admin-access');
+  await client.api.admin.moderation.listCases({ active_only: true, q: undefined, sla: 'breached', sort: 'sla_asc', limit: 50 });
+  assert.equal(requests[2].url, '/api/v1/admin/moderation/cases?active_only=true&sla=breached&sort=sla_asc&limit=50');
+  await client.api.admin.moderation.getCase('c1');
+  assert.equal(requests[3].url, '/api/v1/admin/moderation/cases/c1');
+  await client.api.admin.moderation.updateCase('c1', { status: 'in_review', reason: 'Looking now' });
+  assert.equal(requests[4].options.method, 'PATCH');
+  assert.deepEqual(JSON.parse(requests[4].options.body), { status: 'in_review', reason: 'Looking now' });
+  await client.api.admin.moderation.assignCase('c1', { assignee_id: null });
+  assert.equal(requests[5].url, '/api/v1/admin/moderation/cases/c1/assign');
+  assert.deepEqual(JSON.parse(requests[5].options.body), { assignee_id: null });
+  await client.api.admin.moderation.escalateCase('c1', 'Needs a manager');
+  assert.deepEqual(JSON.parse(requests[6].options.body), { reason: 'Needs a manager' });
+  await client.api.admin.moderation.resolveCase('c1', { action: 'removed', reason: 'Scam job', note: null });
+  assert.equal(requests[7].url, '/api/v1/admin/moderation/cases/c1/resolve');
+  assert.deepEqual(JSON.parse(requests[7].options.body), { action: 'removed', reason: 'Scam job', note: null });
+
+  await client.api.admin.reports.list({ category: 'scam', severity: undefined, limit: 20 });
+  assert.equal(requests[8].url, '/api/v1/admin/reports?category=scam&limit=20');
+  await client.api.admin.reports.get('r1');
+  assert.equal(requests[9].url, '/api/v1/admin/reports/r1');
+  await client.api.admin.reports.dismiss('r1', 'Duplicate');
+  assert.equal(requests[10].url, '/api/v1/admin/reports/r1/dismiss');
+  assert.equal(requests[10].options.method, 'POST');
+  assert.deepEqual(JSON.parse(requests[10].options.body), { reason: 'Duplicate' });
+  assert.ok(requests.slice(1).every(r => authOf(r.options) === 'Bearer admin-access'));
+  assert.equal(client.sessionStorage.data.size, 0);
+  assert.ok(![...client.localStorage.data.values()].includes('admin-access'));
+});

@@ -28,6 +28,7 @@ from app.models import (  # noqa: F401  (register models for autogenerate)
     mentorship,
     metric,
     milestone,
+    moderation,
     offer,
     profile,
     readiness,
@@ -40,6 +41,7 @@ from app.models import (  # noqa: F401  (register models for autogenerate)
     task_comment,
     task_label,
     user,
+    verification,
 )
 
 config = context.config

@@ -3673,6 +3673,428 @@ async def seed_step15c(db) -> tuple[int, int]:
     return users_added, orgs_added
 
 
+# Step 15d phase B: the verification pages used to hardcode a queue
+# (verification-data.js: DataSys / GreenStep / Alpha Seed / David Park), a
+# five-item checklist, an expiring list (NexaSolar / Meenakshi / Apex /
+# BlueOcean) and the employer trust page's verification items. Those names
+# were not real accounts, so the cases are rebuilt here on the seeded demo
+# accounts and organizations with the same shapes: a breached employer
+# request with failed tax checks, a startup ready to approve, an investor
+# and a mentor in review, four verifications expiring in 10-25 days and one
+# old rejection. Fabricated CIN/GSTIN numbers, "94/100" scores and reminder
+# statuses are intentionally not seeded (the API has no such fields).
+# Evidence links to a file only when the subject already owns a ready, clean
+# one (Step 4 samples need R2); otherwise the document check has no file.
+STEP15D_PENDING = [
+    # subject (email or org slug), type, hours since submission, risk,
+    # check results in template order, reviewer note per failed check
+    ("org:apex-enterprise-talent", "company", 60, "high",
+     ["passed", "failed", "failed", "passed", "pending"],
+     {"tax_registration": "GSTIN on the certificate does not match the registry record.",
+      "authorised_signatory": "Signatory letter is unsigned."}),
+    ("org:cloudsprint-technologies", "company", 30, "medium",
+     ["passed", "passed", "passed", "passed", "passed"], {}),
+    ("org:venturecraft-capital", "company", 42, "low",
+     ["passed", "pending", "pending", "passed", "pending"], {}),
+    ("amit.mentor@forma.dev", "mentor", 24, "low", ["pending", "pending", "pending"], {}),
+]
+STEP15D_VERIFIED = [
+    # subject, type, days until expiry
+    ("org:techcorp-labs-india", "company", 10),
+    ("kavita@techcorp.forma.dev", "founder", 15),
+    ("org:northstar-health", "company", 21),
+    ("jayesh.p@forma.dev", "investor", 25),
+]
+STEP15D_REJECTED = [
+    # subject, type, days ago, message to the applicant
+    ("org:cloudsprint-technologies", "company", 20,
+     "The registry extract was older than 90 days. Please upload a fresh copy."),
+]
+
+
+async def seed_step15d(db) -> int:
+    """Idempotent: does nothing once any ``verifications`` row exists."""
+    from app.models.file import File
+    from app.models.verification import (
+        CHECK_TEMPLATES,
+        Verification,
+        VerificationCheck,
+        VerificationType,
+    )
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Verification samples require ENVIRONMENT=development")
+    if (await db.execute(select(Verification.id).limit(1))).first():
+        return 0
+    now = datetime.now(UTC)
+    reviewer = (
+        await db.execute(select(User).where(User.primary_email == "admin-manager@forma.dev"))
+    ).scalar_one_or_none()
+    reviewer_id = reviewer.id if reviewer else None
+
+    async def subject_of(key: str):
+        if key.startswith("org:"):
+            slug = key[4:]
+            org = (
+                await db.execute(select(Organization).where(Organization.slug == slug))
+            ).scalar_one_or_none()
+            if org is None:
+                # Northstar Health's slug is generated; fall back to the name.
+                org = (
+                    await db.execute(
+                        select(Organization).where(Organization.name == "Northstar Health")
+                    )
+                ).scalars().first() if slug == "northstar-health" else None
+            return None if org is None or org.deleted_at else org
+        user = (
+            await db.execute(select(User).where(User.primary_email == key))
+        ).scalar_one_or_none()
+        return None if user is None or user.deleted_at else user
+
+    async def evidence_for(subject) -> uuid.UUID | None:
+        cond = (
+            File.owner_org_id == subject.id
+            if isinstance(subject, Organization)
+            else (File.uploaded_by == subject.id) & File.owner_org_id.is_(None)
+        )
+        return (
+            await db.execute(
+                select(File.id).where(
+                    cond,
+                    File.upload_status == "ready",
+                    File.scan_status == "clean",
+                    File.deleted_at.is_(None),
+                    File.kind.in_(["document", "image", "legal", "other"]),
+                ).limit(1)
+            )
+        ).scalar_one_or_none()
+
+    def snapshot(subject) -> dict:
+        if isinstance(subject, Organization):
+            region = ", ".join(p for p in (subject.city, subject.region) if p) or None
+            return {"subject_org_id": subject.id, "applicant_name": subject.name[:200],
+                    "region": region[:120] if region else None}
+        return {"subject_user_id": subject.id, "applicant_name": subject.display_name[:200],
+                "region": subject.region}
+
+    async def submitter(subject) -> uuid.UUID | None:
+        if not isinstance(subject, Organization):
+            return subject.id
+        return (
+            await db.execute(
+                select(OrganizationMember.user_id).where(
+                    OrganizationMember.org_id == subject.id,
+                    OrganizationMember.role == OrgRole.owner,
+                ).limit(1)
+            )
+        ).scalar_one_or_none()
+
+    async def add(subject, vtype, *, submitted, status, risk, results, notes=None,
+                  reviewed=None, expires=None, reason=None, message=None):
+        file_id = await evidence_for(subject)
+        v = Verification(
+            **snapshot(subject), verification_type=vtype, status=status, risk=risk,
+            submitted_at=submitted, submitted_by=await submitter(subject),
+            sla_due_at=submitted + timedelta(hours=get_settings().VERIFICATION_SLA_HOURS),
+            reviewed_by=reviewer_id if reviewed else None, reviewed_at=reviewed,
+            decision_reason=reason, applicant_message=message, expires_at=expires,
+        )
+        db.add(v)
+        await db.flush()
+        for (name, is_doc), result in zip(
+            CHECK_TEMPLATES[VerificationType(vtype)], results, strict=True
+        ):
+            done = result != "pending"
+            db.add(VerificationCheck(
+                verification_id=v.id, check_name=name, provider="manual", result=result,
+                detail=(notes or {}).get(name), evidence_file_id=file_id if is_doc else None,
+                checked_by=reviewer_id if done else None,
+                checked_at=(reviewed or submitted + timedelta(hours=2)) if done else None,
+            ))
+        return v
+
+    added = 0
+    for key, vtype, hours, risk, results, notes in STEP15D_PENDING:
+        subject = await subject_of(key)
+        if subject is None:
+            continue
+        await add(subject, vtype, submitted=now - timedelta(hours=hours), status="pending",
+                  risk=risk, results=results, notes=notes)
+        if isinstance(subject, User):
+            subject.verification = ReviewState.pending  # what a real submission does (D7)
+        added += 1
+    for key, vtype, days in STEP15D_VERIFIED:
+        subject = await subject_of(key)
+        if subject is None:
+            continue
+        expires = now + timedelta(days=days)
+        reviewed = expires - timedelta(days=get_settings().VERIFICATION_VALIDITY_DAYS)
+        results = ["passed"] * len(CHECK_TEMPLATES[VerificationType(vtype)])
+        await add(subject, vtype, submitted=reviewed - timedelta(hours=20), status="verified",
+                  risk="low", results=results, reviewed=reviewed, expires=expires,
+                  reason="All documents matched the registry (seed sample).")
+        if isinstance(subject, Organization) and vtype == "company":
+            subject.verified_at = subject.verified_at or reviewed
+        added += 1
+    for key, vtype, days, message in STEP15D_REJECTED:
+        subject = await subject_of(key)
+        if subject is None:
+            continue
+        reviewed = now - timedelta(days=days)
+        n = len(CHECK_TEMPLATES[VerificationType(vtype)])
+        await add(subject, vtype, submitted=reviewed - timedelta(hours=30), status="rejected",
+                  risk="low", results=["failed"] + ["passed"] * (n - 1), reviewed=reviewed,
+                  notes={"registry_record": "Registry extract older than 90 days."},
+                  reason="Stale registry extract (seed sample).", message=message)
+        added += 1
+    await db.commit()
+    return added
+
+
+# Step 15e phase B: the moderation pages used to hardcode a queue
+# (moderation-data.js: MOD-2026-0183xx cases, REP-39xx/40xx reports) and the
+# case page a fake "JOB-4029 Associate Data Scientist" with a ₹4,500 deposit
+# clause. Those subjects were not real rows (and several were message, post,
+# document or payment targets the API does not take), so the queue is rebuilt
+# on synthetic accounts, organizations and jobs with the same shapes: a
+# breached critical scam job, an impersonator, a harassment report, a staff
+# case about misleading claims, a discriminatory job in review, an escalated
+# credential case and a few resolved decisions (one suspension, two removed
+# jobs, a warning and a dismissal), plus one report dismissed on its own.
+# No audit rows are written for the seeded state, so case history starts
+# empty. Reporters are the existing demo accounts.
+STEP15E_USERS = [
+    # email, display name, role, bio
+    ("billing-desk@mod.forma.dev", "Forma Billing Support", UserRole.jobseeker,
+     "Official Forma billing team. DM me on Telegram to update your card."),
+    ("kabir.rao@mod.forma.dev", "Kabir Rao", UserRole.employer,
+     "Synthetic development account for the moderation queue."),
+    ("arvind.swamy@mod.forma.dev", "Dr. Arvind Swamy", UserRole.mentor,
+     "PhD (Stanford), ex-Google DeepMind. 20 years in AI research."),
+    ("cryptogrowth@mod.forma.dev", "CryptoGrowth Careers", UserRole.employer,
+     "Earn passive income! Join our Telegram channel for 10x returns."),
+    ("sunil.k@mod.forma.dev", "Sunil K.", UserRole.mentor,
+     "Synthetic development account for the moderation queue."),
+    ("pixel.avatar@mod.forma.dev", "Pixel Avatar", UserRole.jobseeker,
+     "Synthetic development account for the moderation queue."),
+]
+STEP15E_ORGS = [
+    # slug, name, type, owner email
+    ("fasttrack-hire-mod", "FastTrack Hire Solutions", OrgType.employer, "kabir.rao@mod.forma.dev"),
+    ("nova-labs-mod", "Nova Labs", OrgType.startup, "sunil.k@mod.forma.dev"),
+    ("ecotech-ventures-mod", "EcoTech Ventures", OrgType.startup, "pixel.avatar@mod.forma.dev"),
+]
+STEP15E_JOBS = [
+    # key, org slug, title, status, description
+    ("earn5000", "fasttrack-hire-mod", "Earn ₹5000 daily - no experience", JobStatus.open,
+     "Work from home, no experience needed. Join our WhatsApp group to start; a one-time "
+     "₹499 registration fee is collected there."),
+    ("data-sci", "fasttrack-hire-mod", "Associate Data Scientist (Remote)", JobStatus.open,
+     "We are seeking an entry-level Data Scientist to build computer vision models. Candidates "
+     "selected must undergo a mandatory 2-week cloud tool training program. A refundable "
+     "security deposit and certification fee of ₹4,500 is payable prior to laptop and VPN "
+     "dispatch."),
+    ("lead-dev", "fasttrack-hire-mod", "Lead Developer - ₹12L upfront deposit required",
+     JobStatus.open, "Selected candidates pay a ₹12L security deposit before the offer letter."),
+    ("backend", "fasttrack-hire-mod", "Senior Backend Engineer", JobStatus.open,
+     "Python and Postgres. Only unmarried male candidates under 30 from metro cities."),
+    ("trial", "fasttrack-hire-mod", "Product Designer (4-week unpaid trial)", JobStatus.open,
+     "Shortlisted designers build a complete production mobile app prototype over 4 weeks, "
+     "unpaid, before the interview."),
+    ("ghost", "fasttrack-hire-mod", "Remote Data Entry Operator", JobStatus.open,
+     "Apply through the external link to verify your Google account."),
+    ("certs", "fasttrack-hire-mod", "Junior Civil Engineer", JobStatus.open,
+     "Selected candidates must surrender original degree certificates for the bond period."),
+]
+STEP15E_CASES = [
+    # subject ("user:email" / "org:slug" / "job:key"), status, severity, priority,
+    # hours ago, assignee email, resolution (action, note, days ago) or None,
+    # reports [(reporter email, category, description, status)]
+    ("job:earn5000", "triaged", "critical", "critical", 5, "admin-support@forma.dev", None, [
+        ("jobseeker@forma.dev", "scam", "They asked me to pay ₹499 on WhatsApp before any interview.", "open"),
+        ("rhea@forma.dev", "scam", "Redirects every applicant to a WhatsApp group that collects a fee.", "open"),
+        ("arjun@forma.dev", "spam", "Same post appears under three different titles this week.", "open"),
+    ]),
+    ("user:billing-desk@mod.forma.dev", "open", "high", "high", 0.3, None, None, [
+        ("founder@forma.dev", "impersonation", "Claims to be Forma billing staff and asked for my card details on Telegram.", "open"),
+    ]),
+    ("user:kabir.rao@mod.forma.dev", "open", "medium", "normal", 3, None, None, [
+        ("jobseeker@forma.dev", "harassment", "Sent abusive messages after I declined the interview.", "open"),
+        ("naina@forma.dev", "harassment", "Repeated offensive messages when I asked about the milestone sign-off.", "open"),
+    ]),
+    ("org:nova-labs-mod", "in_review", "low", "low", 26, "admin-manager@forma.dev", None, []),
+    ("job:backend", "in_review", "medium", "normal", 4, "admin-support@forma.dev", None, [
+        ("rhea@forma.dev", "discrimination", "Restricts applicants by marital status, gender and age.", "open"),
+        ("arjun@forma.dev", "discrimination", "Job description filters out women and anyone over 30.", "open"),
+        ("naina@forma.dev", "other", "Not sure this is allowed, the post looks off to me.", "closed"),
+    ]),
+    ("user:arvind.swamy@mod.forma.dev", "escalated", "high", "urgent", 22, None, None, [
+        ("founder@forma.dev", "misleading", "Degree and DeepMind role could not be confirmed with the university.", "open"),
+        ("mentor@forma.dev", "impersonation", "Uses the photo and biography of a real Stanford professor.", "open"),
+    ]),
+    ("job:data-sci", "open", "high", "high", 0.5, None, None, [
+        ("jobseeker@forma.dev", "scam", "Asks for a ₹4,500 deposit before the laptop is sent. Recruiter wanted UPI to upi@fasttrack-hire.in.", "open"),
+        ("rhea@forma.dev", "scam", "WhatsApp messages asked me to transfer the certification fee by UPI.", "open"),
+    ]),
+    ("job:lead-dev", "open", "high", "high", 0.2, None, None, [
+        ("arjun@forma.dev", "scam", "Employer asked for a security deposit before sending the offer letter.", "open"),
+    ]),
+    ("org:ecotech-ventures-mod", "open", "low", "low", 3, None, None, [
+        ("investor@forma.dev", "misleading", "Claims a DST grant sanction number that belongs to another company.", "open"),
+    ]),
+    ("job:trial", "open", "low", "low", 5, None, None, [
+        ("naina@forma.dev", "other", "Demands a full production app prototype as an unpaid 4-week interview test.", "open"),
+    ]),
+    ("user:cryptogrowth@mod.forma.dev", "resolved", "low", "low", 60, None,
+     ("suspended", "Automated recruitment spam pushing a crypto MLM channel.", 2), [
+        ("arjun@forma.dev", "spam", "Mass messages pushing a Telegram channel for a crypto scheme.", "resolved"),
+        ("jobseeker@forma.dev", "spam", "Got the same crypto MLM pitch three times today.", "resolved"),
+    ]),
+    ("job:ghost", "resolved", "high", "high", 30, None,
+     ("removed", "Application link led to a spoofed Google sign-in page.", 1), [
+        ("rhea@forma.dev", "scam", "The apply link opens a fake Google login page.", "resolved"),
+    ]),
+    ("job:certs", "resolved", "low", "low", 100, None,
+     ("removed", "Asking candidates to surrender original certificates is not allowed.", 4), [
+        ("naina@forma.dev", "other", "Employer wants original degree certificates kept for 2 years.", "resolved"),
+    ]),
+    ("user:pixel.avatar@mod.forma.dev", "resolved", "low", "low", 125, None,
+     ("warned", "Avatar replaced after contact; warning recorded.", 5), [
+        ("founder@forma.dev", "inappropriate", "Profile picture is an abusive graphic.", "resolved"),
+    ]),
+    ("user:sunil.k@mod.forma.dev", "resolved", "low", "low", 30, None,
+     ("dismissed", "Payment was for an unrelated workshop outside Forma; no policy breach.", 1), [
+        ("mentor@forma.dev", "other", "Mentor shared a personal UPI QR code in the session chat.", "resolved"),
+    ]),
+]
+
+
+async def seed_step15e(db) -> tuple[int, int]:
+    """Idempotent: does nothing once any ``moderation_cases`` row exists."""
+    from app.models.moderation import SLA_WINDOWS, ModerationCase, UserReport
+    from app.models.profile import CasePriority
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Moderation samples require ENVIRONMENT=development")
+    if (await db.execute(select(ModerationCase.id).limit(1))).first():
+        return 0, 0
+    now = datetime.now(UTC)
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    users: dict[str, User] = {}
+    for email, name, role, bio in STEP15E_USERS:
+        user = await user_by(email)
+        if user is None:
+            user = User(
+                primary_email=email, display_name=name, password_hash=hash_password(DEV_PASSWORD),
+                status=AccountStatus.active, verification=ReviewState.unverified,
+                email_verified_at=now, last_active_at=now, bio=bio,
+            )
+            db.add(user)
+            await db.flush()
+            db.add(UserRoleRow(user_id=user.id, role=role, is_primary=True))
+        users[email] = user
+    orgs: dict[str, Organization] = {}
+    for slug, name, org_type, owner in STEP15E_ORGS:
+        org = (
+            await db.execute(select(Organization).where(Organization.slug == slug))
+        ).scalar_one_or_none()
+        if org is None:
+            org = Organization(
+                name=name, slug=slug, type=org_type, status="active", country="IN",
+                summary="Synthetic development organization for the moderation queue.",
+            )
+            db.add(org)
+            await db.flush()
+            db.add(OrganizationMember(
+                org_id=org.id, user_id=users[owner].id, role=OrgRole.owner,
+                status=MemberStatus.active, is_founder=True, joined_at=now,
+            ))
+        orgs[slug] = org
+    jobs: dict[str, Job] = {}
+    for key, slug, title, status, description in STEP15E_JOBS:
+        job = Job(org_id=orgs[slug].id, title=title, description=description, status=status,
+                  posted_at=now - timedelta(days=2), created_by=users[
+                      next(o for s, _, _, o in STEP15E_ORGS if s == slug)].id)
+        db.add(job)
+        jobs[key] = job
+    await db.flush()
+
+    def subject(key: str) -> tuple[str, uuid.UUID, str]:
+        kind, _, ref = key.partition(":")
+        if kind == "user":
+            return "user", users[ref].id, users[ref].display_name
+        if kind == "org":
+            return "organization", orgs[ref].id, orgs[ref].name
+        job = jobs[ref]
+        org_name = next(o.name for o in orgs.values() if o.id == job.org_id)
+        return "job", job.id, f"{job.title} · {org_name}"
+
+    severity_of = {"scam": "high", "impersonation": "high", "harassment": "medium",
+                   "discrimination": "medium", "privacy": "medium"}
+    cases_added = reports_added = 0
+    for key, cstatus, severity, priority, hours, assignee, resolution, reports in STEP15E_CASES:
+        stype, sid, label = subject(key)
+        created = now - timedelta(hours=hours)
+        assignee_user = await user_by(assignee) if assignee else None
+        resolver = await user_by("admin-manager@forma.dev")
+        case_row = ModerationCase(
+            case_type="user_report" if reports else "staff",
+            source="user_report" if reports else "staff",
+            severity=severity, subject_type=stype, subject_id=sid, subject_label=label,
+            report_count=sum(1 for r in reports if r[3] != "closed"), status=cstatus,
+            priority=priority, sla_due_at=created + SLA_WINDOWS[CasePriority(priority)],
+            assigned_to=assignee_user.id if assignee_user else None,
+            created_at=created, updated_at=created,
+        )
+        resolved_at = None
+        if resolution is not None:
+            action, note, days = resolution
+            resolved_at = now - timedelta(days=days)
+            case_row.resolution_action = action
+            case_row.resolution_note = note
+            case_row.resolved_at = resolved_at
+            case_row.resolved_by = resolver.id if resolver else None
+            case_row.updated_at = resolved_at
+            # Apply the effect the real resolve endpoint would have had.
+            if action == "suspended" and stype == "user":
+                case_row.enforcement = {"user_status_before": "active", "sessions_ended": 0}
+                users[key.partition(":")[2]].status = AccountStatus.suspended
+            elif action == "removed" and stype == "job":
+                case_row.enforcement = {"job_status_before": "open", "job_closed": True}
+                jobs[key.partition(":")[2]].status = JobStatus.closed
+                jobs[key.partition(":")[2]].closed_at = resolved_at
+            elif action == "warned":
+                case_row.enforcement = {"notice_sent": False}
+        db.add(case_row)
+        await db.flush()
+        cases_added += 1
+        for i, (email, category, description, rstatus) in enumerate(reports):
+            reporter = await user_by(email)
+            if reporter is None:
+                continue
+            report = UserReport(
+                reporter_id=reporter.id, target_type=stype, target_id=sid, category=category,
+                severity=severity_of.get(category, "low"), status=rstatus,
+                description=description, case_id=case_row.id,
+                created_at=created + timedelta(minutes=7 * i),
+                updated_at=created + timedelta(minutes=7 * i),
+            )
+            if rstatus == "resolved":
+                report.resolved_at = resolved_at
+            elif rstatus == "closed":
+                report.resolved_at = created + timedelta(hours=1)
+                report.dismiss_reason = "Duplicate of the discrimination reports; no new detail."
+            db.add(report)
+            reports_added += 1
+    await db.commit()
+    return cases_added, reports_added
+
+
 # Step 15b phase B: the /admin/audit demo page used to hardcode audit rows and
 # export requests (audit-data.js). Those used actions the backend does not
 # have (refund, break-glass, feature flag), so the seed writes real events
@@ -5802,6 +6224,13 @@ async def seed() -> None:
         # Step 15c: demo accounts in suspended / under-review / verified states.
         users_15c_added, orgs_15c_added = await seed_step15c(db)
 
+        # Step 15d: verification queue / expiring samples (after 15a and 15c).
+        verifications_added = await seed_step15d(db)
+
+        # Step 15e: moderation cases and user reports (after 15a admins and
+        # the demo reporter accounts).
+        cases_15e_added, reports_15e_added = await seed_step15e(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -5816,6 +6245,8 @@ async def seed() -> None:
     print(f"  + audit export requests (15b): {audit_exports_added}")
     print(f"  + demo accounts / organizations for the admin users pages (15c): "
           f"{users_15c_added} / {orgs_15c_added}")
+    print(f"  + verification requests (15d): {verifications_added}")
+    print(f"  + moderation cases / user reports (15e): {cases_15e_added} / {reports_15e_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

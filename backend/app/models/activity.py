@@ -188,6 +188,9 @@ class ActivityEventType(enum.StrEnum):
     diligence_item_created = "diligence_item_created"
     diligence_item_updated = "diligence_item_updated"
     diligence_item_deleted = "diligence_item_deleted"
+    # Step 15d: a verification request (with its evidence files) is sent
+    # for admin review by the user or an organization owner/admin.
+    verification_submitted = "verification_submitted"
     # Step 15a's admin_* members were removed in Step 15b (plan D5): admin
     # actions are audited in ``audit_events`` (app/models/audit.py). Old dev
     # rows keep their plain-text event_type.

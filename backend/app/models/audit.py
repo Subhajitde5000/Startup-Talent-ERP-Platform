@@ -125,6 +125,11 @@ class AuditTargetType(enum.StrEnum):
     user = "user"
     organization = "organization"
     auth_session = "auth_session"
+    # Step 15d verifications (a check is addressed through its verification).
+    verification = "verification"
+    # Step 15e
+    moderation_case = "moderation_case"
+    user_report = "user_report"
 
 
 class AuditAction(enum.StrEnum):
@@ -168,6 +173,21 @@ class AuditAction(enum.StrEnum):
     org_suspended = "org.suspended"
     org_restored = "org.restored"
     org_verification_set = "org.verification.set"
+    # Step 15d: verification review. ``expired`` is written by the CLI
+    # (system actor); evidence downloads are sensitive access.
+    verification_check_updated = "verification.check_updated"
+    verification_approved = "verification.approved"
+    verification_rejected = "verification.rejected"
+    verification_revoked = "verification.revoked"
+    verification_expired = "verification.expired"
+    verification_evidence_viewed = "verification.evidence_viewed"
+    # Step 15e: moderation
+    moderation_case_opened = "moderation.case.opened"
+    moderation_case_updated = "moderation.case.updated"
+    moderation_case_assigned = "moderation.case.assigned"
+    moderation_case_escalated = "moderation.case.escalated"
+    moderation_case_resolved = "moderation.case.resolved"
+    moderation_report_dismissed = "moderation.report.dismissed"
 
 
 class IntegrityStatus(enum.StrEnum):

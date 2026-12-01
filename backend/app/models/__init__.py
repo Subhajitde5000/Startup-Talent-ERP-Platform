@@ -21,6 +21,7 @@ from app.models.hiring_request import HiringRequest, HiringRequestStatus, Hiring
 from app.models.job import Job, JobBenefit, JobSkill
 from app.models.job_alert import AlertFrequency, JobAlert
 from app.models.job_application import ApplicationStageEvent, JobApplication
+from app.models.moderation import ModerationCase, UserReport
 from app.models.offer import JobOffer, JobOfferStatus, OfferDeclineReason
 from app.models.practice import PracticeDrill, PracticeSession, PracticeTranscriptTurn
 from app.models.resume import (
@@ -32,8 +33,11 @@ from app.models.resume import (
 )
 from app.models.saved_job import SavedJob
 from app.models.user import AccountStatus, ReviewState, User, UserRole, UserRoleRow
+from app.models.verification import Verification, VerificationCheck
 
 __all__ = [
+    "ModerationCase",
+    "UserReport",
     "AdminMember",
     "AuditEvent",
     "AuditExportRequest",
@@ -91,4 +95,6 @@ __all__ = [
     "PracticeDrill",
     "PracticeSession",
     "PracticeTranscriptTurn",
+    "Verification",
+    "VerificationCheck",
 ]

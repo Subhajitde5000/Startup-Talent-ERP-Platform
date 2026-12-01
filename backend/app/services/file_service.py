@@ -1,6 +1,7 @@
 """File ownership, reservations, confirmation and short-lived download grants."""
 
 import uuid
+from collections.abc import Collection
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import func, or_, select, update
@@ -302,22 +303,35 @@ async def delete_file(db: AsyncSession, user: User, file_id: uuid.UUID) -> None:
     await db.commit()
 
 
+def _kinds(kind: str | Collection[str]) -> tuple[list[str], str]:
+    kinds = [kind] if isinstance(kind, str) else sorted(kind)
+    label = kinds[-1] if len(kinds) == 1 else f"{', '.join(kinds[:-1])} or {kinds[-1]}"
+    return kinds, label
+
+
 async def require_org_attachment(
-    db: AsyncSession, user: User, org_id: uuid.UUID, file_id: uuid.UUID, kind: str, field: str
+    db: AsyncSession,
+    user: User,
+    org_id: uuid.UUID,
+    file_id: uuid.UUID,
+    kind: str | Collection[str],
+    field: str,
 ) -> File:
     """Parent write permission is checked by its service; validate same-org file.
 
     Lock against concurrent deletion. Foreign, missing, deleted, unscanned and
     wrong-kind IDs share one field error rather than revealing file existence.
+    ``kind`` may be one kind or a set of accepted kinds.
     """
     await org_access(db, user, org_id, write=True)
+    kinds, label = _kinds(kind)
     row = (
         await db.execute(
             select(File)
             .where(
                 File.id == file_id,
                 File.owner_org_id == org_id,
-                File.kind == kind,
+                File.kind.in_(kinds),
                 File.deleted_at.is_(None),
                 File.purged_at.is_(None),
                 File.upload_status == "ready",
@@ -327,7 +341,46 @@ async def require_org_attachment(
         )
     ).scalar_one_or_none()
     if row is None:
-        message = f"Select a ready, clean {kind} file belonging to this organization."
+        message = f"Select a ready, clean {label} file belonging to this organization."
+        raise validation_error(
+            message, details=[{"loc": ["body", field], "msg": message, "type": "value_error"}]
+        )
+    return row
+
+
+async def require_personal_attachment(
+    db: AsyncSession,
+    user: User,
+    file_id: uuid.UUID,
+    kind: str | Collection[str],
+    field: str,
+) -> File:
+    """The personal-file twin of ``require_org_attachment`` (Step 15d).
+
+    Only the user's own ``personal/<user_id>/`` uploads qualify; foreign,
+    organization, missing, deleted, unscanned and wrong-kind IDs share one
+    field error. Locked against concurrent deletion.
+    """
+    kinds, label = _kinds(kind)
+    row = (
+        await db.execute(
+            select(File)
+            .where(
+                File.id == file_id,
+                File.owner_org_id.is_(None),
+                File.uploaded_by == user.id,
+                File.storage_key.startswith(f"personal/{user.id}/"),
+                File.kind.in_(kinds),
+                File.deleted_at.is_(None),
+                File.purged_at.is_(None),
+                File.upload_status == "ready",
+                File.scan_status == "clean",
+            )
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if row is None:
+        message = f"Select one of your own ready, clean {label} files."
         raise validation_error(
             message, details=[{"loc": ["body", field], "msg": message, "type": "value_error"}]
         )
