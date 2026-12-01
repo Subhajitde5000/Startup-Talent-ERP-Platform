@@ -1,4 +1,5 @@
 from app.models.activity import ActivityEvent, ActivityEventType
+from app.models.admin import AdminMember, AdminPermissionLevel, MfaFactorKind, UserMfaFactor
 from app.models.ai_usage import AiUsageEvent
 from app.models.application_note import ApplicationNote
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
@@ -32,6 +33,10 @@ from app.models.saved_job import SavedJob
 from app.models.user import AccountStatus, ReviewState, User, UserRole, UserRoleRow
 
 __all__ = [
+    "AdminMember",
+    "AdminPermissionLevel",
+    "MfaFactorKind",
+    "UserMfaFactor",
     "ApplicationNote",
     "JobApplication",
     "ApplicationStageEvent",

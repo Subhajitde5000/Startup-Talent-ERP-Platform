@@ -1371,8 +1371,13 @@ STEP9M_ACTIVITY: list[dict[str, object]] = [
 SEED_USERS = [
     ("founder@forma.dev", "Aarav Sharma", UserRole.startup, True),
     # Step 5f (plan D3): the platform admin who signs readiness off.
-    # Step 15a replaces this with the real admin console + bootstrap.
+    # Step 15a: a super_admin in the admin console (see seed_step15a); MFA is
+    # enrolled at the first sign-in to /admin/login.
     ("admin@forma.dev", "Platform Admin", UserRole.admin, True),
+    # Step 15a: one admin per other permission level (manager/support/analyst).
+    ("admin-manager@forma.dev", "Kavya Menon", UserRole.admin, True),
+    ("admin-support@forma.dev", "Farhan Ali", UserRole.admin, True),
+    ("admin-analyst@forma.dev", "Tara Bhatt", UserRole.admin, True),
     ("mentor@forma.dev", "Meera Iyer", UserRole.mentor, True),
     ("investor@forma.dev", "Rohan Kapoor", UserRole.investor, True),
     # Step 9b: two more investor-firm owners so the directory has a real list.
@@ -3522,6 +3527,62 @@ async def seed_step7lm(db: AsyncSession, candidate: User) -> None:
             db.add(JobAlert(id=alert_id, user_id=candidate.id, title=title, criteria=criteria, frequency=frequency))
     await db.commit()
 
+# Step 15a: (email, permission level, role title, department). Dedicated
+# admin accounts (no org memberships). No MFA factor is seeded: the first
+# sign-in at /admin/login shows the authenticator QR code, as in production.
+STEP15A_ADMINS = [
+    ("admin@forma.dev", "super_admin", "Lead Platform Administrator & System Auditor", "Trust, Safety & Infrastructure Operations"),
+    ("admin-manager@forma.dev", "manager", "Startup Programs Manager", "Programs"),
+    ("admin-support@forma.dev", "support", "Member Support Lead", "Support"),
+    ("admin-analyst@forma.dev", "analyst", "Platform Analyst", "Insights"),
+]
+
+# Step 15a phase B: the operator identity the /admin/profile demo page used to
+# hardcode now lives here, applied once when the admin_members row is created.
+STEP15A_DEMO_IDENTITY = {
+    "admin@forma.dev": {
+        "display_name": "Alex Kumar",
+        "avatar_initials": "AK",
+        "emergency_phone": "+91 99011 88204",
+    },
+}
+
+
+async def seed_step15a(db) -> int:
+    """Idempotent: adds missing ``admin_members`` rows, never edits existing ones."""
+    from app.models.admin import AdminMember, AdminPermissionLevel
+
+    added = 0
+    for email, level, title, department in STEP15A_ADMINS:
+        user = (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+        if user is None or user.deleted_at is not None:
+            continue
+        if await db.get(AdminMember, user.id) is not None:
+            continue
+        identity = STEP15A_DEMO_IDENTITY.get(email, {})
+        if not user.headline:
+            user.headline = title
+        if identity.get("display_name"):
+            user.display_name = identity["display_name"]
+        if identity.get("avatar_initials"):
+            user.avatar_initials = identity["avatar_initials"]
+        db.add(
+            AdminMember(
+                user_id=user.id,
+                permission_level=AdminPermissionLevel(level),
+                department=department,
+                emergency_phone=identity.get("emergency_phone"),
+                last_review_at=datetime.now(UTC),
+            )
+        )
+        added += 1
+    if added:
+        await db.commit()
+    return added
+
+
 async def seed() -> None:
     settings = get_settings()
     if settings.ENVIRONMENT != "development":
@@ -5450,6 +5511,9 @@ async def seed() -> None:
         # and 5i criteria bootstrap so the stage-criterion link resolves).
         await seed_step7t(db)
 
+        # Step 15a: admin-console members for the four admin accounts.
+        admin_members_added = await seed_step15a(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -5459,6 +5523,7 @@ async def seed() -> None:
         print(f"  = {line} (already exists)")
     print(f"  + profile fields on {profile_filled} account(s)")
     print(f"  + {skills_added} skill(s)")
+    print(f"  + admin console members (15a): {admin_members_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

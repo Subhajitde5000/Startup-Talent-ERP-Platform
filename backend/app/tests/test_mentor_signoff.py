@@ -22,11 +22,10 @@ import uuid
 
 import pytest
 from httpx import AsyncClient
-from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.user import User, UserRole, UserRoleRow
 from app.services import readiness_service
+from app.tests.admin_helpers import create_admin, sign_in
 
 PASSWORD = "Str0ng!Password99"
 GOAL = "Help us get investment-ready"
@@ -105,21 +104,14 @@ async def _pair(client: AsyncClient, tag: str = "f8") -> dict:
 async def _make_platform_admin(
     client: AsyncClient, db_session: AsyncSession, email: str
 ) -> dict:
-    """Register a normal user, then grant ``admin`` out of band.
+    """An admin-console member (manager) signed in with password + MFA.
 
-    The public API refuses to grant ``admin`` (the founder self-sign-off
-    guard), so the platform admin is created the way the dev seed does it:
-    a direct ``user_roles`` row.
+    Step 15a: readiness sign-off needs an admin-console session at manager
+    level or above; the legacy ``user_roles`` admin row no longer suffices.
     """
-    auth = await _signup(client, email)
-    found = (
-        await db_session.execute(select(User).where(User.primary_email == email))
-    ).scalar_one()
-    db_session.add(
-        UserRoleRow(user_id=found.id, role=UserRole.admin, is_primary=False)
-    )
-    await db_session.commit()
-    return auth
+    await create_admin(db_session, email, "manager")
+    auth = await sign_in(client, email)
+    return {"email": email, "headers": auth.headers}
 
 
 async def _criterion_id(

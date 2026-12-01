@@ -1,88 +1,105 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  User,
   ShieldCheck,
   KeyRound,
   Lock,
-  Terminal,
   Activity,
   CheckCircle2,
   AlertTriangle,
-  Clock,
-  MapPin,
-  Share2,
-  Edit3,
   ExternalLink,
-  ShieldAlert,
   Sliders,
-  Database,
   FileText,
-  X,
-  RefreshCw,
-  LogOut,
+  Edit3,
   Fingerprint,
 } from 'lucide-react';
 import { AdminShell } from '@/components';
+import RoleGuard from '@/components/role-guard';
+import { EmptyBlock, ErrorBlock } from '@/components/async-state';
+import { api } from '@/lib/api/client';
+import { useAdminAuth } from '@/lib/auth-context';
+import {
+  adminClearance,
+  adminInitials,
+  adminLevelLabel,
+  formatAdminDate,
+  formatAdminDateTime,
+  shortAdminId,
+} from '@/lib/admin-format';
 
 export default function AdminProfilePage() {
-  const [toast, setToast] = useState('');
-  const [activeTab, setActiveTab] = useState('security'); // 'security' | 'permissions' | 'audit' | 'escalation'
-  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  return (
+    <RoleGuard adminLevel="analyst">
+      <AdminProfileView />
+    </RoleGuard>
+  );
+}
 
-  const notify = (msg) => {
+function AdminProfileView() {
+  const { admin: profile, refreshAdmin, setAdmin } = useAdminAuth();
+  const [toast, setToast] = useState('');
+  const [toastIsError, setToastIsError] = useState(false);
+  const [activeTab, setActiveTab] = useState('security'); // 'security' | 'permissions' | 'audit'
+  const [loadError, setLoadError] = useState('');
+  const [extending, setExtending] = useState(false);
+
+  const notify = (msg, isError = false) => {
     setToast(msg);
+    setToastIsError(isError);
     setTimeout(() => setToast(''), 3000);
   };
 
-  const [profile, setProfile] = useState({
-    name: 'Alex Kumar',
-    handle: 'alex_superadmin',
-    title: 'Lead Platform Administrator & System Auditor',
-    department: 'Trust, Safety & Infrastructure Operations',
-    organization: 'Startup Talent ERP Platform',
-    adminId: 'ADM-ROOT-2026-001',
-    email: 'alex.kumar@platform.internal',
-    avatar: 'AK',
-    securityClearance: 'Level 3 (Root Superuser)',
-    twoFactorStatus: 'Hardware FIDO2 / YubiKey 5C Enforced',
-    ipWhitelisted: '103.21.244.18 (Bengaluru Operations Hub)',
-    lastLogin: 'Today at 08:32 AM IST',
-    passwordAge: 'Rotated 14 days ago (Policy: 60 days)',
-    dpdpCertified: true,
-    recentAuditActions: [
-      { id: 'act_101', action: 'Approved Startup KYC Verification', target: 'FinFlow Technologies Pvt Ltd', time: '12m ago', status: 'Success' },
-      { id: 'act_102', action: 'Calibrated AI Matching Weightings', target: 'Engineering Cohort v4.2', time: '2h ago', status: 'Success' },
-      { id: 'act_103', action: 'Enforced Zero-Fee Policy Block', target: 'Flagged Job Posting #9921', time: '4h ago', status: 'Policy Enforced' },
-      { id: 'act_104', action: 'DPDP Data Portability Export Executed', target: 'User #USR-8412 Data Subject Request', time: '1d ago', status: 'Success' },
-      { id: 'act_105', action: 'Rotated Gateway Webhook Secrets', target: 'Stripe / Cashfree Ingress Node', time: '2d ago', status: 'Security Routine' },
-    ],
-    rbacScopes: [
-      { module: 'User & Organization Governance', level: 'Full Admin', write: true, delete: true },
-      { module: 'Financial Payouts & Escrow Release', level: 'Full Dual-Control Approval', write: true, delete: false },
-      { module: 'Trust, Moderation & Blocklists', level: 'Super Moderator Override', write: true, delete: true },
-      { module: 'DPDP & Compliance Audit Logs', level: 'Compliance Officer (Immutable Read/Export)', write: true, delete: false },
-      { module: 'AI Quality & Model Calibration', level: 'MLOps Lead Calibration', write: true, delete: false },
-    ],
-  });
-
-  const [formData, setFormData] = useState({ ...profile });
-
-  const handleSaveProfile = (e) => {
-    e.preventDefault();
-    setProfile({ ...formData });
-    setIsEditModalOpen(false);
-    notify('Administrator security preferences updated.');
+  // The guard already has /admin/me; re-read it so the page is never stale.
+  const reload = async () => {
+    setLoadError('');
+    try {
+      await refreshAdmin();
+    } catch (err) {
+      setLoadError(err?.message || 'Could not load your admin profile.');
+    }
   };
+
+  useEffect(() => {
+    reload();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Rotating through the refresh cookie resets the idle timer. The absolute
+  // session cap (session_expires_at) never moves.
+  const handleExtendSession = async () => {
+    setExtending(true);
+    try {
+      const tokens = await api.admin.auth.refresh();
+      if (!tokens) {
+        notify('Your admin session has ended. Please sign in again.', true);
+        setAdmin(null);
+        return;
+      }
+      notify('Session extended — the idle timer has been reset.');
+    } finally {
+      setExtending(false);
+    }
+  };
+
+  const allowlist = profile.ip_allowlist || [];
+  const mfa = profile.mfa || {};
+  const mfaStatus = mfa.totp_enabled
+    ? `Authenticator app (TOTP) enforced · ${mfa.recovery_codes_remaining} recovery codes left`
+    : 'Multi-factor authentication not enrolled';
+  const allowlistText = allowlist.length ? allowlist.join(', ') : 'No IP allow-list (any network)';
 
   return (
     <AdminShell active="Profile" activeNav="Administrator Profile">
       <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
         {toast && (
-          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-3 text-xs font-semibold text-white shadow-xl">
-            <CheckCircle2 size={16} className="text-[#B8955A]" />
+          <div role="status" className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-3 text-xs font-semibold text-white shadow-xl">
+            {toastIsError ? (
+              <AlertTriangle size={16} className="text-amber-400" />
+            ) : (
+              <CheckCircle2 size={16} className="text-[#B8955A]" />
+            )}
             <span>{toast}</span>
           </div>
         )}
@@ -119,35 +136,46 @@ export default function AdminProfilePage() {
           </div>
         </div>
 
+        {loadError && (
+          <div className="mb-6">
+            <ErrorBlock title="Could not refresh your profile" message={loadError} onRetry={reload} />
+          </div>
+        )}
+
         {/* Hero Card */}
         <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
           <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#0F1B2D] font-serif text-2xl font-bold text-white shadow-md">
-                {profile.avatar}
+              <div className="flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-[#0F1B2D] font-serif text-2xl font-bold text-white shadow-md">
+                {profile.avatar_url ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img src={profile.avatar_url} alt="" className="h-full w-full object-cover" />
+                ) : (
+                  adminInitials(profile)
+                )}
               </div>
 
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-[#0F1B2D] sm:text-2xl">
-                    {profile.name}
+                    {profile.display_name}
                   </h2>
                   <span className="flex items-center gap-1 rounded-full bg-[#0F1B2D] px-2.5 py-0.5 text-xs font-bold text-white border border-[#B8955A]">
-                    <ShieldCheck size={13} className="text-[#B8955A]" /> Super Admin
+                    <ShieldCheck size={13} className="text-[#B8955A]" /> {adminLevelLabel(profile.permission_level)}
                   </span>
                   <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-800 border border-emerald-200">
-                    <Fingerprint size={13} /> {profile.securityClearance}
+                    <Fingerprint size={13} /> {adminClearance(profile.permission_level)}
                   </span>
                 </div>
 
                 <p className="text-sm font-medium text-[#4A5568]">
-                  {profile.title}
+                  {profile.title || 'No title set'}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[#5A6E85]">
-                  <span>{profile.department}</span>
+                  <span>{profile.department || 'No department'}</span>
                   <span>•</span>
-                  <span className="font-mono text-[#7B8CA3]">ID: {profile.adminId}</span>
+                  <span className="font-mono text-[#7B8CA3]" title={profile.id}>ID: {shortAdminId(profile.id)}</span>
                   <span>•</span>
                   <span>{profile.email}</span>
                 </div>
@@ -160,29 +188,27 @@ export default function AdminProfilePage() {
                 <KeyRound size={15} className="text-emerald-700" />
                 <span>Authentication Posture</span>
               </div>
-              <p className="font-medium text-emerald-800">{profile.twoFactorStatus}</p>
-              <p className="text-[10px] text-emerald-700 font-mono">Whitelisted: {profile.ipWhitelisted}</p>
+              <p className="font-medium text-emerald-800">{mfaStatus}</p>
+              <p className="text-[10px] text-emerald-700 font-mono">Whitelisted: {allowlistText}</p>
             </div>
           </div>
 
-          {/* Quick Metrics */}
+          {/* Quick Metrics: these come from later steps (audit log, system
+              status, verifications, security alerts). Never show made-up
+              numbers; each tile says it is not tracked yet. */}
           <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#F2EFE9] pt-5 sm:grid-cols-4">
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-[#0F1B2D]">1,280</p>
-              <p className="text-[11px] text-[#5A6E85]">Immutable Audit Logs</p>
-            </div>
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-emerald-800">99.98%</p>
-              <p className="text-[11px] text-[#5A6E85]">Platform Service Uptime</p>
-            </div>
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-[#0F1B2D]">34</p>
-              <p className="text-[11px] text-[#5A6E85]">Verifications Approved</p>
-            </div>
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-emerald-800">0</p>
-              <p className="text-[11px] text-[#5A6E85]">Active Security Alerts</p>
-            </div>
+            {[
+              'Immutable Audit Logs',
+              'Platform Service Uptime',
+              'Verifications Approved',
+              'Active Security Alerts',
+            ].map((label) => (
+              <div key={label} className="rounded-xl bg-[#FAF8F4] p-3 text-center">
+                <p className="font-serif text-xl font-bold text-[#A0A7B4]" aria-label="Not tracked yet">—</p>
+                <p className="text-[11px] text-[#5A6E85]">{label}</p>
+                <p className="text-[10px] text-[#A0A7B4]">Not tracked yet</p>
+              </div>
+            ))}
           </div>
         </div>
 
@@ -220,37 +246,54 @@ export default function AdminProfilePage() {
                   <div className="py-3 flex items-center justify-between">
                     <div>
                       <p className="font-bold text-[#0F1B2D]">Multi-Factor Authentication (MFA)</p>
-                      <p className="text-[#5A6E85]">Hardware security key registered</p>
+                      <p className="text-[#5A6E85]">
+                        {mfa.totp_enabled
+                          ? `Authenticator app registered ${formatAdminDate(mfa.totp_confirmed_at)} · ${mfa.recovery_codes_remaining} recovery codes left`
+                          : 'No authenticator registered'}
+                      </p>
                     </div>
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Enforced</span>
+                    {mfa.totp_enabled ? (
+                      <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Enforced</span>
+                    ) : (
+                      <span className="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">Not enrolled</span>
+                    )}
                   </div>
 
                   <div className="py-3 flex items-center justify-between">
                     <div>
                       <p className="font-bold text-[#0F1B2D]">Password Rotation Policy</p>
-                      <p className="text-[#5A6E85]">{profile.passwordAge}</p>
+                      <p className="text-[#5A6E85]">Password age is not tracked yet</p>
                     </div>
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Compliant</span>
+                    <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">Not tracked</span>
                   </div>
 
                   <div className="py-3 flex items-center justify-between">
                     <div>
                       <p className="font-bold text-[#0F1B2D]">Current Ingress IP Address</p>
-                      <p className="text-[#5A6E85]">{profile.ipWhitelisted}</p>
+                      <p className="text-[#5A6E85] font-mono">{profile.current_ip || 'Unknown'}</p>
                     </div>
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Whitelisted</span>
+                    {allowlist.length ? (
+                      <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">Whitelisted</span>
+                    ) : (
+                      <span className="rounded bg-zinc-100 px-2 py-0.5 text-[10px] font-bold text-zinc-600">No allow-list</span>
+                    )}
                   </div>
 
                   <div className="py-3 flex items-center justify-between">
                     <div>
                       <p className="font-bold text-[#0F1B2D]">Session Expiry Timeout</p>
-                      <p className="text-[#5A6E85]">Automatic re-authentication required every 8 hours</p>
+                      <p className="text-[#5A6E85]">
+                        Signs out after {profile.session_ttl_min} idle minutes · re-authentication required by{' '}
+                        {formatAdminDateTime(profile.session_expires_at)}
+                      </p>
                     </div>
                     <button
-                      onClick={() => notify('Current administrator session extended.')}
-                      className="rounded border border-[#E5E1D8] px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
+                      type="button"
+                      onClick={handleExtendSession}
+                      disabled={extending}
+                      className="rounded border border-[#E5E1D8] px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4] disabled:opacity-50"
                     >
-                      Extend Session
+                      {extending ? 'Extending…' : 'Extend Session'}
                     </button>
                   </div>
                 </div>
@@ -314,18 +357,21 @@ export default function AdminProfilePage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-[#F2EFE9]">
-                  {profile.rbacScopes.map((scope, i) => (
-                    <tr key={i} className="hover:bg-[#FAF8F4]">
-                      <td className="py-3 font-bold text-[#0F1B2D]">{scope.module}</td>
-                      <td className="py-3 text-[#5A6E85]">{scope.level}</td>
+                  {profile.permissions.map((scope) => (
+                    <tr key={scope.key} className="hover:bg-[#FAF8F4]">
                       <td className="py-3">
-                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                          {scope.write ? 'Granted' : 'Read-only'}
+                        <span className="block font-bold text-[#0F1B2D]">{scope.module}</span>
+                        <span className="block text-[11px] text-[#5A6E85]">{scope.label}</span>
+                      </td>
+                      <td className="py-3 text-[#5A6E85]">{adminLevelLabel(scope.minimum_level)} and above</td>
+                      <td className="py-3">
+                        <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${scope.can_write ? 'bg-emerald-50 text-emerald-800' : 'bg-zinc-100 text-zinc-600'}`}>
+                          {scope.can_write ? 'Granted' : 'Read-only'}
                         </span>
                       </td>
                       <td className="py-3">
-                        <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${scope.delete ? 'bg-amber-50 text-amber-800' : 'bg-zinc-100 text-zinc-600'}`}>
-                          {scope.delete ? 'Superuser Allowed' : 'Restricted'}
+                        <span className={`rounded px-2 py-0.5 text-[10px] font-bold ${scope.can_delete ? 'bg-amber-50 text-amber-800' : 'bg-zinc-100 text-zinc-600'}`}>
+                          {scope.can_delete ? 'Allowed' : 'Restricted'}
                         </span>
                       </td>
                     </tr>
@@ -343,97 +389,13 @@ export default function AdminProfilePage() {
               <Activity size={16} className="text-[#B8955A]" />
               Recent Actions Executed by Operator
             </h3>
-            <div className="divide-y divide-[#F2EFE9] text-xs">
-              {profile.recentAuditActions.map((act) => (
-                <div key={act.id} className="py-3.5 first:pt-0 last:pb-0 flex items-center justify-between">
-                  <div>
-                    <p className="font-bold text-[#0F1B2D]">{act.action}</p>
-                    <p className="text-[11px] text-[#5A6E85]">Target: {act.target}</p>
-                  </div>
-                  <div className="text-right">
-                    <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                      {act.status}
-                    </span>
-                    <p className="mt-0.5 text-[10px] text-[#7B8CA3]">{act.time}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
+            <EmptyBlock
+              title="No audit entries to show yet"
+              hint="The audit log arrives with Step 15b."
+            />
           </div>
         )}
       </div>
-
-      {/* EDIT MODAL */}
-      {isEditModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1B2D]/60 p-4 backdrop-blur-sm animate-in fade-in">
-          <div className="max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#F2EFE9] pb-3">
-              <h3 className="font-serif text-lg font-bold text-[#0F1B2D]">
-                Administrator Security Settings
-              </h3>
-              <button onClick={() => setIsEditModalOpen(false)} className="text-[#7B8CA3] hover:text-[#0F1B2D]">
-                <X size={18} />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveProfile} className="mt-4 space-y-4 text-xs">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Operator Display Name
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Department / Security Role
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.department}
-                  onChange={(e) => setFormData({ ...formData, department: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Whitelisted IP Address Restriction
-                </label>
-                <input
-                  type="text"
-                  value={formData.ipWhitelisted}
-                  onChange={(e) => setFormData({ ...formData, ipWhitelisted: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div className="flex items-center justify-end gap-2 border-t border-[#F2EFE9] pt-4">
-                <button
-                  type="button"
-                  onClick={() => setIsEditModalOpen(false)}
-                  className="rounded-lg border border-[#E5E1D8] px-4 py-2 text-xs font-semibold text-[#5A6E85] hover:bg-[#FAF8F4]"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42]"
-                >
-                  Save Security Preferences
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
     </AdminShell>
   );
 }

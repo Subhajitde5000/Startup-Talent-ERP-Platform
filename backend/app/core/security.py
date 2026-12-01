@@ -78,3 +78,86 @@ def decode_access_token(token: str) -> UUID:
     if not sub:
         raise jwt.InvalidTokenError("Missing subject.")
     return UUID(str(sub))
+
+
+# --------------------------------------------------------------- Step 15a admin
+# Admin tokens are signed with ADMIN_JWT_SECRET and carry their own ``type``
+# and audience, so a user token never validates on an admin route and an
+# admin token never validates on a user route (two independent checks).
+
+ADMIN_AUDIENCE = "forma-admin"
+ADMIN_ACCESS_TYPE = "admin_access"
+ADMIN_CHALLENGE_TYPE = "admin_mfa_challenge"
+
+
+def _admin_encode(payload: dict[str, object]) -> str:
+    settings = get_settings()
+    return jwt.encode(payload, settings.ADMIN_JWT_SECRET, algorithm=settings.JWT_ALGORITHM)
+
+
+def _admin_decode(token: str, expected_type: str) -> dict[str, object]:
+    settings = get_settings()
+    payload = jwt.decode(
+        token,
+        settings.ADMIN_JWT_SECRET,
+        algorithms=[settings.JWT_ALGORITHM],
+        audience=ADMIN_AUDIENCE,
+        options={"require": ["exp", "iat", "sub", "type", "aud"]},
+    )
+    if payload.get("type") != expected_type:
+        raise jwt.InvalidTokenError("Wrong token type.")
+    return payload
+
+
+def create_admin_access_token(user_id: UUID, session_id: UUID, *, minutes: int) -> str:
+    """``sid`` binds the token to one live admin session (checked per request)."""
+    now = datetime.now(UTC)
+    return _admin_encode(
+        {
+            "sub": str(user_id),
+            "sid": str(session_id),
+            "type": ADMIN_ACCESS_TYPE,
+            "aud": ADMIN_AUDIENCE,
+            "iat": now,
+            "exp": now + timedelta(minutes=minutes),
+            "jti": secrets.token_urlsafe(16),
+        }
+    )
+
+
+def decode_admin_access_token(token: str) -> tuple[UUID, UUID]:
+    """Return ``(user_id, session_id)``. Raises jwt exceptions."""
+    payload = _admin_decode(token, ADMIN_ACCESS_TYPE)
+    try:
+        return UUID(str(payload["sub"])), UUID(str(payload["sid"]))
+    except (KeyError, ValueError):
+        raise jwt.InvalidTokenError("Malformed admin token.") from None
+
+
+def create_admin_challenge_token(user_id: UUID, *, purpose: str, minutes: int) -> str:
+    """Short-lived proof that the password step passed. ``purpose`` is
+    ``verify`` (enrolled admin) or ``enroll`` (first TOTP setup)."""
+    now = datetime.now(UTC)
+    return _admin_encode(
+        {
+            "sub": str(user_id),
+            "purpose": purpose,
+            "type": ADMIN_CHALLENGE_TYPE,
+            "aud": ADMIN_AUDIENCE,
+            "iat": now,
+            "exp": now + timedelta(minutes=minutes),
+            "jti": secrets.token_urlsafe(16),
+        }
+    )
+
+
+def decode_admin_challenge_token(token: str) -> tuple[UUID, str, str]:
+    """Return ``(user_id, purpose, jti)``. Raises jwt exceptions."""
+    payload = _admin_decode(token, ADMIN_CHALLENGE_TYPE)
+    purpose = payload.get("purpose")
+    if purpose not in ("verify", "enroll"):
+        raise jwt.InvalidTokenError("Unknown challenge purpose.")
+    try:
+        return UUID(str(payload["sub"])), str(purpose), str(payload.get("jti", ""))
+    except ValueError:
+        raise jwt.InvalidTokenError("Malformed challenge token.") from None

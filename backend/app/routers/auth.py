@@ -6,6 +6,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Request, Response
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user
+from app.core.request_ip import client_ip
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.auth import (
@@ -30,10 +31,8 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 
 def _client_ip(request: Request) -> str | None:
-    forwarded = request.headers.get("x-forwarded-for")
-    if forwarded:
-        return forwarded.split(",")[0].strip()
-    return request.client.host if request.client else None
+    # Step 15a: X-Forwarded-For only from a trusted proxy (was: any client).
+    return client_ip(request)
 
 
 @router.post(

@@ -9,6 +9,7 @@ from datetime import datetime
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     DateTime,
     ForeignKey,
     Index,
@@ -16,6 +17,7 @@ from sqlalchemy import (
     String,
     Text,
     func,
+    text,
 )
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from sqlalchemy.orm import Mapped, mapped_column
@@ -56,8 +58,17 @@ class AuthSession(Base):
         ForeignKey("auth_sessions.id", ondelete="SET NULL"),
         nullable=True,
     )
+    # Step 15a: ``admin`` sessions come only from the admin login (password +
+    # MFA). The user refresh endpoint refuses them and the admin refresh
+    # endpoint refuses ``user`` sessions, so one can never become the other.
+    kind: Mapped[str] = mapped_column(
+        String(8), nullable=False, default="user", server_default=text("'user'")
+    )
 
-    __table_args__ = (Index("auth_sessions_user_idx", "user_id", "created_at"),)
+    __table_args__ = (
+        Index("auth_sessions_user_idx", "user_id", "created_at"),
+        CheckConstraint("kind IN ('user','admin')", name="auth_sessions_kind_valid"),
+    )
 
 
 class EmailVerificationToken(Base):

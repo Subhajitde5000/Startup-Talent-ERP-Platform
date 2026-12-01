@@ -188,6 +188,20 @@ class ActivityEventType(enum.StrEnum):
     diligence_item_created = "diligence_item_created"
     diligence_item_updated = "diligence_item_updated"
     diligence_item_deleted = "diligence_item_deleted"
+    # Step 15a — admin accounts and access. Platform events (org_id NULL);
+    # Step 15b moves admin auditing onto ``audit_events``.
+    admin_bootstrapped = "admin_bootstrapped"
+    admin_login = "admin_login"
+    admin_logout = "admin_logout"
+    admin_mfa_enrolled = "admin_mfa_enrolled"
+    admin_mfa_reset = "admin_mfa_reset"
+    admin_recovery_code_used = "admin_recovery_code_used"
+    admin_recovery_codes_regenerated = "admin_recovery_codes_regenerated"
+    admin_session_revoked = "admin_session_revoked"
+    admin_profile_updated = "admin_profile_updated"
+    admin_staff_created = "admin_staff_created"
+    admin_staff_updated = "admin_staff_updated"
+    admin_staff_revoked = "admin_staff_revoked"
 
 
 class ActivityEvent(Base):

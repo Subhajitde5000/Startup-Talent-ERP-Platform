@@ -8,6 +8,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
 from app.core.dependencies import get_current_user
+from app.core.request_ip import client_ip
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.job_discovery import (
@@ -38,9 +39,7 @@ StartupSearch = Annotated[HiringStartupSearch, Query()]
 
 async def limit(request: Request, response: Response, user: User | None = None) -> None:
     # Do not trust attacker-controlled X-Forwarded-For headers.
-    key = (
-        f"user:{user.id}" if user else f"ip:{request.client.host if request.client else 'unknown'}"
-    )
+    key = f"user:{user.id}" if user else f"ip:{client_ip(request) or 'unknown'}"
     await file_service.enforce_limit(
         f"job_discovery:{key}", get_settings().JOB_DISCOVERY_LIMIT, 300
     )

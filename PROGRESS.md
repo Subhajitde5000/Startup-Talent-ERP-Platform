@@ -413,8 +413,8 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 ## Step 15: Admin console (one sub-step at a time; A = backend, B = frontend wired)
 
 ### 15a Admin accounts and access
-- [ ] A: Admin login on the separate admin subdomain policy, MFA, IP allow-list, short sessions, permission levels, first-admin bootstrap command (no public sign-up)
-- [ ] B: /admin/login, /admin/profile, /admin/profile/edit, /admin/staff wired; demo data removed
+- [x] A: Admin login on the separate admin subdomain policy, MFA, IP allow-list, short sessions, permission levels, first-admin bootstrap command (no public sign-up). See `backend/ADMIN_ACCESS.md`
+- [x] B: /admin/login, /admin/profile, /admin/profile/edit, /admin/staff wired; demo data removed
 
 ### 15b Audit log
 - [ ] A: One audit helper used by every admin action (who, what, target, before and after, reason); audit list, export, integrity checks

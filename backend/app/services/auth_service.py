@@ -33,6 +33,7 @@ from app.core.security import (
     needs_rehash,
     verify_password,
 )
+from app.models.admin import AdminMember
 from app.models.auth import (
     AuthSession,
     EmailVerificationToken,
@@ -100,6 +101,12 @@ async def _get_active_roles(db: AsyncSession, user_id: UUID) -> list[UserRoleRow
         select(UserRoleRow).where(UserRoleRow.user_id == user_id, UserRoleRow.revoked_at.is_(None))
     )
     return list(result.scalars().all())
+
+
+async def _is_active_admin(db: AsyncSession, user_id: UUID) -> bool:
+    """Step 15a: admin accounts sign in only through /admin/auth (MFA)."""
+    member = await db.get(AdminMember, user_id)
+    return member is not None and member.revoked_at is None
 
 
 async def _record_attempt(
@@ -275,6 +282,20 @@ async def login(
         await db.commit()
         raise invalid_credentials()
 
+    if await _is_active_admin(db, user.id):
+        # Same generic error as a wrong password: never reveal admin accounts.
+        await _record_attempt(
+            db,
+            email=email,
+            user_id=user.id,
+            ip=ip,
+            user_agent=user_agent,
+            succeeded=False,
+            failure_reason="admin_account_user_login",
+        )
+        await db.commit()
+        raise invalid_credentials()
+
     if user.status == AccountStatus.suspended:
         await _record_attempt(
             db,
@@ -321,7 +342,8 @@ async def refresh(
         select(AuthSession).where(AuthSession.refresh_token_hash == token_hash)
     )
     session = result.scalar_one_or_none()
-    if session is None:
+    if session is None or session.kind != "user":
+        # Admin sessions rotate only through /admin/auth/refresh (Step 15a).
         raise invalid_token("Invalid refresh token.")
     if session.revoked_at is not None:
         # Reuse of a revoked token: revoke the whole chain.
@@ -337,6 +359,12 @@ async def refresh(
     user_result = await db.execute(select(User).where(User.id == session.user_id))
     user = user_result.scalar_one_or_none()
     if user is None or user.deleted_at is not None:
+        raise invalid_token("Invalid refresh token.")
+    if await _is_active_admin(db, user.id):
+        # A user session left over from before the account became an admin.
+        session.revoked_at = _now()
+        session.revoked_reason = "admin_account"
+        await db.commit()
         raise invalid_token("Invalid refresh token.")
     if user.status == AccountStatus.suspended:
         raise account_suspended()

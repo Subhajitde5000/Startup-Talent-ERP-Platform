@@ -35,33 +35,10 @@ export const profileData = {
   location: 'Kolkata, India',
 };
 
-export const accessData = {
-  canDo: [
-    'Review verification cases for startups and mentors',
-    'Reveal masked fields with an audited business reason',
-    'Approve low-risk refunds and adjustments up to ₹50,000',
-    'Inspect compliance audit logs and cryptographic proofs',
-  ],
-  elevations: [
-    { role: 'Senior verification reviewer', reason: 'Second review coverage', caseId: 'VER-2026-004812', approver: 'Compliance lead', start: '2026-10-01', end: '2026-12-31', status: 'Active' },
-    { role: 'Break-glass access', reason: 'Incident INC-2026-021', caseId: 'INC-2026-021', approver: 'Security administrator', start: '2026-11-08 00:48', end: '2026-11-08 02:48', status: 'Expired' },
-  ],
-  training: [
-    { name: 'India DPDP & Data Handling', due: '2026-12-15', status: 'Current' },
-    { name: 'Security & Phishing Awareness', due: '2026-11-30', status: 'Due soon' },
-    { name: 'Maker-Checker Approval Workflows', due: '2026-10-01', status: 'Current' },
-  ],
-};
-
 export const securityData = {
   keys: [
     { label: 'YubiKey 5 NFC (Primary)', type: 'FIDO2 Hardware Key', added: '2026-03-15', lastUsed: 'Today, 09:10 IST' },
     { label: 'Platform Authenticator (Touch ID)', type: 'Passkey', added: '2026-03-16', lastUsed: 'Today, 08:30 IST' },
-  ],
-  sessions: [
-    { device: 'MacBook Pro 16"', browser: 'Chrome 122', country: 'India', lastActive: 'Active now', managed: true },
-    { device: 'iPhone 15 Pro', browser: 'Safari 17', country: 'India', lastActive: '45m ago', managed: true },
-    { device: 'ThinkPad T14', browser: 'Edge 121', country: 'Germany (VPN)', lastActive: '3 days ago', managed: false },
   ],
   recentActivity: [
     { action: 'Session Re-authentication', detail: 'Hardware key check passed', time: 'Today, 09:10 IST', type: 'resolved' },

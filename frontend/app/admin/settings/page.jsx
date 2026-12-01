@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useCallback } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Shield,
@@ -29,19 +29,70 @@ import {
   ToggleSwitch,
   toast,
 } from '@/components/admin-ui';
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
+import { api } from '@/lib/api/client';
+import { useAdminAuth } from '@/lib/auth-context';
+import { describeUserAgent, formatAdminDateTime, relativeAdminTime } from '@/lib/admin-format';
 import {
   settingsSections,
   profileData,
-  accessData,
   securityData,
   notificationPrefs,
 } from './settings-data';
 
+/*
+ * Step 15a wires only the admin-session parts of this page: the "My access"
+ * section (GET /admin/me permissions) and the "Active Administrative
+ * Sessions" table (GET/DELETE /admin/me/sessions). Every other section is
+ * Step 15l's and still renders settings-data.js demo content.
+ */
+
+/** Shown by the 15a sections when there is no admin session on this page. */
+function AdminSignInNotice({ what }) {
+  return (
+    <EmptyBlock
+      title="Sign in to the admin console"
+      hint={`Your ${what} are only shown inside a signed-in admin session.`}
+    >
+      <Link
+        href="/admin/login?next=/admin/settings"
+        className="rounded-lg bg-[#0F1B2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1C2B42]"
+      >
+        Admin sign-in
+      </Link>
+    </EmptyBlock>
+  );
+}
+
 export default function AdminSettingsPage({ initialTab = 'security' }) {
   const [activeSection, setActiveSection] = useState(initialTab);
   const [prefs, setPrefs] = useState(notificationPrefs);
-  const [sessions, setSessions] = useState(securityData.sessions);
+  const adminAuth = useAdminAuth();
+  const admin = adminAuth?.admin;
+  const adminLoading = !adminAuth || adminAuth.loading;
+  const [sessions, setSessions] = useState([]);
+  const [sessionsLoading, setSessionsLoading] = useState(false);
+  const [sessionsError, setSessionsError] = useState('');
+  const [revokingId, setRevokingId] = useState(null);
   const [saving, setSaving] = useState(false);
+
+  const loadSessions = useCallback(async () => {
+    setSessionsLoading(true);
+    setSessionsError('');
+    try {
+      const page = await api.admin.sessions({ limit: 50 });
+      setSessions(page.items);
+    } catch (err) {
+      setSessionsError(err?.message || 'Could not load your admin sessions.');
+    } finally {
+      setSessionsLoading(false);
+    }
+  }, []);
+
+  const adminId = admin?.id;
+  useEffect(() => {
+    if (adminId && activeSection === 'security') loadSessions();
+  }, [adminId, activeSection, loadSessions]);
 
   const handleSave = () => {
     setSaving(true);
@@ -51,9 +102,17 @@ export default function AdminSettingsPage({ initialTab = 'security' }) {
     }, 500);
   };
 
-  const handleRevokeSession = (device) => {
-    setSessions(sessions.filter((s) => s.device !== device));
-    toast(`Revoked active session for ${device}`);
+  const handleRevokeSession = async (session) => {
+    setRevokingId(session.id);
+    try {
+      await api.admin.revokeSession(session.id);
+      setSessions((prev) => prev.filter((s) => s.id !== session.id));
+      toast(`Revoked the session from ${describeUserAgent(session.user_agent).device}`);
+    } catch (err) {
+      toast(err?.message || 'Could not revoke that session.');
+    } finally {
+      setRevokingId(null);
+    }
   };
 
   const tabs = settingsSections.slice(0, 5).map((s) => ({
@@ -122,45 +181,59 @@ export default function AdminSettingsPage({ initialTab = 'security' }) {
             </div>
           </Card>
 
-          {/* Active Sessions */}
+          {/* Active Sessions (Step 15a: real admin sessions) */}
           <Card title="Active Administrative Sessions" titleIcon={Laptop}>
-            <ResponsiveTable>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                    {['Device', 'Browser', 'Location', 'Last Active', 'Device Compliance', 'Action'].map((h) => (
-                      <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {sessions.map((s) => (
-                    <tr key={s.device} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4]">
-                      <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{s.device}</td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{s.browser}</td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{s.country}</td>
-                      <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{s.lastActive}</td>
-                      <td className="p-3 whitespace-nowrap">
-                        <StatChip status={s.managed ? 'verified' : 'critical'} />
-                      </td>
-                      <td className="p-3 whitespace-nowrap">
-                        {s.lastActive === 'Active now' ? (
-                          <span className="text-[11px] text-[#A0A7B4]">Current Session</span>
-                        ) : (
-                          <button
-                            type="button"
-                            onClick={() => handleRevokeSession(s.device)}
-                            className="text-xs font-medium text-rose-600 hover:underline flex items-center gap-1"
-                          >
-                            <Trash2 size={12} /> Revoke
-                          </button>
-                        )}
-                      </td>
+            {adminLoading || (admin && sessionsLoading && !sessions.length) ? (
+              <LoadingBlock label="Loading sessions…" rows={1} />
+            ) : !admin ? (
+              <AdminSignInNotice what="admin sessions" />
+            ) : sessionsError ? (
+              <ErrorBlock title="Could not load sessions" message={sessionsError} onRetry={loadSessions} />
+            ) : !sessions.length ? (
+              <EmptyBlock title="No active admin sessions" hint="Sessions appear here after each admin sign-in." />
+            ) : (
+              <ResponsiveTable>
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
+                      {['Device', 'Browser', 'IP Address', 'Last Active', 'Signed In', 'Action'].map((h) => (
+                        <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
+                      ))}
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTable>
+                  </thead>
+                  <tbody>
+                    {sessions.map((s) => {
+                      const { device, browser } = describeUserAgent(s.user_agent);
+                      return (
+                        <tr key={s.id} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4]">
+                          <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{device}</td>
+                          <td className="p-3 text-[#4A5568] whitespace-nowrap" title={s.user_agent || ''}>{browser}</td>
+                          <td className="p-3 font-mono text-[#4A5568] whitespace-nowrap">{s.ip || 'Unknown'}</td>
+                          <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">
+                            {s.is_current ? 'Active now' : relativeAdminTime(s.last_used_at || s.created_at)}
+                          </td>
+                          <td className="p-3 text-[#4A5568] whitespace-nowrap">{formatAdminDateTime(s.created_at)}</td>
+                          <td className="p-3 whitespace-nowrap">
+                            {s.is_current ? (
+                              <span className="text-[11px] text-[#A0A7B4]">Current Session</span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => handleRevokeSession(s)}
+                                disabled={revokingId === s.id}
+                                className="text-xs font-medium text-rose-600 hover:underline flex items-center gap-1 disabled:opacity-50"
+                              >
+                                <Trash2 size={12} /> {revokingId === s.id ? 'Revoking…' : 'Revoke'}
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTable>
+            )}
           </Card>
         </div>
       )}
@@ -189,44 +262,35 @@ export default function AdminSettingsPage({ initialTab = 'security' }) {
         </Card>
       )}
 
-      {/* Access Permissions Section */}
+      {/* Access Permissions Section (Step 15a: GET /admin/me permissions) */}
       {activeSection === 'access' && (
         <div className="space-y-4">
           <Card title="Assigned Role Privileges" titleIcon={Shield}>
-            <div className="space-y-2 text-xs">
-              {accessData.canDo.map((p, i) => (
-                <div key={i} className="flex items-center gap-2 p-2 rounded-lg bg-[#FAF8F4] text-[#0F1B2D]">
-                  <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
-                  <span>{p}</span>
-                </div>
-              ))}
-            </div>
+            {adminLoading ? (
+              <LoadingBlock label="Loading your access…" rows={1} />
+            ) : !admin ? (
+              <AdminSignInNotice what="role privileges" />
+            ) : !admin.permissions?.length ? (
+              <EmptyBlock title="No privileges assigned" hint="Ask a super admin to review your permission level." />
+            ) : (
+              <div className="space-y-2 text-xs">
+                {admin.permissions.map((p) => (
+                  <div key={p.key} className="flex items-center gap-2 p-2 rounded-lg bg-[#FAF8F4] text-[#0F1B2D]">
+                    <CheckCircle2 size={15} className="text-emerald-600 shrink-0" />
+                    <span>{p.label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
           </Card>
 
           <Card title="Privilege Elevation Logs" titleIcon={Lock}>
-            <ResponsiveTable>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                    {['Role Elevation', 'Business Justification', 'Case Reference', 'Approved By', 'Window', 'Status'].map((h) => (
-                      <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {accessData.elevations.map((e) => (
-                    <tr key={e.role} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4]">
-                      <td className="p-3 font-semibold text-[#0F1B2D] whitespace-nowrap">{e.role}</td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{e.reason}</td>
-                      <td className="p-3 font-mono text-xs text-[#B8955A] whitespace-nowrap">{e.caseId}</td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{e.approver}</td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{e.start} – {e.end}</td>
-                      <td className="p-3 whitespace-nowrap"><StatChip status={e.status === 'Active' ? 'resolved' : 'medium'} /></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTable>
+            {/* No elevation (just-in-time access) feature exists yet: say so
+                instead of showing made-up elevation records. */}
+            <EmptyBlock
+              title="No privilege elevations"
+              hint="Temporary role elevation is not available yet, so there is nothing to show here."
+            />
           </Card>
         </div>
       )}

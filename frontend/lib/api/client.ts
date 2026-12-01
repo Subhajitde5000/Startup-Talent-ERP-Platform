@@ -79,6 +79,22 @@ export type ReadinessBoard = components["schemas"]["ReadinessBoard"];
 export type ReadinessSummary = components["schemas"]["ReadinessSummary"];
 export type ReadinessUpdate = components["schemas"]["ReadinessUpdate"];
 export type ReadinessReject = components["schemas"]["ReadinessReject"];
+// Step 15a: admin console accounts and access.
+export type AdminPermissionLevel = components["schemas"]["AdminPermissionLevel"];
+export type AdminLoginRequest = components["schemas"]["AdminLoginRequest"];
+export type AdminLoginResponse = components["schemas"]["AdminLoginResponse"];
+export type AdminMfaVerifyRequest = components["schemas"]["AdminMfaVerifyRequest"];
+export type AdminTokenResponse = components["schemas"]["AdminTokenResponse"];
+export type AdminMeRead = components["schemas"]["AdminMeRead"];
+export type AdminMeUpdate = components["schemas"]["AdminMeUpdate"];
+export type AdminPermissionRead = components["schemas"]["AdminPermissionRead"];
+export type AdminSessionRead = components["schemas"]["AdminSessionRead"];
+export type AdminSessionPage = components["schemas"]["AdminSessionPage"];
+export type AdminStaffRead = components["schemas"]["AdminStaffRead"];
+export type AdminStaffUpdate = components["schemas"]["AdminStaffUpdate"];
+export type RecoveryCodesRegenerateRequest =
+  components["schemas"]["RecoveryCodesRegenerateRequest"];
+export type RecoveryCodesResponse = components["schemas"]["RecoveryCodesResponse"];
 // The per-org item shape repeats the global criterion plus this org's state.
 export type ReadinessItem =
   components["schemas"]["app__schemas__readiness__ReadinessRead"];
@@ -635,6 +651,27 @@ export function clearTokens(): void {
 /** Fired when the session is gone (refresh failed) so the app can react. */
 export const UNAUTHENTICATED_EVENT = "forma:unauthenticated";
 
+/*
+ * Admin console session (Step 15a). Deliberately NOT in localStorage: the
+ * admin access token lives only in this module's memory, and the refresh
+ * token is an HttpOnly, SameSite=Strict cookie scoped to /api/v1/admin/auth
+ * that JavaScript never sees. A page reload therefore starts with no access
+ * token and the first admin request silently refreshes via the cookie. This
+ * needs the same-origin BASE_URL (the default "/api/v1" Next proxy).
+ */
+let adminAccessToken: string | null = null;
+
+export function getAdminAccessToken(): string | null {
+  return adminAccessToken;
+}
+
+export function clearAdminSession(): void {
+  adminAccessToken = null;
+}
+
+/** Fired when the admin session is gone (cookie refresh failed). */
+export const ADMIN_UNAUTHENTICATED_EVENT = "forma:admin-unauthenticated";
+
 /* ------------------------------------------------------------------ errors */
 
 export interface ApiErrorBody {
@@ -842,6 +879,66 @@ export async function apiRequest<T>(path: string, opts: RequestOptions = {}): Pr
     const tokens = await refreshTokens();
     if (!tokens) {
       emitUnauthenticated();
+      throw err;
+    }
+    return rawFetch<T>(path, opts, tokens.access_token);
+  }
+}
+
+/** Single-flight admin refresh: the cookie rotates, so never run two at once. */
+let adminRefreshInFlight: Promise<AdminTokenResponse | null> | null = null;
+
+/**
+ * Rotate the admin session through the HttpOnly refresh cookie. Returns null
+ * (and drops the in-memory token) when there is no live admin session.
+ */
+export async function refreshAdminSession(): Promise<AdminTokenResponse | null> {
+  if (adminRefreshInFlight) return adminRefreshInFlight;
+  adminRefreshInFlight = (async () => {
+    try {
+      const tokens = await rawFetch<AdminTokenResponse>(
+        "/admin/auth/refresh",
+        { method: "POST", auth: false },
+        null,
+      );
+      adminAccessToken = tokens.access_token;
+      return tokens;
+    } catch {
+      adminAccessToken = null;
+      return null;
+    } finally {
+      adminRefreshInFlight = null;
+    }
+  })();
+  return adminRefreshInFlight;
+}
+
+function emitAdminUnauthenticated(): void {
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event(ADMIN_UNAUTHENTICATED_EVENT));
+  }
+}
+
+/**
+ * apiRequest for admin routes: same URL building and ApiError mapping, but
+ * the bearer is the in-memory admin token and a 401 refreshes once through
+ * the admin cookie (never the user refresh token, so an admin 401 can never
+ * sign the user session out, and vice versa).
+ */
+export async function adminRequest<T>(path: string, opts: RequestOptions = {}): Promise<T> {
+  const withAuth = opts.auth !== false;
+  try {
+    return await rawFetch<T>(path, opts, withAuth ? adminAccessToken : null);
+  } catch (err) {
+    const canRetry =
+      err instanceof ApiError &&
+      err.status === 401 &&
+      withAuth &&
+      !path.startsWith("/admin/auth/");
+    if (!canRetry) throw err;
+    const tokens = await refreshAdminSession();
+    if (!tokens) {
+      emitAdminUnauthenticated();
       throw err;
     }
     return rawFetch<T>(path, opts, tokens.access_token);
@@ -2028,16 +2125,19 @@ export const api = {
         { method: "POST" },
       ),
 
-    /** Platform admin only (403 for every startup role). */
+    /**
+     * Admin console only (Step 15a): needs an admin session at manager level
+     * or above, so it goes through the admin token, never the user token.
+     */
     signOff: (orgId: string, criterionId: string) =>
-      apiRequest<ReadinessItem>(
+      adminRequest<ReadinessItem>(
         `/organizations/${orgId}/readiness/${criterionId}/sign-off`,
         { method: "POST" },
       ),
 
-    /** Platform admin only; the reason is required and stored in `notes`. */
+    /** Admin console only (manager+); the reason is required and stored in `notes`. */
     reject: (orgId: string, criterionId: string, body: ReadinessReject) =>
-      apiRequest<ReadinessItem>(
+      adminRequest<ReadinessItem>(
         `/organizations/${orgId}/readiness/${criterionId}/reject`,
         { method: "POST", body },
       ),
@@ -3708,5 +3808,64 @@ export const api = {
         responseType: "blob",
         signal,
       }),
+  },
+
+  /**
+   * Step 15a admin console: sign-in (password -> TOTP), own profile, own
+   * sessions and recovery codes. Every call uses the in-memory admin token.
+   */
+  admin: {
+    auth: {
+      /** Step 1: password. Returns an MFA challenge, never a session. */
+      login: (body: AdminLoginRequest) =>
+        adminRequest<AdminLoginResponse>("/admin/auth/login", { body, auth: false }),
+
+      /** Step 2: TOTP or recovery code. Starts the session (cookie + memory token). */
+      verifyMfa: async (body: AdminMfaVerifyRequest) => {
+        const tokens = await adminRequest<AdminTokenResponse>("/admin/auth/mfa/verify", {
+          body,
+          auth: false,
+        });
+        adminAccessToken = tokens.access_token;
+        return tokens;
+      },
+
+      /** Rotate via the cookie; resets the idle timer, never the absolute cap. */
+      refresh: refreshAdminSession,
+
+      /** Revoke the session behind the cookie; local state is cleared regardless. */
+      logout: async () => {
+        try {
+          await adminRequest<void>("/admin/auth/logout", { method: "POST", auth: false });
+        } finally {
+          adminAccessToken = null;
+        }
+      },
+    },
+
+    me: (signal?: AbortSignal) => adminRequest<AdminMeRead>("/admin/me", { signal }),
+
+    updateMe: (body: AdminMeUpdate) =>
+      adminRequest<AdminMeRead>("/admin/me", { method: "PATCH", body }),
+
+    sessions: (query: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      adminRequest<AdminSessionPage>("/admin/me/sessions", { query, signal }),
+
+    revokeSession: (sessionId: string) =>
+      adminRequest<void>(`/admin/me/sessions/${sessionId}`, { method: "DELETE" }),
+
+    regenerateRecoveryCodes: (body: RecoveryCodesRegenerateRequest) =>
+      adminRequest<RecoveryCodesResponse>("/admin/me/mfa/recovery-codes", {
+        method: "POST",
+        body,
+      }),
+
+    /**
+     * Super admin only: the IP allow-list and session timeout are not
+     * self-editable through /admin/me, so the edit page saves them here
+     * against the admin's own id (the server keeps the current IP allowed).
+     */
+    updateStaff: (userId: string, body: AdminStaffUpdate) =>
+      adminRequest<AdminStaffRead>(`/admin/staff/${userId}`, { method: "PATCH", body }),
   },
 };
