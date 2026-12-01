@@ -3,6 +3,8 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useAdminAuth } from '@/lib/auth-context';
+import { adminInitials, adminLevelLabel } from '@/lib/admin-format';
 import {
   LayoutDashboard,
   BarChart3,
@@ -169,6 +171,19 @@ export default function AdminSidebar({
     if (onAction) onAction(msg);
   };
 
+  // Step 15a: the signed-in operator from the admin session (no demo name).
+  const adminAuth = useAdminAuth();
+  const admin = adminAuth?.admin;
+  const operatorName = admin ? admin.display_name : adminAuth?.loading ? '…' : 'Not signed in';
+  // Short level label, not the free-text title: this footer has no fixed width
+  // (its Tailwind width class is not generated), so long text would widen it.
+  const operatorSub = admin ? adminLevelLabel(admin.permission_level) : '';
+  const handleSignOut = (e) => {
+    if (!admin) return; // plain link to /admin/login
+    e.preventDefault();
+    adminAuth.logout();
+  };
+
   return (
     <>
       {/* Desktop Persistent Sidebar */}
@@ -308,12 +323,14 @@ export default function AdminSidebar({
               aria-haspopup="true"
             >
               <span className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-[#1C2B42] text-xs font-bold text-white border border-white/10">
-                AK
+                {admin ? adminInitials(admin) : '—'}
               </span>
               {!isCompact && (
-                <div className="flex flex-1 flex-col truncate">
-                  <span className="truncate text-xs font-semibold text-white">Alex Kumar</span>
-                  <span className="truncate text-[10px] text-white/60 font-mono">On-call SRE</span>
+                <div className="flex flex-1 flex-col truncate" style={{ maxWidth: 150 }}>
+                  <span className="truncate text-xs font-semibold text-white">{operatorName}</span>
+                  {operatorSub && (
+                    <span className="truncate text-[10px] text-white/60 font-mono">{operatorSub}</span>
+                  )}
                 </div>
               )}
               {!isCompact && <ChevronDown size={14} className="text-white/60" />}
@@ -353,15 +370,16 @@ export default function AdminSidebar({
                 <div className="mt-1 border-t border-white/10 pt-1">
                   <Link
                     href="/admin/login"
-                    onClick={() => {
+                    onClick={(e) => {
                       setRoleMenuOpen(false);
                       handleAction('Signing out');
+                      handleSignOut(e);
                     }}
                     className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs text-rose-300 hover:bg-rose-500/10 transition-all"
                     role="menuitem"
                   >
                     <LogOut size={13} />
-                    <span>Sign out</span>
+                    <span>{admin ? 'Sign out' : 'Sign in'}</span>
                   </Link>
                 </div>
               </div>
@@ -458,14 +476,15 @@ export default function AdminSidebar({
               </div>
               <Link
                 href="/admin/login"
-                onClick={() => {
+                onClick={(e) => {
                   handleMobileClose();
                   handleAction('Signing out');
+                  handleSignOut(e);
                 }}
                 className="flex w-full items-center justify-center gap-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-300 hover:bg-rose-500/20"
               >
                 <LogOut size={13} />
-                <span>Sign out</span>
+                <span>{admin ? 'Sign out' : 'Sign in'}</span>
               </Link>
             </div>
           </div>

@@ -4,12 +4,15 @@ All secrets come from environment variables. Never hard-code secrets.
 See backend/.env.example for the full list.
 """
 
+import base64
+import binascii
+import json
 from decimal import Decimal
 from functools import lru_cache
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import Field, field_validator, model_validator
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -57,6 +60,84 @@ class Settings(BaseSettings):
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 15
     REFRESH_TOKEN_EXPIRE_DAYS: int = 30
+
+    # Step 15a: admin console. A separate signing secret means a leaked user
+    # secret can never mint an admin token (and the reverse). Admin access
+    # tokens are capped at 15 minutes; the session itself ends after
+    # ``admin_members.session_ttl_min`` idle minutes or ADMIN_SESSION_MAX_HOURS,
+    # whichever comes first, and then a full password + MFA login is needed.
+    ADMIN_JWT_SECRET: str = Field(
+        default="dev-only-insecure-admin-secret-change-in-prod-32",
+        min_length=32,
+    )
+    ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES: int = Field(default=10, ge=1, le=15)
+    ADMIN_SESSION_MAX_HOURS: int = Field(default=8, ge=1, le=12)
+    ADMIN_MFA_CHALLENGE_MINUTES: int = Field(default=5, ge=1, le=15)
+    # Lifetime of the single-use set-password link a new staff member gets.
+    ADMIN_SETUP_LINK_HOURS: int = Field(default=24, ge=1, le=72)
+    # Refresh cookie is HttpOnly + SameSite=Strict and scoped to the admin
+    # auth path. Keep Secure on everywhere except plain-http test setups.
+    ADMIN_COOKIE_SECURE: bool = True
+    # Hosts the admin API answers on (the admin subdomain). Empty = not
+    # enforced (local dev); production must set it.
+    ADMIN_ALLOWED_HOSTS: Annotated[list[str], NoDecode] = Field(default=[])
+    # AES-256-GCM key (urlsafe base64, 32 bytes) for TOTP secrets at rest.
+    MFA_ENCRYPTION_KEY: str = "ZGV2LW9ubHktbWZhLWtleS0zMi1ieXRlcy1sb25nISE="
+    ADMIN_LOGIN_IP_LIMIT: int = Field(default=10, ge=1)
+    ADMIN_LOGIN_IP_WINDOW_SECONDS: int = Field(default=900, ge=1)
+    ADMIN_LOGIN_ACCOUNT_LIMIT: int = Field(default=5, ge=1)
+    ADMIN_LOGIN_ACCOUNT_WINDOW_SECONDS: int = Field(default=900, ge=1)
+    ADMIN_MFA_CHALLENGE_LIMIT: int = Field(default=5, ge=1)
+    ADMIN_MFA_ACCOUNT_LIMIT: int = Field(default=10, ge=1)
+    ADMIN_MFA_ACCOUNT_WINDOW_SECONDS: int = Field(default=900, ge=1)
+    ADMIN_REFRESH_IP_LIMIT: int = Field(default=30, ge=1)
+    ADMIN_REFRESH_IP_WINDOW_SECONDS: int = Field(default=60, ge=1)
+    ADMIN_WRITE_LIMIT: int = Field(default=30, ge=1)
+    ADMIN_WRITE_WINDOW_SECONDS: int = Field(default=60, ge=1)
+
+    # Proxies whose X-Forwarded-For / X-Forwarded-Host we believe (IPs or
+    # CIDRs). Anyone else's forwarded headers are ignored, so a client cannot
+    # spoof its IP past the admin allow-list or the per-IP rate limits.
+    # Default: none (deny by default). Set it to the load balancer / Next.js
+    # proxy addresses in each deployment, or every client shares the proxy IP.
+    TRUSTED_PROXY_IPS: Annotated[list[str], NoDecode] = Field(default=[])
+
+    @field_validator("ADMIN_ALLOWED_HOSTS", "TRUSTED_PROXY_IPS", mode="before")
+    @classmethod
+    def _split_csv(cls, value: object) -> object:
+        # NoDecode: the raw env string arrives here; accept CSV or a JSON list.
+        if isinstance(value, str):
+            text = value.strip()
+            if text.startswith("["):
+                return json.loads(text)
+            return [v.strip() for v in text.split(",") if v.strip()]
+        return value
+
+    @field_validator("MFA_ENCRYPTION_KEY")
+    @classmethod
+    def _mfa_key_is_32_bytes(cls, value: str) -> str:
+        try:
+            raw = base64.urlsafe_b64decode(value)
+        except (ValueError, binascii.Error):
+            raw = b""
+        if len(raw) != 32:
+            raise ValueError("MFA_ENCRYPTION_KEY must be base64 of exactly 32 bytes")
+        return value
+
+    @model_validator(mode="after")
+    def _safe_admin_settings(self) -> "Settings":
+        if not self.is_prod:
+            return self
+        defaults = Settings.model_fields
+        if self.ADMIN_JWT_SECRET == defaults["ADMIN_JWT_SECRET"].default:
+            raise ValueError("ADMIN_JWT_SECRET must be set in production")
+        if self.ADMIN_JWT_SECRET == self.JWT_SECRET:
+            raise ValueError("ADMIN_JWT_SECRET must differ from JWT_SECRET")
+        if self.MFA_ENCRYPTION_KEY == defaults["MFA_ENCRYPTION_KEY"].default:
+            raise ValueError("MFA_ENCRYPTION_KEY must be set in production")
+        if not self.ADMIN_ALLOWED_HOSTS:
+            raise ValueError("ADMIN_ALLOWED_HOSTS must be set in production")
+        return self
 
     # Token lifetimes (minutes)
     VERIFICATION_CODE_EXPIRE_MINUTES: int = 10

@@ -3,10 +3,23 @@
  * Session state for the whole app: who is signed in, the current user's
  * roles, and the login/logout helpers. Backed by lib/api/client.ts (tokens
  * persist across reloads in localStorage; the API client attaches and refreshes them).
+ *
+ * The admin console has its own, separate session (Step 15a): see
+ * AdminAuthProvider below. Its access token is memory-only and its refresh
+ * token is an HttpOnly cookie, so nothing admin-related ever touches storage.
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { api, clearTokens, getAccessToken, getRefreshToken, setTokens, UNAUTHENTICATED_EVENT } from '@/lib/api/client';
+import {
+  ADMIN_UNAUTHENTICATED_EVENT,
+  api,
+  clearAdminSession,
+  clearTokens,
+  getAccessToken,
+  getRefreshToken,
+  setTokens,
+  UNAUTHENTICATED_EVENT,
+} from '@/lib/api/client';
 
 const AuthContext = createContext(null);
 
@@ -136,4 +149,131 @@ export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error('useAuth must be used inside <AuthProvider>');
   return ctx;
+}
+
+/* ------------------------------------------------------------ admin console */
+
+/** Admin permission levels, lowest first (mirrors backend LEVEL_RANK). */
+export const ADMIN_LEVEL_RANK = { analyst: 0, support: 1, manager: 2, super_admin: 3 };
+
+export const ADMIN_LEVEL_LABEL = {
+  analyst: 'Analyst',
+  support: 'Support',
+  manager: 'Manager',
+  super_admin: 'Super Admin',
+};
+
+/** Only same-console paths are allowed as a post-login destination. */
+export function safeAdminNext(next) {
+  return typeof next === 'string' && next.startsWith('/admin/') && !next.startsWith('/admin/login') && !next.startsWith('//')
+    ? next
+    : '/admin/dashboard';
+}
+
+const AdminAuthContext = createContext(null);
+
+/**
+ * The admin console session (Step 15a), mounted by app/admin/layout.jsx only.
+ * On load it tries one cookie refresh: no cookie (or an expired session)
+ * simply means "signed out" — no error, no redirect. Guarded pages redirect
+ * via RoleGuard's `adminLevel`; demo pages from later steps keep rendering.
+ */
+export function AdminAuthProvider({ children }) {
+  const router = useRouter();
+  const [admin, setAdmin] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    mounted.current = true;
+    let cancelled = false;
+    async function load() {
+      try {
+        const tokens = await api.admin.auth.refresh();
+        if (!tokens) {
+          if (!cancelled) setAdmin(null);
+          return;
+        }
+        const me = await api.admin.me();
+        if (!cancelled) setAdmin(me);
+      } catch {
+        if (!cancelled) setAdmin(null);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    }
+    load();
+    return () => {
+      cancelled = true;
+      mounted.current = false;
+    };
+  }, []);
+
+  // The client gave up refreshing (idle timeout, 8h cap, revoked session).
+  useEffect(() => {
+    function onAdminUnauthenticated() {
+      if (mounted.current) setAdmin(null);
+    }
+    window.addEventListener(ADMIN_UNAUTHENTICATED_EVENT, onAdminUnauthenticated);
+    return () => window.removeEventListener(ADMIN_UNAUTHENTICATED_EVENT, onAdminUnauthenticated);
+  }, []);
+
+  /** Step 1: password. Returns the MFA challenge (no session yet). */
+  const login = useCallback((email, password) => api.admin.auth.login({ email, password }), []);
+
+  /** Step 2: TOTP or recovery code. Returns the token body (recovery codes on first enrollment). */
+  const verifyMfa = useCallback(async (challengeToken, code) => {
+    const tokens = await api.admin.auth.verifyMfa({ challenge_token: challengeToken, code });
+    const me = await api.admin.me();
+    setAdmin(me);
+    return tokens;
+  }, []);
+
+  const logout = useCallback(async () => {
+    try {
+      await api.admin.auth.logout();
+    } catch {
+      // The server session may already be gone; the local one is cleared regardless.
+    }
+    clearAdminSession();
+    setAdmin(null);
+    router.replace('/admin/login');
+  }, [router]);
+
+  /** Re-read /admin/me (after a profile edit). */
+  const refreshAdmin = useCallback(async () => {
+    const me = await api.admin.me();
+    setAdmin(me);
+    return me;
+  }, []);
+
+  const hasLevel = useCallback(
+    (level) => Boolean(admin) && ADMIN_LEVEL_RANK[admin.permission_level] >= ADMIN_LEVEL_RANK[level],
+    [admin],
+  );
+
+  const hasPermission = useCallback(
+    (key) => Boolean(admin?.permissions?.some((p) => p.key === key)),
+    [admin],
+  );
+
+  const value = {
+    admin,
+    loading,
+    isAuthenticated: Boolean(admin),
+    login,
+    verifyMfa,
+    logout,
+    refreshAdmin,
+    setAdmin,
+    hasLevel,
+    hasPermission,
+  };
+
+  return <AdminAuthContext.Provider value={value}>{children}</AdminAuthContext.Provider>;
+}
+
+/** Admin session hook. Returns null outside /admin (no provider mounted). */
+export function useAdminAuth() {
+  return useContext(AdminAuthContext);
 }
