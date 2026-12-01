@@ -10,6 +10,7 @@ Deny by default, like ``app/core/dependencies.py``, but for admin tokens:
   the member or resetting MFA takes effect immediately, not when the
   10-minute access token expires.
 - ``require_admin_level(level)``: the permission-level check per endpoint.
+  Step 15b: a refusal is written to the audit log (outcome ``denied``).
 
 A user token fails here (different secret, type and audience) with 401, and
 an admin token fails ``get_current_user`` with 401: neither works on the
@@ -83,6 +84,87 @@ ADMIN_CAPABILITIES: list[AdminCapability] = [
         can_delete=False,
     ),
     AdminCapability(
+        key="audit.read",
+        label="Search the admin audit log and see integrity results",
+        minimum_level=AdminPermissionLevel.manager,
+        module="Audit log",
+        can_write=False,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="audit.integrity.run",
+        label="Run an incremental audit integrity check",
+        minimum_level=AdminPermissionLevel.manager,
+        module="Audit log",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="audit.export.request",
+        label="Request a CSV export of the audit log (needs another super admin's approval)",
+        minimum_level=AdminPermissionLevel.manager,
+        module="Audit log",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="audit.export.decide",
+        label="Approve or deny other admins' audit export requests",
+        minimum_level=AdminPermissionLevel.super_admin,
+        module="Audit log",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="audit.integrity.full",
+        label="Run a full re-verification of the audit hash chain",
+        minimum_level=AdminPermissionLevel.super_admin,
+        module="Audit log",
+        can_write=True,
+        can_delete=False,
+    ),
+    # Step 15c users and organizations.
+    AdminCapability(
+        key="users.read",
+        label="Search and view user accounts and organizations",
+        minimum_level=AdminPermissionLevel.support,
+        module="Users and organizations",
+        can_write=False,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="users.manage",
+        label="Suspend, restore and sign out user accounts",
+        minimum_level=AdminPermissionLevel.support,
+        module="Users and organizations",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="users.verify",
+        label="Set the verification state of users and organizations",
+        minimum_level=AdminPermissionLevel.manager,
+        module="Users and organizations",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="orgs.manage",
+        label="Suspend and restore organizations",
+        minimum_level=AdminPermissionLevel.manager,
+        module="Users and organizations",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="users.delete",
+        label="Delete a user account (soft delete)",
+        minimum_level=AdminPermissionLevel.super_admin,
+        module="Users and organizations",
+        can_write=True,
+        can_delete=True,
+    ),
+    AdminCapability(
         key="admin.staff.manage",
         label="Create admins, change permission levels, revoke access and reset MFA",
         minimum_level=AdminPermissionLevel.super_admin,
@@ -99,6 +181,28 @@ class AdminContext:
     member: AdminMember
     session: AuthSession
     ip: str | None
+    # Step 15b: request facts the audit helper copies into every row.
+    user_agent: str | None = None
+    request_id: str | None = None
+    route: str | None = None
+
+
+def request_route(request: Request) -> str | None:
+    """``METHOD /path/{template}`` of the matched route (never the raw URL,
+    which could carry ids or query strings into the audit log)."""
+    route = request.scope.get("route")
+    template = getattr(route, "path", None)
+    if not template:
+        return None
+    # FastAPI >= 0.16x keeps included routes router-local ("/admin/staff/
+    # {user_id}"), so put back the mount prefix ("/api/v1") taken from the
+    # real URL: the leading segments that the template does not cover.
+    actual = request.url.path.rstrip("/").split("/")
+    local = template.rstrip("/").split("/")
+    prefix = "/".join(actual[: len(actual) - len(local) + 1]) if len(actual) >= len(local) else ""
+    if prefix and not template.startswith(prefix + "/"):
+        template = prefix + template
+    return f"{request.method} {template}"[:255]
 
 
 def _aware(value: datetime) -> datetime:
@@ -161,7 +265,15 @@ async def get_current_admin(
     ip = client_ip(request)
     if not ip_allowed(member, ip):
         raise admin_ip_not_allowed()
-    return AdminContext(user=user, member=member, session=session, ip=ip)
+    return AdminContext(
+        user=user,
+        member=member,
+        session=session,
+        ip=ip,
+        user_agent=request.headers.get("user-agent"),
+        request_id=getattr(request.state, "request_id", None),
+        route=request_route(request),
+    )
 
 
 CurrentAdmin = Annotated[AdminContext, Depends(get_current_admin)]
@@ -170,8 +282,14 @@ CurrentAdmin = Annotated[AdminContext, Depends(get_current_admin)]
 def require_admin_level(level: AdminPermissionLevel):
     """Dependency factory: the admin's level must be ``level`` or higher."""
 
-    async def _check(ctx: CurrentAdmin) -> AdminContext:
+    async def _check(
+        ctx: CurrentAdmin, db: Annotated[AsyncSession, Depends(get_db)]
+    ) -> AdminContext:
         if not has_level(ctx.member, level):
+            # Imported here: audit_service imports this module.
+            from app.services import audit_service
+
+            await audit_service.record_denied(db, ctx, required=level)
             raise forbidden("Your admin permission level does not allow this action.")
         return ctx
 

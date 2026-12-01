@@ -1,16 +1,10 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   UserRound,
-  Search,
-  Filter,
   RefreshCcw,
-  ShieldCheck,
-  ShieldAlert,
-  Download,
-  Building,
   ChevronRight,
   UserX,
   UserCheck,
@@ -18,6 +12,7 @@ import {
   ArrowRight,
 } from 'lucide-react';
 import { AdminShell } from '@/components';
+import RoleGuard from '@/components/role-guard';
 import {
   Card,
   Btn,
@@ -28,57 +23,140 @@ import {
   MetricCard,
   toast,
 } from '@/components/admin-ui';
-import {
-  roleTabs,
-  users,
-} from './users-data';
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
+import { api } from '@/lib/api/client';
+import { useAdminAuth } from '@/lib/auth-context';
+import ReasonDialog, { ActionToast } from './reason-dialog';
+import { NO_BILLING, fmtCount, fmtDateTime, roleLabel, shortId } from './format';
+
+// Tab keys are the API's UserRole values; counts come from /admin/users/summary.
+const ROLE_TABS = [
+  { key: 'all', label: 'All Users' },
+  { key: 'startup', label: 'Founders & Startups' },
+  { key: 'mentor', label: 'Mentors' },
+  { key: 'investor', label: 'Investors' },
+  { key: 'jobseeker', label: 'Job Seekers' },
+  { key: 'employer', label: 'Employers' },
+];
+const PAGE_SIZE = 20;
 
 export default function AdminUsersPage({ initialTab = 'all' }) {
+  // Users and organizations are support-level endpoints (Step 15c).
+  return (
+    <RoleGuard adminLevel="support">
+      <AdminUsersView initialTab={initialTab} />
+    </RoleGuard>
+  );
+}
+
+function AdminUsersView({ initialTab }) {
+  const { hasPermission } = useAdminAuth();
+  const canManage = hasPermission('users.manage');
+
   const [activeTab, setActiveTab] = useState(initialTab);
   const [statusFilter, setStatusFilter] = useState('all');
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [offset, setOffset] = useState(0);
   const [selectedUser, setSelectedUser] = useState(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [userList, setUserList] = useState(users);
-  const [refreshing, setRefreshing] = useState(false);
+  const [confirming, setConfirming] = useState(null);
+
+  const [page, setPage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [summary, setSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  // Debounce the search box; the API matches email, name, org name or exact id.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+      setOffset(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    api.admin.users
+      .list(
+        {
+          q: searchQuery || undefined,
+          role: activeTab === 'all' ? undefined : activeTab,
+          status: statusFilter === 'all' ? undefined : statusFilter,
+          limit: PAGE_SIZE,
+          offset,
+        },
+        controller.signal,
+      )
+      .then((result) => setPage(result))
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError(err?.message || 'Could not load users.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [activeTab, statusFilter, searchQuery, offset, reloadKey]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSummaryError(false);
+    api.admin.users
+      .summary(controller.signal)
+      .then((result) => setSummary(result))
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setSummaryError(true);
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
 
   const handleRefresh = useCallback(() => {
-    setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-      toast('User directory synchronized');
-    }, 600);
+    setReloadKey((k) => k + 1);
   }, []);
 
-  const filteredUsers = useMemo(() => {
-    return userList.filter((u) => {
-      const matchRole = activeTab === 'all' || u.roles.includes(activeTab);
-      const matchStatus = statusFilter === 'all' || u.status === statusFilter;
-      const matchSearch =
-        !searchQuery ||
-        u.displayName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        u.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        u.org.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchRole && matchStatus && matchSearch;
-    });
-  }, [activeTab, statusFilter, searchQuery, userList]);
-
-  const handleToggleSuspension = (userToToggle) => {
-    const isSuspended = userToToggle.status === 'suspended';
-    const newStatus = isSuspended ? 'active' : 'suspended';
-    setUserList(
-      userList.map((u) => (u.id === userToToggle.id ? { ...u, status: newStatus } : u))
-    );
-    toast(
-      isSuspended
-        ? `Account ${userToToggle.id} has been reactivated`
-        : `Account ${userToToggle.id} suspended for security hold`
-    );
-    setDrawerOpen(false);
+  const changeTab = (key) => {
+    setActiveTab(key);
+    setOffset(0);
   };
+
+  const tabs = ROLE_TABS.map((t) => ({
+    ...t,
+    count: summary ? (t.key === 'all' ? summary.total_users : summary.by_role?.[t.key] ?? 0) : undefined,
+  }));
+
+  const kpi = (value) => (summary ? value : summaryError ? '—' : '…');
+
+  const applyUpdate = (detail) => {
+    setPage((prev) =>
+      prev ? { ...prev, items: prev.items.map((u) => (u.id === detail.id ? { ...u, ...detail } : u)) } : prev,
+    );
+    setSelectedUser((prev) => (prev && prev.id === detail.id ? { ...prev, ...detail } : prev));
+  };
+
+  const submitSuspension = async ({ reason }) => {
+    const target = confirming.user;
+    const isSuspended = target.status === 'suspended';
+    const detail = isSuspended
+      ? await api.admin.users.restore(target.id, reason)
+      : await api.admin.users.suspend(target.id, reason);
+    applyUpdate(detail);
+    setConfirming(null);
+    toast(isSuspended ? `${target.display_name} has been reactivated` : `${target.display_name} suspended`);
+    api.admin.users.summary().then(setSummary).catch(() => setSummaryError(true));
+  };
+
+  const items = page?.items || [];
+  const total = page?.total ?? 0;
+  const filtered = Boolean(searchQuery) || statusFilter !== 'all' || activeTab !== 'all';
 
   return (
     <AdminShell active="Users & Orgs" onRefresh={handleRefresh}>
+      <ActionToast />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 border-b border-[#E5E1D8] pb-4">
         <div>
@@ -88,31 +166,42 @@ export default function AdminUsersPage({ initialTab = 'all' }) {
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Btn small secondary icon={RefreshCcw} onClick={handleRefresh} title="Sync user directory">
+          <Btn small secondary icon={RefreshCcw} onClick={handleRefresh} title="Sync user directory" disabled={loading}>
             Sync
-          </Btn>
-          <Btn
-            small
-            secondary
-            icon={Download}
-            onClick={() => toast('Exporting user directory audit file')}
-            title="Export user directory"
-          >
-            Export
           </Btn>
         </div>
       </div>
 
       {/* KPI Overview */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        <MetricCard label="Total Platform Users" value="1,240" sub="84 signups this week" status="live" />
-        <MetricCard label="Active Organizations" value="320" sub="Startups & Employers" status="verified" />
-        <MetricCard label="2FA Adoption Rate" value="92.4%" sub="Enforced for privileged roles" status="resolved" />
-        <MetricCard label="Suspended Accounts" value="4" sub="Trust & Safety holds" status="critical" />
+        <MetricCard
+          label="Total Platform Users"
+          value={kpi(fmtCount(summary?.total_users))}
+          sub={summary ? `${fmtCount(summary.signups_last_7_days)} signups this week` : 'Deleted accounts not counted'}
+          status="live"
+        />
+        <MetricCard
+          label="Active Organizations"
+          value={kpi(fmtCount(summary?.active_organizations))}
+          sub="Startups, employers & investors"
+          status="verified"
+        />
+        <MetricCard
+          label="2FA Adoption Rate"
+          value={kpi(`${summary?.two_factor_rate ?? 0}%`)}
+          sub="Accounts with two-factor on"
+          status="resolved"
+        />
+        <MetricCard
+          label="Suspended Accounts"
+          value={kpi(fmtCount(summary?.suspended))}
+          sub="Trust & Safety holds"
+          status="critical"
+        />
       </div>
 
       {/* Role Tabs */}
-      <TabBar active={activeTab} onChange={setActiveTab} tabs={roleTabs} />
+      <TabBar active={activeTab} onChange={changeTab} tabs={tabs} />
 
       {/* Filters Bar */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E5E1D8] pb-3 mb-6">
@@ -122,13 +211,18 @@ export default function AdminUsersPage({ initialTab = 'all' }) {
             <select
               id="user-status-filter"
               value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setOffset(0);
+              }}
               className="h-9 rounded-lg border border-[#E5E1D8] bg-white px-2.5 text-xs text-[#0F1B2D] outline-none"
             >
               <option value="all">All Statuses</option>
               <option value="active">Active</option>
-              <option value="limited">Limited</option>
+              <option value="pending">Pending</option>
               <option value="suspended">Suspended</option>
+              <option value="deactivated">Deactivated</option>
+              <option value="deleted">Deleted</option>
             </select>
           </div>
         </div>
@@ -138,78 +232,107 @@ export default function AdminUsersPage({ initialTab = 'all' }) {
           <input
             id="user-search-input"
             type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search user name, ID, organization…"
+            value={searchInput}
+            maxLength={100}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search user name, email, ID, organization…"
             className="h-9 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs w-64 sm:w-80 outline-none"
           />
         </div>
       </div>
 
       {/* User Directory Table */}
-      <Card title="User Registry" titleIcon={UserRound} padded={false}>
-        <ResponsiveTable>
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                {['User ID', 'Display Name', 'Active Roles', 'Organization', 'Plan Tier', '2FA', 'Verification', 'Status', 'Last Active', 'Action'].map((h) => (
-                  <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {filteredUsers.map((u) => (
-                <tr
-                  key={u.id}
-                  onClick={() => {
-                    setSelectedUser(u);
-                    setDrawerOpen(true);
-                  }}
-                  className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
-                >
-                  <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{u.id}</td>
-                  <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{u.displayName}</td>
-                  <td className="p-3 whitespace-nowrap">
-                    <div className="flex gap-1">
-                      {u.roles.map((r) => (
-                        <span key={r} className="rounded bg-[#FAF8F4] border border-[#E5E1D8] px-1.5 py-0.5 text-[10px] capitalize text-[#4A5568]">
-                          {r}
-                        </span>
-                      ))}
-                    </div>
-                  </td>
-                  <td className="p-3 text-[#4A5568] whitespace-nowrap">{u.org}</td>
-                  <td className="p-3 text-[#4A5568] whitespace-nowrap">{u.plan}</td>
-                  <td className="p-3 whitespace-nowrap">
-                    <span className={`font-mono text-xs ${u.twoFactor ? 'text-emerald-700 font-semibold' : 'text-gray-400'}`}>
-                      {u.twoFactor ? 'ON' : 'OFF'}
-                    </span>
-                  </td>
-                  <td className="p-3 whitespace-nowrap">
-                    <StatChip status={u.verification.toLowerCase().includes('verified') ? 'resolved' : 'pending'} />
-                  </td>
-                  <td className="p-3 whitespace-nowrap">
-                    <StatChip status={u.status === 'active' ? 'live' : u.status === 'suspended' ? 'critical' : 'medium'} />
-                  </td>
-                  <td className="p-3 text-[#4A5568] whitespace-nowrap">{u.lastActive}</td>
-                  <td className="p-3 whitespace-nowrap">
-                    <span className="text-xs font-medium text-[#B8955A] hover:underline flex items-center gap-1">
-                      Inspect <ChevronRight size={13} />
-                    </span>
-                  </td>
+      {error ? (
+        <ErrorBlock title="Could not load users" message={error} onRetry={handleRefresh} />
+      ) : loading && !page ? (
+        <LoadingBlock label="Loading users" />
+      ) : items.length === 0 ? (
+        <EmptyBlock
+          title={filtered ? 'No users match these filters' : 'No user accounts yet'}
+          hint={filtered ? 'Try another role tab, status or search term.' : 'Accounts appear here as people sign up.'}
+        />
+      ) : (
+        <Card title="User Registry" titleIcon={UserRound} padded={false}>
+          <ResponsiveTable>
+            <table className={`w-full text-left text-xs border-collapse ${loading ? 'opacity-60' : ''}`} aria-busy={loading}>
+              <thead>
+                <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
+                  {['User ID', 'Display Name', 'Active Roles', 'Organization', 'Plan Tier', '2FA', 'Verification', 'Status', 'Last Active', 'Action'].map((h) => (
+                    <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
+                  ))}
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </ResponsiveTable>
-      </Card>
+              </thead>
+              <tbody>
+                {items.map((u) => (
+                  <tr
+                    key={u.id}
+                    onClick={() => {
+                      setSelectedUser(u);
+                      setDrawerOpen(true);
+                    }}
+                    className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
+                  >
+                    <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap" title={u.id}>{shortId(u.id)}</td>
+                    <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{u.display_name}</td>
+                    <td className="p-3 whitespace-nowrap">
+                      <div className="flex gap-1">
+                        {u.roles.length === 0 && <span className="text-[#A0A7B4]">—</span>}
+                        {u.roles.map((r) => (
+                          <span key={r} className="rounded bg-[#FAF8F4] border border-[#E5E1D8] px-1.5 py-0.5 text-[10px] capitalize text-[#4A5568]">
+                            {roleLabel(r)}
+                          </span>
+                        ))}
+                      </div>
+                    </td>
+                    <td className="p-3 text-[#4A5568] whitespace-nowrap">
+                      {u.primary_org ? u.primary_org.name : '—'}
+                      {u.org_count > 1 && <span className="text-[#A0A7B4]"> +{u.org_count - 1}</span>}
+                    </td>
+                    <td className="p-3 text-[#A0A7B4] whitespace-nowrap" title={NO_BILLING}>—</td>
+                    <td className="p-3 whitespace-nowrap">
+                      <span className={`font-mono text-xs ${u.two_factor_enabled ? 'text-emerald-700 font-semibold' : 'text-gray-400'}`}>
+                        {u.two_factor_enabled ? 'ON' : 'OFF'}
+                      </span>
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <StatChip status={u.verification} />
+                    </td>
+                    <td className="p-3 whitespace-nowrap">
+                      <StatChip status={u.status} />
+                    </td>
+                    <td className="p-3 text-[#4A5568] whitespace-nowrap">{fmtDateTime(u.last_active_at)}</td>
+                    <td className="p-3 whitespace-nowrap">
+                      <span className="text-xs font-medium text-[#B8955A] hover:underline flex items-center gap-1">
+                        Inspect <ChevronRight size={13} />
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </ResponsiveTable>
+          <div className="flex items-center justify-between gap-3 border-t border-[#E5E1D8] px-3 py-2.5 text-[11px] text-[#4A5568]">
+            <span>
+              Showing {fmtCount(offset + 1)}–{fmtCount(offset + items.length)} of {fmtCount(total)}
+            </span>
+            <div className="flex gap-2">
+              <Btn small secondary disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+                Previous
+              </Btn>
+              <Btn small secondary disabled={loading || offset + items.length >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>
+                Next
+              </Btn>
+            </div>
+          </div>
+        </Card>
+      )}
 
       {/* User Details Drawer */}
-      {drawerOpen && selectedUser && (
+      {drawerOpen && selectedUser && !confirming && (
         <DetailDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          title={`User: ${selectedUser.displayName} (${selectedUser.id})`}
+          title={`User: ${selectedUser.display_name} (${shortId(selectedUser.id)})`}
         >
           <div className="space-y-4 text-xs">
             {/* Direct Link to User Detail Workspace */}
@@ -222,11 +345,11 @@ export default function AdminUsersPage({ initialTab = 'all' }) {
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-xs text-[#0F1B2D]">Open Full User Workspace</span>
                     <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-[#B8955A]/15 text-[#8C6D37]">
-                      /{selectedUser.id}
+                      /{shortId(selectedUser.id)}
                     </span>
                   </div>
                   <p className="text-[11px] text-[#718096] truncate mt-0.5">
-                    Authentication keys, 2FA status, permission audit & entity links
+                    Sign-in sessions, 2FA status, verification & organization links
                   </p>
                 </div>
               </div>
@@ -243,52 +366,43 @@ export default function AdminUsersPage({ initialTab = 'all' }) {
             <div className="grid grid-cols-2 gap-3 rounded-xl bg-[#FAF8F4] border border-[#E5E1D8] p-3">
               <div>
                 <span className="text-[#A0A7B4] block text-[11px]">Primary Organization</span>
-                <span className="font-semibold text-xs text-[#0F1B2D]">{selectedUser.org}</span>
+                {selectedUser.primary_org ? (
+                  <Link
+                    href={`/admin/organizations/${selectedUser.primary_org.org_id}`}
+                    className="font-semibold text-xs text-[#0F1B2D] hover:underline"
+                  >
+                    {selectedUser.primary_org.name}
+                  </Link>
+                ) : (
+                  <span className="font-semibold text-xs text-[#0F1B2D]">—</span>
+                )}
               </div>
               <div>
                 <span className="text-[#A0A7B4] block text-[11px]">Location</span>
-                <span className="text-xs text-[#0F1B2D]">{selectedUser.region}</span>
+                <span className="text-xs text-[#0F1B2D]">{selectedUser.region || '—'}</span>
               </div>
               <div>
                 <span className="text-[#A0A7B4] block text-[11px]">Account Status</span>
-                <StatChip status={selectedUser.status === 'active' ? 'live' : 'critical'} />
+                <StatChip status={selectedUser.status} />
               </div>
               <div>
                 <span className="text-[#A0A7B4] block text-[11px]">Active Plan</span>
-                <span className="font-medium text-[#0F1B2D]">{selectedUser.plan}</span>
+                <span className="font-medium text-[#A0A7B4]" title={NO_BILLING}>— ({NO_BILLING})</span>
               </div>
             </div>
 
             <div>
               <span className="text-[#A0A7B4] block text-[11px] mb-1">Administrative Actions</span>
               <div className="p-3 rounded-xl border border-[#E5E1D8] bg-white space-y-2">
-                <p className="text-[#4A5568]">
-                  Account suspensions immediately invalidate all active user JWT tokens and revoke API keys.
-                </p>
-                <Btn
-                  destructive={selectedUser.status !== 'suspended'}
-                  secondary={selectedUser.status === 'suspended'}
-                  onClick={() => handleToggleSuspension(selectedUser)}
-                  className="w-full"
-                  icon={selectedUser.status === 'suspended' ? UserCheck : UserX}
-                >
-                  {selectedUser.status === 'suspended' ? 'Reactivate Account' : 'Suspend Account (Security Hold)'}
-                </Btn>
-
-                {/* <Btn onClick={() => setDrawerOpen(false)} secondary className="w-full">
-                  Close Drawer
-                </Btn> */}
+                <UserActionBlock
+                  user={selectedUser}
+                  canManage={canManage}
+                  onToggle={() => setConfirming({ user: selectedUser })}
+                />
               </div>
             </div>
 
             <div className="pt-2 border-t border-[#E5E1D8] space-y-2">
-              {/* <Link
-                href={`/admin/users/${selectedUser.id}`}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1C2B42] transition shadow-xs group"
-              >
-                <span>Navigate to Dedicated User Page (/{selectedUser.id})</span>
-                <ArrowRight size={14} className="text-[#B8955A] group-hover:translate-x-0.5 transition-transform" />
-              </Link> */}
               <Btn onClick={() => setDrawerOpen(false)} secondary className="w-full">
                 Close Drawer
               </Btn>
@@ -296,7 +410,65 @@ export default function AdminUsersPage({ initialTab = 'all' }) {
           </div>
         </DetailDrawer>
       )}
+
+      {confirming && (
+        <ReasonDialog
+          title={
+            confirming.user.status === 'suspended'
+              ? `Reactivate ${confirming.user.display_name}`
+              : `Suspend ${confirming.user.display_name}`
+          }
+          description={
+            confirming.user.status === 'suspended'
+              ? 'The account becomes active again; the user signs in afresh.'
+              : 'Suspension blocks access immediately and ends all sessions.'
+          }
+          confirmLabel={confirming.user.status === 'suspended' ? 'Reactivate Account' : 'Suspend Account'}
+          destructive={confirming.user.status !== 'suspended'}
+          onSubmit={submitSuspension}
+          onClose={() => setConfirming(null)}
+        />
+      )}
     </AdminShell>
+  );
+}
+
+/** The suspend / reactivate control, or why it is not offered. */
+function UserActionBlock({ user, canManage, onToggle }) {
+  if (user.is_admin) {
+    return (
+      <p className="text-[#4A5568]">
+        This is an active admin account. Manage it from{' '}
+        <Link href="/admin/staff" className="text-[#B8955A] font-medium hover:underline">Admin Staff</Link>.
+      </p>
+    );
+  }
+  if (user.status === 'deleted') {
+    return <p className="text-[#4A5568]">This account was deleted; no further actions are available.</p>;
+  }
+  if (user.status === 'deactivated') {
+    return <p className="text-[#4A5568]">The user deactivated this account themselves; it cannot be suspended.</p>;
+  }
+  const isSuspended = user.status === 'suspended';
+  return (
+    <>
+      <p className="text-[#4A5568]">
+        Account suspensions block access immediately and end all sessions.
+      </p>
+      {canManage ? (
+        <Btn
+          destructive={!isSuspended}
+          secondary={isSuspended}
+          onClick={onToggle}
+          className="w-full"
+          icon={isSuspended ? UserCheck : UserX}
+        >
+          {isSuspended ? 'Reactivate Account' : 'Suspend Account (Security Hold)'}
+        </Btn>
+      ) : (
+        <p className="text-[11px] text-[#A0A7B4]">Your admin level cannot change account status.</p>
+      )}
+    </>
   );
 }
 

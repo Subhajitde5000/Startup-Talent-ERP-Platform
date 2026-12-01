@@ -8,7 +8,7 @@ revoke or reset MFA. Guards:
   (409 ``LAST_SUPER_ADMIN``);
 - editing your own IP allow-list must keep your current IP inside it;
 - a ``user_id`` that is not an admin member is 404, never another user's data.
-Every write is audited in the same transaction (``activity_events`` until 15b).
+Every write is audited in the same transaction in ``audit_events`` (Step 15b).
 """
 
 from datetime import UTC, datetime, timedelta
@@ -34,8 +34,8 @@ from app.core.exceptions import (
 )
 from app.core.request_ip import ip_in
 from app.core.security import generate_opaque_token, hash_password, hash_token
-from app.models.activity import ActivityEventType
 from app.models.admin import AdminMember, AdminPermissionLevel
+from app.models.audit import AuditAction, AuditTargetType
 from app.models.auth import AuthSession, LoginAttempt, PasswordResetToken
 from app.models.user import AccountStatus, User, UserRole, UserRoleRow
 from app.schemas.admin import (
@@ -55,7 +55,7 @@ from app.schemas.admin import (
 )
 from app.schemas.auth import _validate_password
 from app.schemas.common import clean_text
-from app.services import activity_service, email_service
+from app.services import audit_service, email_service
 from app.services.admin_auth_service import (
     ADMIN_SESSION,
     _aware,
@@ -76,7 +76,8 @@ def _now() -> datetime:
     return datetime.now(UTC)
 
 
-async def _write_guard(ctx: AdminContext) -> None:
+async def write_guard(ctx: AdminContext) -> None:
+    """Per-admin write rate limit shared by every console write (15a+)."""
     settings = get_settings()
     if not await rate_limiter.check(
         f"admin_write:{ctx.user.id}",
@@ -86,24 +87,31 @@ async def _write_guard(ctx: AdminContext) -> None:
         raise rate_limited()
 
 
-def _audit(
+_write_guard = write_guard
+
+_OWN = "admin.profile.manage_own"
+_MANAGE = "admin.staff.manage"
+
+
+async def _audit(
     db: AsyncSession,
     ctx: AdminContext,
-    event_type: ActivityEventType,
-    summary: str,
+    action: AuditAction,
     *,
-    entity_type: str,
-    entity_id: UUID,
-    data: dict | None = None,
+    permission: str,
+    target_id: UUID,
+    target_type: AuditTargetType = AuditTargetType.admin_member,
+    **kwargs: object,
 ) -> None:
-    activity_service.record(
+    """Who/where (IP, device, session, route, request id) come from ``ctx``."""
+    await audit_service.record_admin(
         db,
-        event_type=event_type,
-        summary=summary,
-        actor_id=ctx.user.id,
-        entity_type=entity_type,
-        entity_id=entity_id,
-        data={"ip": ctx.ip, "session_id": str(ctx.session.id), **(data or {})},
+        ctx,
+        action,
+        permission=permission,
+        target_type=target_type,
+        target_id=target_id,
+        **kwargs,  # type: ignore[arg-type]
     )
 
 
@@ -162,26 +170,28 @@ async def update_me(db: AsyncSession, ctx: AdminContext, payload: AdminMeUpdate)
         "department": (member, "department"),
         "emergency_phone": (member, "emergency_phone"),
     }
-    changed: dict[str, dict[str, object]] = {}
+    before: dict[str, object] = {}
+    after: dict[str, object] = {}
     for field in sorted(payload.model_fields_set):
         obj, attr = targets[field]
         new = getattr(payload, field)
         old = getattr(obj, attr)
         if old != new:
             setattr(obj, attr, new)
-            # Never copy the phone number itself into the audit log.
-            changed[field] = (
-                {"changed": True} if field == "emergency_phone" else {"before": old, "after": new}
-            )
-    if changed:
-        _audit(
+            # The audit helper redacts any key containing "phone", so the
+            # number itself never reaches the log (only that it changed).
+            before[field] = old
+            after[field] = new
+    if after:
+        await _audit(
             db,
             ctx,
-            ActivityEventType.admin_profile_updated,
-            "Updated own admin profile.",
-            entity_type="admin_member",
-            entity_id=user.id,
-            data={"changes": changed},
+            AuditAction.admin_profile_updated,
+            permission=_OWN,
+            target_id=user.id,
+            target_field=",".join(after),
+            before=before,
+            after=after,
         )
         await db.commit()
     return await get_me(db, ctx)
@@ -237,13 +247,15 @@ async def revoke_own_session(db: AsyncSession, ctx: AdminContext, session_id: UU
         raise not_found("Session not found.")
     session.revoked_at = _now()
     session.revoked_reason = "revoked_by_owner"
-    _audit(
+    await _audit(
         db,
         ctx,
-        ActivityEventType.admin_session_revoked,
-        "Revoked one of own admin sessions.",
-        entity_type="admin_session",
-        entity_id=session.id,
+        AuditAction.admin_session_revoked,
+        permission=_OWN,
+        target_type=AuditTargetType.admin_session,
+        target_id=session.id,
+        before={"status": "active"},
+        after={"status": "revoked", "revoked_reason": "revoked_by_owner"},
     )
     await db.commit()
 
@@ -262,13 +274,13 @@ async def regenerate_recovery_codes(
     if factor is None or factor.confirmed_at is None or not check_totp(factor, payload.code):
         raise invalid_mfa_code()
     codes = await issue_recovery_codes(db, ctx.user.id)
-    _audit(
+    await _audit(
         db,
         ctx,
-        ActivityEventType.admin_recovery_codes_regenerated,
-        "Generated new admin recovery codes.",
-        entity_type="admin_member",
-        entity_id=ctx.user.id,
+        AuditAction.admin_recovery_codes_regenerated,
+        permission=_OWN,
+        target_id=ctx.user.id,
+        after={"codes_issued": len(codes)},
     )
     await db.commit()
     return RecoveryCodesResponse(recovery_codes=codes)
@@ -446,20 +458,18 @@ async def create_staff(
             requested_ip=ctx.ip,
         )
     )
-    _audit(
+    await _audit(
         db,
         ctx,
-        ActivityEventType.admin_staff_created,
-        f"Created admin account {email} ({payload.permission_level.value}).",
-        entity_type="admin_member",
-        entity_id=user.id,
-        data={
-            "after": {
-                "permission_level": payload.permission_level.value,
-                "department": payload.department,
-                "ip_allowlist": payload.ip_allowlist,
-                "session_ttl_min": payload.session_ttl_min,
-            }
+        AuditAction.admin_staff_created,
+        permission=_MANAGE,
+        target_id=user.id,
+        after={
+            "email": email,
+            "permission_level": payload.permission_level,
+            "department": payload.department,
+            "ip_allowlist": payload.ip_allowlist,
+            "session_ttl_min": payload.session_ttl_min,
         },
     )
     await db.commit()
@@ -519,14 +529,15 @@ async def update_staff(
             after[field] = new.value if isinstance(new, AdminPermissionLevel) else new
             setattr(member, field, new)
     member.last_review_at = _now()
-    _audit(
+    await _audit(
         db,
         ctx,
-        ActivityEventType.admin_staff_updated,
-        f"Updated admin access for {user.primary_email}.",
-        entity_type="admin_member",
-        entity_id=user.id,
-        data={"before": before, "after": after},
+        AuditAction.admin_staff_updated,
+        permission=_MANAGE,
+        target_id=user.id,
+        target_field=",".join(after) or None,
+        before=before,
+        after=after,
     )
     await db.commit()
     await db.refresh(member)
@@ -554,18 +565,16 @@ async def revoke_staff(
     if role is not None and role.revoked_at is None:
         role.revoked_at = now
     ended = await revoke_admin_sessions(db, user.id, "admin_access_revoked")
-    _audit(
+    await _audit(
         db,
         ctx,
-        ActivityEventType.admin_staff_revoked,
-        f"Revoked admin access for {user.primary_email}.",
-        entity_type="admin_member",
-        entity_id=user.id,
-        data={
-            "reason": payload.reason,
-            "permission_level": member.permission_level.value,
-            "sessions_ended": ended,
-        },
+        AuditAction.admin_staff_revoked,
+        permission=_MANAGE,
+        target_id=user.id,
+        target_field="status",
+        reason=payload.reason,
+        before={"status": "active", "permission_level": member.permission_level},
+        after={"status": "revoked", "sessions_ended": ended},
     )
     await db.commit()
     await db.refresh(member)
@@ -585,14 +594,15 @@ async def reset_staff_mfa(
         raise conflict("This admin's access has been revoked.", code=ADMIN_REVOKED)
     await wipe_mfa(db, user)
     ended = await revoke_admin_sessions(db, user.id, "mfa_reset")
-    _audit(
+    await _audit(
         db,
         ctx,
-        ActivityEventType.admin_mfa_reset,
-        f"Reset MFA for {user.primary_email}.",
-        entity_type="admin_member",
-        entity_id=user.id,
-        data={"reason": payload.reason, "sessions_ended": ended},
+        AuditAction.admin_mfa_reset,
+        permission=_MANAGE,
+        target_id=user.id,
+        target_field="mfa",
+        reason=payload.reason,
+        after={"mfa_enrolled": False, "sessions_ended": ended},
     )
     await db.commit()
     await db.refresh(user)
@@ -658,14 +668,13 @@ async def bootstrap_first_admin(
             last_review_at=now,
         )
     )
-    activity_service.record(
+    await audit_service.record(
         db,
-        event_type=ActivityEventType.admin_bootstrapped,
-        summary=f"First super admin {email} created from the command line.",
-        actor_id=None,
-        entity_type="admin_member",
-        entity_id=user.id,
-        data={"source": "cli"},
+        audit_service.SYSTEM_CLI,
+        AuditAction.admin_bootstrapped,
+        target_type=AuditTargetType.admin_member,
+        target_id=user.id,
+        after={"email": email, "permission_level": AdminPermissionLevel.super_admin},
     )
     await db.commit()
     return user
@@ -681,14 +690,15 @@ async def break_glass_reset_mfa(db: AsyncSession, *, email: str) -> int:
         raise BootstrapError("No active admin with this email.")
     await wipe_mfa(db, user)
     ended = await revoke_admin_sessions(db, user.id, "mfa_reset")
-    activity_service.record(
+    await audit_service.record(
         db,
-        event_type=ActivityEventType.admin_mfa_reset,
-        summary=f"Reset MFA for {user.primary_email} from the command line.",
-        actor_id=None,
-        entity_type="admin_member",
-        entity_id=user.id,
-        data={"source": "cli", "sessions_ended": ended},
+        audit_service.SYSTEM_CLI,
+        AuditAction.admin_mfa_reset,
+        target_type=AuditTargetType.admin_member,
+        target_id=user.id,
+        target_field="mfa",
+        reason="Break-glass MFA reset from the server command line.",
+        after={"mfa_enrolled": False, "sessions_ended": ended},
     )
     await db.commit()
     return ended

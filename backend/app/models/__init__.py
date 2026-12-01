@@ -2,6 +2,7 @@ from app.models.activity import ActivityEvent, ActivityEventType
 from app.models.admin import AdminMember, AdminPermissionLevel, MfaFactorKind, UserMfaFactor
 from app.models.ai_usage import AiUsageEvent
 from app.models.application_note import ApplicationNote
+from app.models.audit import AuditEvent, AuditExportRequest, AuditIntegrityCheck
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
 from app.models.data_room import DataRoom, DataRoomDocument, DataRoomDocumentVersion, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
@@ -34,6 +35,9 @@ from app.models.user import AccountStatus, ReviewState, User, UserRole, UserRole
 
 __all__ = [
     "AdminMember",
+    "AuditEvent",
+    "AuditExportRequest",
+    "AuditIntegrityCheck",
     "AdminPermissionLevel",
     "MfaFactorKind",
     "UserMfaFactor",

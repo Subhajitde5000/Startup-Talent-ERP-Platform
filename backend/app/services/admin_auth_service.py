@@ -16,8 +16,9 @@ Flow (plan A1-A3):
 
 Failures are written to ``login_attempts`` (``admin_*`` reasons) and answer
 with the same generic errors as user login, so the admin endpoint does not
-reveal which emails are admins. Successful actions are audited in
-``activity_events`` (org_id NULL) until Step 15b adds ``audit_events``.
+reveal which emails are admins. Successful sign-in, enrollment, recovery-code
+use and sign-out are audited in ``audit_events`` (Step 15b). Failed sign-ins
+stay in ``login_attempts`` only, so an attacker cannot flood the audit chain.
 """
 
 from dataclasses import dataclass
@@ -50,8 +51,8 @@ from app.core.security import (
     hash_token,
     verify_password,
 )
-from app.models.activity import ActivityEventType
 from app.models.admin import AdminMember, MfaFactorKind, UserMfaFactor
+from app.models.audit import AuditAction, AuditTargetType
 from app.models.auth import AuthSession
 from app.models.user import User
 from app.schemas.admin import (
@@ -60,7 +61,7 @@ from app.schemas.admin import (
     AdminMfaVerifyRequest,
     AdminTokenResponse,
 )
-from app.services import activity_service
+from app.services import audit_service
 from app.services.auth_service import (
     _get_user_by_email,
     _normalise_email,
@@ -364,7 +365,13 @@ async def login(
 
 
 async def verify_mfa(
-    db: AsyncSession, payload: AdminMfaVerifyRequest, *, ip: str | None, user_agent: str | None
+    db: AsyncSession,
+    payload: AdminMfaVerifyRequest,
+    *,
+    ip: str | None,
+    user_agent: str | None,
+    request_id: str | None = None,
+    route: str | None = None,
 ) -> IssuedAdminSession:
     settings = get_settings()
     try:
@@ -423,25 +430,7 @@ async def verify_mfa(
         factor.confirmed_at = _now()
         user.two_factor_enabled = True
         recovery_codes = await issue_recovery_codes(db, user_id)
-        activity_service.record(
-            db,
-            event_type=ActivityEventType.admin_mfa_enrolled,
-            summary="Enrolled an authenticator app for admin sign-in.",
-            actor_id=user_id,
-            entity_type="admin_member",
-            entity_id=user_id,
-            data={"ip": ip},
-        )
-    elif method == "recovery_code":
-        activity_service.record(
-            db,
-            event_type=ActivityEventType.admin_recovery_code_used,
-            summary="Signed in with a recovery code.",
-            actor_id=user_id,
-            entity_type="admin_member",
-            entity_id=user_id,
-            data={"ip": ip, "remaining": await recovery_codes_remaining(db, user_id)},
-        )
+    remaining = await recovery_codes_remaining(db, user_id) if method == "recovery_code" else None
 
     session, issued = await _issue(
         db, user=user, member=member, ip=ip, user_agent=user_agent, recovery_codes=recovery_codes
@@ -455,14 +444,41 @@ async def verify_mfa(
         user_agent=user_agent,
         succeeded=True,
     )
-    activity_service.record(
+    # Audit last, right before commit (keeps the chain lock short).
+    actor = audit_service.actor_for_member(
+        member,
+        ip=ip,
+        user_agent=user_agent,
+        session_id=session.id,
+        request_id=request_id,
+        route=route,
+    )
+    if purpose == "enroll":
+        await audit_service.record(
+            db,
+            actor,
+            AuditAction.admin_mfa_enrolled,
+            target_type=AuditTargetType.admin_member,
+            target_id=user_id,
+            target_field="mfa",
+            after={"mfa_enrolled": True, "codes_issued": len(recovery_codes or [])},
+        )
+    elif method == "recovery_code":
+        await audit_service.record(
+            db,
+            actor,
+            AuditAction.admin_recovery_code_used,
+            target_type=AuditTargetType.admin_member,
+            target_id=user_id,
+            after={"remaining_codes": remaining},
+        )
+    await audit_service.record(
         db,
-        event_type=ActivityEventType.admin_login,
-        summary="Signed in to the admin console.",
-        actor_id=user_id,
-        entity_type="admin_session",
-        entity_id=session.id,
-        data={"ip": ip, "method": method},
+        actor,
+        AuditAction.admin_login,
+        target_type=AuditTargetType.admin_session,
+        target_id=session.id,
+        after={"method": method},
     )
     await db.commit()
     return issued
@@ -531,7 +547,15 @@ async def refresh(
     return issued
 
 
-async def logout(db: AsyncSession, raw_refresh: str | None) -> None:
+async def logout(
+    db: AsyncSession,
+    raw_refresh: str | None,
+    *,
+    ip: str | None = None,
+    user_agent: str | None = None,
+    request_id: str | None = None,
+    route: str | None = None,
+) -> None:
     if not raw_refresh:
         return
     session = (
@@ -543,12 +567,20 @@ async def logout(db: AsyncSession, raw_refresh: str | None) -> None:
         return
     session.revoked_at = _now()
     session.revoked_reason = "logout"
-    activity_service.record(
-        db,
-        event_type=ActivityEventType.admin_logout,
-        summary="Signed out of the admin console.",
-        actor_id=session.user_id,
-        entity_type="admin_session",
-        entity_id=session.id,
-    )
+    member = await db.get(AdminMember, session.user_id)
+    if member is not None:
+        await audit_service.record(
+            db,
+            audit_service.actor_for_member(
+                member,
+                ip=ip,
+                user_agent=user_agent,
+                session_id=session.id,
+                request_id=request_id,
+                route=route,
+            ),
+            AuditAction.admin_logout,
+            target_type=AuditTargetType.admin_session,
+            target_id=session.id,
+        )
     await db.commit()

@@ -6,6 +6,7 @@ for debugging (email is logged only in dev at debug level via services).
 
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import Awaitable, Callable
@@ -40,11 +41,23 @@ def configure_logging() -> None:
     logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
 
 
+# A client-sent X-Request-ID is echoed into logs, the response and (Step 15b)
+# the audit log, so only short plain ids are accepted; anything else gets a
+# fresh uuid4 instead of being trusted.
+_REQUEST_ID = re.compile(r"^[A-Za-z0-9._-]{1,64}$")
+
+
+def clean_request_id(value: str | None) -> str:
+    if value and _REQUEST_ID.match(value):
+        return value
+    return str(uuid.uuid4())
+
+
 class RequestIDMiddleware(BaseHTTPMiddleware):
     async def dispatch(
         self, request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
-        request_id = request.headers.get("x-request-id") or str(uuid.uuid4())
+        request_id = clean_request_id(request.headers.get("x-request-id"))
         request.state.request_id = request_id
         start = time.perf_counter()
         response = await call_next(request)

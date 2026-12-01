@@ -15,6 +15,7 @@ from app.models import (  # noqa: F401  (register models for autogenerate)
     agreement,
     analytics,
     application_note,
+    audit,
     auth,
     availability,
     deliverable,

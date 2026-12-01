@@ -63,7 +63,7 @@ export function toast(msg) {
 // ------------------------------------------------------------
 // Shared UI primitives
 // ------------------------------------------------------------
-export function Card({ title, titleIcon: TitleIcon, padded = true, className = '', children }) {
+export function Card({ title, titleIcon: TitleIcon, action, padded = true, className = '', children }) {
   const padding = padded ? 'p-4 sm:p-5' : 'p-0';
   return (
     <section className={`border border-[#E5E1D8] ${RADIUS_CARD} bg-white shadow-xs min-w-0 max-w-full ${className} ${padding}`}>
@@ -73,6 +73,7 @@ export function Card({ title, titleIcon: TitleIcon, padded = true, className = '
             {TitleIcon && <TitleIcon size={16} className="text-[#4A5568]" />}
             <h3 className="text-sm font-semibold text-[#0F1B2D]">{title}</h3>
           </div>
+          {action}
         </div>
       )}
       <div className="min-w-0">{children}</div>
@@ -167,6 +168,23 @@ export function StatChip({ status, count }) {
     high: 'border-rose-200 bg-rose-50 text-rose-800',
     medium: 'border-amber-200 bg-amber-50 text-amber-800',
     low: 'border-gray-200 bg-gray-50 text-gray-700',
+    // Step 15b: audit outcomes, integrity results and export statuses.
+    ok: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    ready: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    approved: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    processing: 'border-blue-200 bg-blue-50 text-blue-800',
+    partial: 'border-amber-200 bg-amber-50 text-amber-800',
+    gaps: 'border-amber-200 bg-amber-50 text-amber-800',
+    expired: 'border-[#E5E1D8] bg-[#FAF8F4] text-[#4A5568]',
+    denied: 'border-rose-200 bg-rose-50 text-rose-800',
+    failure: 'border-rose-200 bg-rose-50 text-rose-800',
+    // Step 15c: account / organization status and verification states.
+    active: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    suspended: 'border-rose-200 bg-rose-50 text-rose-800',
+    deactivated: 'border-gray-200 bg-gray-50 text-gray-700',
+    deleted: 'border-gray-200 bg-gray-50 text-gray-700',
+    unverified: 'border-[#E5E1D8] bg-[#FAF8F4] text-[#4A5568]',
+    rejected: 'border-rose-200 bg-rose-50 text-rose-800',
   };
 
   const label = status ? status.replace(/-/g, ' ') : 'Status';
