@@ -16,7 +16,6 @@ from app.models import (  # noqa: F401  (register models for autogenerate)
     application_note,
     auth,
     availability,
-    community,
     deliverable,
     earning,
     funding_round,
@@ -40,9 +39,6 @@ from app.models import (  # noqa: F401  (register models for autogenerate)
     task_label,
     user,
 )
-
-# Step 10f: aliased so it does not shadow sqlalchemy's ``event`` (used below).
-from app.models import event as event_models  # noqa: F401
 
 config = context.config
 

@@ -95,8 +95,231 @@ export const COMMUNITY_PERSONAS = [
   },
 ];
 
-// Step 10a: spaces come from GET /community/spaces (the 11 demo spaces are
-// in backend/scripts/seed_dev.py).
+export const COMMUNITY_SPACES = [
+  // Open Topic Spaces (for all verified members)
+  {
+    id: 'ask-community',
+    slug: 'ask-community',
+    name: 'Ask the Community',
+    category: 'Open Spaces',
+    categoryKey: 'open',
+    description: 'Practical questions about running, financing, scaling, and compliance for Indian startups.',
+    rules: [
+      'Include what you have already tried and your business context.',
+      'Mark the most accurate response as the Accepted Answer.',
+      'No confidential terms, data room credentials, or personal contact info.',
+    ],
+    audience: 'All verified members',
+    allowedRoles: ['all'],
+    allowedPostTypes: ['Question', 'Discussion', 'Poll'],
+    anonymousAllowed: false,
+    memberCount: 4280,
+    isJoined: true,
+    icon: 'HelpCircle',
+    answeredRate: '94%',
+  },
+  {
+    id: 'product-tech',
+    slug: 'product-tech',
+    name: 'Product & Engineering',
+    category: 'Open Spaces',
+    categoryKey: 'open',
+    description: 'System architecture, Next.js, cloud infra optimization, databases, and tech benchmarks.',
+    rules: [
+      'Include benchmarks, tech stack details, and code snippets where relevant.',
+      'Constructive peer architectural reviews only.',
+    ],
+    audience: 'All verified members',
+    allowedRoles: ['all'],
+    allowedPostTypes: ['Question', 'Discussion', 'Resource', 'Poll'],
+    anonymousAllowed: false,
+    memberCount: 3840,
+    isJoined: true,
+    icon: 'Layers',
+    answeredRate: '96%',
+  },
+  {
+    id: 'fundraising-basics',
+    slug: 'fundraising-basics',
+    name: 'Fundraising & Finance',
+    category: 'Open Spaces',
+    categoryKey: 'open',
+    description: 'Educational discussions on i-SAFEs, CCDs, cap tables, diligence readiness, and DPIIT tax exemptions.',
+    rules: [
+      'Strictly educational: zero public solicitations or "invest in my startup" pitches.',
+      'No sharing of confidential cap tables or unannounced term sheets.',
+    ],
+    audience: 'All verified members',
+    allowedRoles: ['all'],
+    allowedPostTypes: ['Question', 'Discussion', 'Resource', 'Poll'],
+    anonymousAllowed: false,
+    memberCount: 2950,
+    isJoined: false,
+    icon: 'TrendingUp',
+    answeredRate: '91%',
+  },
+  {
+    id: 'hiring-careers',
+    slug: 'hiring-careers',
+    name: 'Hiring & Culture',
+    category: 'Open Spaces',
+    categoryKey: 'open',
+    description: 'Compensation benchmarks in India, ESOP grant mechanics, hiring pipelines, and workplace questions.',
+    rules: [
+      'Hiring posts must reference verified platform listings.',
+      'No employer defamation or public salary leaks of identifiable persons.',
+    ],
+    audience: 'All verified members',
+    allowedRoles: ['all'],
+    allowedPostTypes: ['Question', 'Discussion', 'Resource', 'Looking for', 'Poll'],
+    anonymousAllowed: true,
+    memberCount: 3100,
+    isJoined: false,
+    icon: 'Users',
+    answeredRate: '89%',
+  },
+  {
+    id: 'wins-milestones',
+    slug: 'wins-milestones',
+    name: 'Wins & Milestones',
+    category: 'Open Spaces',
+    categoryKey: 'open',
+    description: 'Celebrate startup launches, first 100 customers, revenue milestones, and breakthrough hires.',
+    rules: [
+      'Celebrate traction and genuine wins with lessons learned for other founders.',
+      'No stealth fundraising pitches dressed up as milestones.',
+    ],
+    audience: 'All verified members',
+    allowedRoles: ['all'],
+    allowedPostTypes: ['Milestone', 'Discussion'],
+    anonymousAllowed: false,
+    memberCount: 1950,
+    isJoined: true,
+    icon: 'Sparkles',
+    answeredRate: 'N/A',
+  },
+  {
+    id: 'tools-stack',
+    slug: 'tools-stack',
+    name: 'Tools, SaaS & Stack',
+    category: 'Open Spaces',
+    categoryKey: 'open',
+    description: 'Tool recommendations, cloud infrastructure discounts, Indian banking/GST software reviews.',
+    rules: [
+      'Mandatory relationship disclosure if you are affiliated with the tool provider.',
+    ],
+    audience: 'All verified members',
+    allowedRoles: ['all'],
+    allowedPostTypes: ['Question', 'Discussion', 'Resource', 'Poll'],
+    anonymousAllowed: false,
+    memberCount: 1820,
+    isJoined: false,
+    icon: 'Compass',
+    answeredRate: '92%',
+  },
+
+  // Role Lounges (Exclusive to Verified Roles)
+  {
+    id: 'founders-lounge',
+    slug: 'founders-lounge',
+    name: 'Founders Lounge',
+    category: 'Role Lounges',
+    categoryKey: 'lounge',
+    description: 'Private room for verified startup founders. Candid peer discussions on cash runway, co-founder dynamics, and market conditions.',
+    rules: [
+      'Strictly confidential to verified founders. What is discussed in the lounge stays in the lounge.',
+      'No pitching to fellow founders.',
+    ],
+    audience: 'Verified Startup Founders only',
+    allowedRoles: ['startup', 'admin'],
+    allowedPostTypes: ['Question', 'Discussion', 'Poll'],
+    anonymousAllowed: false,
+    memberCount: 890,
+    isJoined: true,
+    icon: 'Briefcase',
+    answeredRate: '95%',
+  },
+  {
+    id: 'mentors-circle',
+    slug: 'mentors-circle',
+    name: 'Mentors Circle',
+    category: 'Role Lounges',
+    categoryKey: 'lounge',
+    description: 'Private room for verified platform mentors. Exchange advisory best practices, discuss mentee progress frameworks, and coordinate office hours.',
+    rules: [
+      'Peer mentor discussions only.',
+      'Maintain confidentiality of mentored startups.',
+    ],
+    audience: 'Verified Mentors only',
+    allowedRoles: ['mentor', 'admin'],
+    allowedPostTypes: ['Question', 'Discussion', 'Resource'],
+    anonymousAllowed: false,
+    memberCount: 310,
+    isJoined: false,
+    icon: 'UserCheck',
+    answeredRate: '98%',
+  },
+  {
+    id: 'investors-forum',
+    slug: 'investors-forum',
+    name: 'Investors Forum',
+    category: 'Role Lounges',
+    categoryKey: 'lounge',
+    description: 'Private forum for accredited angels, syndicate leads, and venture partners. Market trends, syndication mechanics, and macro diligence.',
+    rules: [
+      'Accredited investors only.',
+      'No sharing of non-public portfolio company data.',
+    ],
+    audience: 'Verified Investors only',
+    allowedRoles: ['investor', 'admin'],
+    allowedPostTypes: ['Discussion', 'Resource', 'Poll'],
+    anonymousAllowed: false,
+    memberCount: 420,
+    isJoined: false,
+    icon: 'TrendingUp',
+    answeredRate: '88%',
+  },
+  {
+    id: 'talent-lounge',
+    slug: 'talent-lounge',
+    name: 'Talent & Candidates',
+    category: 'Role Lounges',
+    categoryKey: 'lounge',
+    description: 'Safe space for job seekers and developers. Anonymous compensation checks, interview prep tips, and portfolio critiques.',
+    rules: [
+      'No recruiter poaching in this lounge.',
+      'Supportive peer advice only.',
+    ],
+    audience: 'Job Seekers only',
+    allowedRoles: ['jobseeker', 'admin'],
+    allowedPostTypes: ['Question', 'Discussion', 'Poll'],
+    anonymousAllowed: true,
+    memberCount: 1650,
+    isJoined: false,
+    icon: 'Users',
+    answeredRate: '93%',
+  },
+  {
+    id: 'employers-guild',
+    slug: 'employers-guild',
+    name: 'Employers Guild',
+    category: 'Role Lounges',
+    categoryKey: 'lounge',
+    description: 'Hiring managers, founders, and talent leaders benchmarking tech talent salaries and offer acceptance rates.',
+    rules: [
+      'Verified employers only.',
+      'No candidate blacklisting or defamation.',
+    ],
+    audience: 'Verified Employers only',
+    allowedRoles: ['employer', 'admin'],
+    allowedPostTypes: ['Discussion', 'Poll', 'Resource'],
+    anonymousAllowed: false,
+    memberCount: 540,
+    isJoined: false,
+    icon: 'Briefcase',
+    answeredRate: '90%',
+  },
+];
 
 export const UPCOMING_AMAS = [
   {
@@ -123,6 +346,7 @@ export const ROLE_COMMUNITY_CONFIG = {
   global: {
     roleKey: 'global',
     label: 'Global Community',
+    personaId: 'user_founder',
     portalUrl: '/',
     communityUrl: '/community',
     banner: {
@@ -134,6 +358,7 @@ export const ROLE_COMMUNITY_CONFIG = {
   startup: {
     roleKey: 'startup',
     label: 'Startup Founder',
+    personaId: 'user_founder',
     portalUrl: '/startup/dashboard',
     communityUrl: '/startup/community',
     banner: {
@@ -145,6 +370,7 @@ export const ROLE_COMMUNITY_CONFIG = {
   mentor: {
     roleKey: 'mentor',
     label: 'Verified Mentor',
+    personaId: 'user_mentor',
     portalUrl: '/mentor/dashboard',
     communityUrl: '/mentor/community',
     banner: {
@@ -156,6 +382,7 @@ export const ROLE_COMMUNITY_CONFIG = {
   investor: {
     roleKey: 'investor',
     label: 'Angel Investor',
+    personaId: 'user_investor',
     portalUrl: '/investor/dashboard',
     communityUrl: '/investor/community',
     banner: {
@@ -167,6 +394,7 @@ export const ROLE_COMMUNITY_CONFIG = {
   employer: {
     roleKey: 'employer',
     label: 'Verified Employer',
+    personaId: 'user_employer',
     portalUrl: '/employer/dashboard',
     communityUrl: '/employer/community',
     banner: {
@@ -178,6 +406,7 @@ export const ROLE_COMMUNITY_CONFIG = {
   jobseeker: {
     roleKey: 'jobseeker',
     label: 'Talent & Candidate',
+    personaId: 'user_jobseeker',
     portalUrl: '/jobseeker/dashboard',
     communityUrl: '/jobseeker/community',
     banner: {
@@ -189,6 +418,7 @@ export const ROLE_COMMUNITY_CONFIG = {
   admin: {
     roleKey: 'admin',
     label: 'Platform Admin',
+    personaId: 'user_admin',
     portalUrl: '/admin/dashboard',
     communityUrl: '/admin/community',
     banner: {
@@ -462,6 +692,13 @@ If you love building high-performance fintech dashboards, reply or send a Connec
   },
 ];
 
+// Helper: Get persona by role
+export function getPersonaForRole(roleKey) {
+  const cfg = ROLE_COMMUNITY_CONFIG[roleKey];
+  if (!cfg) return COMMUNITY_PERSONAS[0];
+  return COMMUNITY_PERSONAS.find((p) => p.id === cfg.personaId) || COMMUNITY_PERSONAS[0];
+}
+
 // -------------------------------------------------------------
 // LIVE POLICY & COMPLIANCE SCANNER
 // -------------------------------------------------------------
@@ -525,6 +762,7 @@ export function analyzePostCompliance(title = '', content = '') {
 // LOCALSTORAGE PERSISTENCE ENGINE
 // -------------------------------------------------------------
 export const COMMUNITY_POSTS_STORAGE_KEY = 'erp_community_posts_v3';
+export const COMMUNITY_SPACES_STORAGE_KEY = 'erp_community_spaces_v3';
 export const COMMUNITY_RSVPS_STORAGE_KEY = 'erp_community_amas_rsvps_v3';
 
 export function normalizeComment(c) {
@@ -662,6 +900,35 @@ export function saveCommunityPosts(posts) {
     localStorage.setItem(COMMUNITY_POSTS_STORAGE_KEY, JSON.stringify(normalized));
   } catch (err) {
     console.error('Failed to persist community posts:', err);
+  }
+}
+
+export function loadCommunitySpaces() {
+  if (typeof window === 'undefined') {
+    return COMMUNITY_SPACES;
+  }
+  try {
+    const raw = localStorage.getItem(COMMUNITY_SPACES_STORAGE_KEY);
+    if (!raw) {
+      localStorage.setItem(COMMUNITY_SPACES_STORAGE_KEY, JSON.stringify(COMMUNITY_SPACES));
+      return COMMUNITY_SPACES;
+    }
+    const parsed = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.length > 0) {
+      return parsed;
+    }
+  } catch (err) {
+    console.error('Failed to load community spaces:', err);
+  }
+  return COMMUNITY_SPACES;
+}
+
+export function saveCommunitySpaces(spaces) {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(COMMUNITY_SPACES_STORAGE_KEY, JSON.stringify(spaces));
+  } catch (err) {
+    console.error('Failed to persist community spaces:', err);
   }
 }
 

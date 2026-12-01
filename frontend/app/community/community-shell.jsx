@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo, useEffect, useCallback } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import Link from 'next/link';
 import {
   CheckCircle2,
@@ -18,16 +18,17 @@ import ConnectModal from './components/connect-modal';
 import ReportModal from './components/report-modal';
 import {
   ROLE_COMMUNITY_CONFIG,
+  COMMUNITY_SPACES,
   INITIAL_POSTS,
+  getPersonaForRole,
   loadCommunityPosts,
   saveCommunityPosts,
+  loadCommunitySpaces,
+  saveCommunitySpaces,
   loadCommunityRsvps,
   saveCommunityRsvps,
   normalizePost,
 } from './community-data';
-import { api } from '@/lib/api/client';
-import { useAuth } from '@/lib/auth-context';
-import RoleGuard from '@/components/role-guard';
 
 import {
   StartupShell,
@@ -38,127 +39,25 @@ import {
   AdminShell,
 } from '@/components';
 
-/** Every role can open the community; the server decides which spaces. */
-const COMMUNITY_ROLES = ['startup', 'mentor', 'investor', 'employer', 'jobseeker', 'admin'];
-
-/** Step 10a: the API space shape → the fields the existing components read. */
-function toUiSpace(s) {
-  return {
-    id: s.id,
-    slug: s.slug,
-    name: s.name,
-    category: s.category === 'lounge' ? 'Role Lounge' : 'Open Space',
-    categoryKey: s.category,
-    description: s.description,
-    rules: s.rules,
-    audience: s.audience,
-    // [] means every role (the mock used ['all']).
-    allowedRoles: s.allowed_roles.length ? s.allowed_roles : ['all'],
-    anonymousAllowed: s.anonymous_allowed,
-    memberCount: s.member_count,
-    isJoined: s.is_joined,
-    canAccess: s.can_access,
-    canPost: s.can_post,
-    icon: s.icon,
-  };
-}
-
-/**
- * The signed-in user in the shape the community components expect. The role
- * is the page's role when the user holds it, else their primary role.
- * Helpful / accepted counts arrive with Step 10c (null renders as "—").
- */
-function personaFromUser(user, pageRole) {
-  if (!user) return null;
-  const roles = user.roles || [];
-  const roleKey = roles.includes(pageRole) ? pageRole : user.primary_role || roles[0] || null;
-  const initials =
-    user.avatar_initials ||
-    (user.display_name || '')
-      .split(/\s+/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((w) => w[0].toUpperCase())
-      .join('');
-  return {
-    id: user.id,
-    name: user.display_name,
-    handle: user.handle || null,
-    role: ROLE_COMMUNITY_CONFIG[roleKey]?.label || 'Member',
-    roleKey,
-    organization: null, // /users/me carries no organisation name
-    verified: Boolean(user.email_verified_at),
-    avatar: initials || '?',
-    helpfulAnswersCount: null,
-    acceptedAnswersCount: null,
-  };
-}
-
 export default function CommunityShell({
   role = 'startup',
   shellMode = 'none', // 'none' | 'startup' | 'mentor' | 'investor' | 'employer' | 'jobseeker' | 'admin'
 }) {
   const roleConfig = ROLE_COMMUNITY_CONFIG[role] || ROLE_COMMUNITY_CONFIG.startup;
-  const { user } = useAuth();
 
-  // The signed-in user (Step 10a); placeholder until the session resolves
-  // (the guard below renders nothing until then).
-  const activePersona = useMemo(
-    () =>
-      personaFromUser(user, role) || {
-        id: null,
-        name: '',
-        role: '',
-        roleKey: null,
-        avatar: '',
-        verified: false,
-        helpfulAnswersCount: null,
-        acceptedAnswersCount: null,
-      },
-    [user, role]
-  );
+  // Active Persona State
+  const [activePersona, setActivePersona] = useState(() => getPersonaForRole(role));
 
-  // Posts & RSVPs stay on demo data until Steps 10b/10e.
+  // Posts, Spaces & RSVPs - initialized deterministically to match SSR
   const [posts, setPosts] = useState(() => INITIAL_POSTS.map(normalizePost));
+  const [spaces, setSpaces] = useState(() => COMMUNITY_SPACES);
   const [rsvpedAmas, setRsvpedAmas] = useState({});
 
   useEffect(() => {
     setPosts(loadCommunityPosts());
+    setSpaces(loadCommunitySpaces());
     setRsvpedAmas(loadCommunityRsvps());
   }, []);
-
-  // Spaces come from the API (Step 10a). Locked lounges are listed by name
-  // (`include_locked`) so the sidebar can show them as locked.
-  const [spaces, setSpaces] = useState([]);
-  const [spacesStatus, setSpacesStatus] = useState('loading'); // 'loading' | 'ready' | 'error'
-  const [spacesError, setSpacesError] = useState('');
-  const [pendingSpaceId, setPendingSpaceId] = useState(null);
-  const userId = user?.id;
-
-  const loadSpaces = useCallback(
-    async (signal) => {
-      setSpacesStatus((prev) => (prev === 'ready' ? prev : 'loading'));
-      try {
-        const page = await api.community.spaces({ include_locked: true, limit: 100 }, signal);
-        setSpaces(page.items.map(toUiSpace));
-        setSpacesStatus('ready');
-      } catch (err) {
-        if (signal?.aborted) return;
-        setSpacesError(err?.message || 'Could not load spaces.');
-        setSpacesStatus('error');
-      }
-    },
-    []
-  );
-
-  useEffect(() => {
-    if (!userId) return undefined;
-    const ctrl = new AbortController();
-    loadSpaces(ctrl.signal);
-    return () => ctrl.abort();
-  }, [userId, loadSpaces]);
-
-  const accessibleSpaces = useMemo(() => spaces.filter((s) => s.canAccess), [spaces]);
 
   // Filter States
   const [selectedSpaceSlug, setSelectedSpaceSlug] = useState('all');
@@ -381,12 +280,7 @@ export default function CommunityShell({
 
   // Create Post Handler
   const handleCreatePost = (newPostData) => {
-    const spaceObj =
-      accessibleSpaces.find((s) => s.id === newPostData.spaceId) || accessibleSpaces[0];
-    if (!spaceObj) {
-      showToast('Spaces are still loading. Please try again.');
-      return;
-    }
+    const spaceObj = spaces.find((s) => s.id === newPostData.spaceId) || spaces[0];
     const created = normalizePost({
       id: `post_${Date.now()}`,
       spaceId: spaceObj.id,
@@ -436,26 +330,22 @@ export default function CommunityShell({
     showToast(`Post published to #${created.spaceName}`);
   };
 
-  // Follow / unfollow a space (Step 10a API; the server keeps the count).
-  const handleToggleJoinSpace = async (spaceId) => {
-    const space = spaces.find((s) => s.id === spaceId);
-    if (!space || pendingSpaceId) return;
-    setPendingSpaceId(spaceId);
-    try {
-      if (space.isJoined) {
-        await api.community.leave(space.slug);
-        await loadSpaces();
-        showToast(`You left #${space.name}`);
-      } else {
-        const updated = toUiSpace(await api.community.join(space.slug));
-        setSpaces((prev) => prev.map((s) => (s.id === spaceId ? updated : s)));
-        showToast(`You joined #${space.name}`);
-      }
-    } catch (err) {
-      showToast(err?.message || 'Could not update this space.');
-    } finally {
-      setPendingSpaceId(null);
-    }
+  // Toggle Space Join Handler
+  const handleToggleJoinSpace = (spaceId) => {
+    setSpaces((prev) => {
+      const updated = prev.map((s) => {
+        if (s.id !== spaceId) return s;
+        const nowJoined = !s.isJoined;
+        return {
+          ...s,
+          isJoined: nowJoined,
+          memberCount: nowJoined ? s.memberCount + 1 : s.memberCount - 1,
+        };
+      });
+      saveCommunitySpaces(updated);
+      return updated;
+    });
+    showToast('Space preferences updated');
   };
 
   // Toggle AMA RSVP Handler
@@ -623,7 +513,7 @@ export default function CommunityShell({
       {shellMode === 'none' && (
         <CommunityHeader
           activePersona={activePersona}
-          onSelectPersona={() => {}}
+          onSelectPersona={setActivePersona}
           onOpenCompose={openComposeWithType}
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
@@ -645,11 +535,11 @@ export default function CommunityShell({
                     <Globe size={11} className="text-[#B8955A]" />
                     Global Hub
                   </span>
-                ) : activePersona.verified ? (
+                ) : (
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
                     {activePersona.role} Verified
                   </span>
-                ) : null}
+                )}
               </div>
               <p className="text-xs text-[#5A6E85] sm:text-sm">
                 {roleConfig.banner.description}
@@ -694,9 +584,6 @@ export default function CommunityShell({
             <CommunitySidebar
               activePersona={activePersona}
               spaces={spaces}
-              spacesStatus={spacesStatus}
-              spacesError={spacesError}
-              onRetrySpaces={() => loadSpaces()}
               selectedSpaceSlug={selectedSpaceSlug}
               onSelectSpace={setSelectedSpaceSlug}
               postsCount={posts.length}
@@ -736,8 +623,6 @@ export default function CommunityShell({
               activePersona={activePersona}
               roleHelpQuestions={roleHelpQuestions}
               spaces={spaces}
-              spacesStatus={spacesStatus}
-              pendingSpaceId={pendingSpaceId}
               rsvpedAmas={rsvpedAmas}
               onToggleRsvp={handleToggleRsvp}
               onToggleJoinSpace={handleToggleJoinSpace}
@@ -751,7 +636,7 @@ export default function CommunityShell({
       {composeOpen && (
         <ComposeModal
           activePersona={activePersona}
-          spaces={accessibleSpaces}
+          spaces={spaces}
           initialPostType={composeInitialType}
           onClose={() => setComposeOpen(false)}
           onSubmit={handleCreatePost}
@@ -796,8 +681,7 @@ export default function CommunityShell({
     </div>
   );
 
-  // Return wrapped in appropriate Shell based on shellMode. The role shells
-  // guard themselves; the admin and global modes are guarded here.
+  // Return wrapped in appropriate Shell based on shellMode
   switch (shellMode) {
     case 'startup':
       return (
@@ -851,16 +735,14 @@ export default function CommunityShell({
       );
     case 'admin':
       return (
-        <RoleGuard role="admin">
-          <AdminShell
-            active="Community Forum"
-            activeNav="Community Forum"
-          >
-            {communityContent}
-          </AdminShell>
-        </RoleGuard>
+        <AdminShell
+          active="Community Forum"
+          activeNav="Community Forum"
+        >
+          {communityContent}
+        </AdminShell>
       );
     default:
-      return <RoleGuard roles={COMMUNITY_ROLES}>{communityContent}</RoleGuard>;
+      return communityContent;
   }
 }

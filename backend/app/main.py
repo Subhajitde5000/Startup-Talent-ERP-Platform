@@ -22,7 +22,6 @@ from app.routers import (
     auth,
     availability,
     commitment,
-    community,
     dashboard,
     data_room,
     data_room_access,
@@ -31,7 +30,6 @@ from app.routers import (
     discovery,
     earning,
     employer_hiring,
-    events,
     files,
     funding_round,
     hires,
@@ -256,10 +254,6 @@ def create_app() -> FastAPI:
     app.include_router(task_comments.router, prefix=settings.API_V1_PREFIX)
     # Step 5g: the one read-only dashboard summary.
     app.include_router(dashboard.router, prefix=settings.API_V1_PREFIX)
-    # Step 10a: community spaces and membership.
-    app.include_router(community.router, prefix=settings.API_V1_PREFIX)
-    # Step 10f: events and registrations.
-    app.include_router(events.router, prefix=settings.API_V1_PREFIX)
     return app
 
 
