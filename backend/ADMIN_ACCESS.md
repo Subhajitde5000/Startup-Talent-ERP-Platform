@@ -44,6 +44,9 @@ Errors use the usual `{error: {code, message, details}}` shape. New codes: `INVA
 | Readiness sign-off / reject | | | ✓ | ✓ |
 | Create admins, change levels, revoke, reset MFA | | | | ✓ |
 | See other admins' emergency phone | | | | ✓ |
+| Users and organizations (Step 15c, see `ADMIN_USERS.md`): view, suspend/restore, force logout | | ✓ | ✓ | ✓ |
+| Verify users and organizations, suspend organizations (15c) | | | ✓ | ✓ |
+| Delete a user account (15c, soft delete) | | | | ✓ |
 
 Guards: nobody can change their own level, revoke themselves or reset their own MFA in the console (409 `SELF_ACTION`). The last active super_admin can never be demoted or revoked (409 `LAST_SUPER_ADMIN`). Editing your own IP allow-list must keep your current IP inside it (422). A `user_id` that is not an admin member gets 404.
 
@@ -75,7 +78,7 @@ Guards: nobody can change their own level, revoke themselves or reset their own 
 - **Generic failures**: "no such user", "not an admin", "revoked" and "wrong password" all get the same 401. One argon2 verification always runs, so timing does not tell them apart either. Failures go to `login_attempts` with `admin_*` reasons.
 - **Client IP**: `X-Forwarded-For` / `X-Forwarded-Host` are believed only when the direct peer is in `TRUSTED_PROXY_IPS`, which is **empty by default**. This also now applies to the user auth router, data-room view logging and the job-discovery rate-limit key (before, auth trusted the header from anyone).
 - **Host policy**: when `ADMIN_ALLOWED_HOSTS` is set, every admin route answers 404 on any other host.
-- **Audit**: `activity_events` (org NULL) with `admin_*` event types, until 15b adds `audit_events`. Staff edits store before/after; revoke and reset store the reason. Emergency phone numbers are never written to the audit data.
+- **Audit**: every admin action (sign-in, MFA, staff changes, bootstrap CLI, refused requests) writes a hash-chained row to `audit_events` (Step 15b, see `backend/AUDIT_LOG.md`). Staff edits store before/after; revoke and reset store the reason. Emergency phone numbers are never written to the audit data. The 15a rows in `activity_events` were not copied over.
 - **Production refuses to start** if `ADMIN_JWT_SECRET` is the default or equals `JWT_SECRET`, if `MFA_ENCRYPTION_KEY` is the default, or if `ADMIN_ALLOWED_HOSTS` is empty. `MFA_ENCRYPTION_KEY` must be base64 of exactly 32 bytes in every environment.
 
 ## Run it
@@ -92,6 +95,8 @@ pip install -r requirements.txt            # adds cryptography==50.0.2, pyotp==2
 ../.venv/bin/python scripts/bootstrap_admin.py reset-mfa --email ops@forma.app
 ```
 
+Audit chain check (cron-friendly, exit 0 = ok, 1 = gaps, 2 = failed): `../.venv/bin/python scripts/verify_audit_chain.py [--full]`. Details are in `backend/AUDIT_LOG.md`.
+
 **Dev seed** (`scripts/seed_dev.py`, password `Forma-Dev-2026!`): `admin@forma.dev` (super_admin), `admin-manager@forma.dev`, `admin-support@forma.dev` and `admin-analyst@forma.dev`. No MFA is seeded: the first sign-in shows the secret to add to an authenticator app.
 
 **Settings** (`.env.example`): `ADMIN_JWT_SECRET`, `MFA_ENCRYPTION_KEY`, `ADMIN_ALLOWED_HOSTS`, `TRUSTED_PROXY_IPS`, `ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES`, `ADMIN_SESSION_MAX_HOURS`, `ADMIN_MFA_CHALLENGE_MINUTES`, `ADMIN_SETUP_LINK_HOURS`, `ADMIN_COOKIE_SECURE`, plus the `ADMIN_*_LIMIT` / `*_WINDOW_SECONDS` rate limits.
@@ -99,7 +104,7 @@ pip install -r requirements.txt            # adds cryptography==50.0.2, pyotp==2
 ## Not in 15a
 
 - WebAuthn/passkeys, SSO, SMS codes.
-- `audit_events` and the audit page (15b); user and organization management (15c).
+- The audit page (15b phase B); user and organization management (15c).
 - Avatar upload; restoring a revoked admin.
 - A staff management page (G4); staff changes go through the API or the bootstrap CLI.
 - Gaps left for later: G1 elevation log, G2 `password_changed_at`, G3 metrics, G5 SSO/keys disabled.

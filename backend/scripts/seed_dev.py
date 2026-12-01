@@ -97,6 +97,7 @@ from app.models.organization import (  # noqa: E402
     OrganizationInvite,
     OrganizationMember,
     OrgRole,
+    OrgType,
 )
 from app.models.profile import Skill, UserReadiness  # noqa: E402
 from app.models.readiness import (  # noqa: E402
@@ -3583,6 +3584,287 @@ async def seed_step15a(db) -> int:
     return added
 
 
+# Step 15c: the /admin/users, /admin/users/[userId] and
+# /admin/organizations/[orgId] demo data (users-data.js and inline team
+# members) moved here as real accounts and organizations, so the console has
+# something to filter in every state. Synthetic and dev-only.
+STEP15C_ACCOUNTS = [
+    # email, display name, roles, status, verification, region, 2FA
+    ("rahul.suspended@forma.dev", "Rahul S.", (UserRole.jobseeker,), AccountStatus.suspended,
+     ReviewState.expired, "Chennai, TN", False),
+    ("varun.review@forma.dev", "Varun A.", (UserRole.startup,), AccountStatus.active,
+     ReviewState.pending, "Bengaluru, KA", True),
+    ("amit.mentor@forma.dev", "Amit R.", (UserRole.mentor,), AccountStatus.active,
+     ReviewState.verified, "Delhi, DL", True),
+    ("priyanka.k@forma.dev", "Priyanka K.", (UserRole.jobseeker, UserRole.startup),
+     AccountStatus.active, ReviewState.verified, "Bengaluru, KA", True),
+    ("sameer.m@forma.dev", "Sameer M.", (UserRole.employer,), AccountStatus.active,
+     ReviewState.verified, "Mumbai, MH", False),
+    ("jayesh.p@forma.dev", "Jayesh P.", (UserRole.investor,), AccountStatus.active,
+     ReviewState.verified, "Bengaluru, KA", True),
+    ("kavita@techcorp.forma.dev", "Kavita Sundaram", (UserRole.startup,), AccountStatus.active,
+     ReviewState.verified, "Bengaluru, KA", True),
+    ("sameer.sen@techcorp.forma.dev", "Sameer Sen", (UserRole.startup,), AccountStatus.active,
+     ReviewState.verified, "Bengaluru, KA", True),
+    ("ananya@techcorp.forma.dev", "Ananya Pillai", (UserRole.startup,), AccountStatus.active,
+     ReviewState.pending, "Bengaluru, KA", False),
+]
+
+STEP15C_ORGS = [
+    # slug, name, type, verified, city, region, founded, members (email, role, title)
+    ("techcorp-labs-india", "TechCorp Labs India Pvt Ltd", OrgType.startup, True, "Bengaluru",
+     "Karnataka", 2024, [
+         ("kavita@techcorp.forma.dev", OrgRole.owner, "Founder & CEO"),
+         ("sameer.sen@techcorp.forma.dev", OrgRole.admin, "Chief Technology Officer"),
+         ("ananya@techcorp.forma.dev", OrgRole.member, "Head of People"),
+         ("priyanka.k@forma.dev", OrgRole.member, "Product Engineer"),
+     ]),
+    ("apex-enterprise-talent", "Apex Enterprise Talent Solutions", OrgType.employer, True,
+     "Mumbai", "Maharashtra", 2019, [("sameer.m@forma.dev", OrgRole.owner, "Talent Director")]),
+    ("venturecraft-capital", "VentureCraft Capital Partners", OrgType.investor_firm, True,
+     "Bengaluru", "Karnataka", 2021, [("jayesh.p@forma.dev", OrgRole.owner, "Managing Partner")]),
+    ("cloudsprint-technologies", "CloudSprint Technologies LLP", OrgType.startup, False,
+     "Hyderabad", "Telangana", 2025, [("varun.review@forma.dev", OrgRole.owner, "Founder")]),
+]
+
+
+async def seed_step15c(db) -> tuple[int, int]:
+    """Idempotent: creates the missing demo accounts and organizations (by
+    email / slug), never edits or resurrects existing ones."""
+    users_added = orgs_added = 0
+    now = datetime.now(UTC)
+    for email, name, roles, status, verification, region, two_factor in STEP15C_ACCOUNTS:
+        if (await db.execute(select(User.id).where(User.primary_email == email))).first():
+            continue
+        user = User(
+            primary_email=email, display_name=name, password_hash=hash_password(DEV_PASSWORD),
+            status=status, verification=verification, region=region,
+            two_factor_enabled=two_factor, email_verified_at=now, last_active_at=now,
+            bio="Synthetic development account for the admin users page; not a real person.",
+        )
+        db.add(user)
+        await db.flush()
+        for i, role in enumerate(roles):
+            db.add(UserRoleRow(user_id=user.id, role=role, is_primary=i == 0))
+        users_added += 1
+    await db.flush()
+    for slug, name, org_type, verified, city, region, founded, members in STEP15C_ORGS:
+        if (await db.execute(select(Organization.id).where(Organization.slug == slug))).first():
+            continue
+        org = Organization(
+            name=name, slug=slug, type=org_type, status="active", city=city, region=region,
+            country="IN", founded_year=founded, verified_at=now if verified else None,
+            summary="Synthetic development organization for the admin console.",
+        )
+        db.add(org)
+        await db.flush()
+        for email, org_role, title in members:
+            member = (
+                await db.execute(select(User).where(User.primary_email == email))
+            ).scalar_one_or_none()
+            if member is None or member.deleted_at is not None:
+                continue
+            db.add(OrganizationMember(
+                org_id=org.id, user_id=member.id, role=org_role, status=MemberStatus.active,
+                title=title, is_founder=org_role == OrgRole.owner, joined_at=now,
+            ))
+        orgs_added += 1
+    await db.commit()
+    return users_added, orgs_added
+
+
+# Step 15b phase B: the /admin/audit demo page used to hardcode audit rows and
+# export requests (audit-data.js). Those used actions the backend does not
+# have (refund, break-glass, feature flag), so the seed writes real events
+# instead, through the audit helper, so the hash chain stays valid.
+STEP15B_SEED_IP = "203.0.113.24"
+STEP15B_SEED_DEVICE = "Mozilla/5.0 (seed_dev.py)"
+
+
+async def seed_step15b(db) -> tuple[int, int]:
+    """Idempotent: does nothing once any ``audit_events`` row exists.
+
+    Audit rows are append-only, so this only ever runs on an empty log. The
+    events are stamped "now" (the helper sets ``created_at``; it is part of
+    the hash), so they show up in the page's 24-hour KPIs.
+    """
+    from app.models.admin import AdminMember
+    from app.models.audit import (
+        AuditAction,
+        AuditEvent,
+        AuditExportRequest,
+        AuditOutcome,
+        AuditTargetType,
+        ExportStatus,
+        IntegrityMode,
+    )
+    from app.services import audit_service
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Audit samples require ENVIRONMENT=development")
+    if (await db.execute(select(AuditEvent.id).limit(1))).first() is not None:
+        return 0, 0
+
+    members: dict[str, AdminMember] = {}
+    for email, *_ in STEP15A_ADMINS:
+        row = (
+            await db.execute(
+                select(AdminMember)
+                .join(User, User.id == AdminMember.user_id)
+                .where(User.primary_email == email)
+            )
+        ).scalar_one_or_none()
+        if row is not None:
+            members[email] = row
+    if len(members) < len(STEP15A_ADMINS):
+        return 0, 0
+    sup = members["admin@forma.dev"]
+    mgr = members["admin-manager@forma.dev"]
+    support = members["admin-support@forma.dev"]
+    analyst = members["admin-analyst@forma.dev"]
+
+    def actor(member, route):
+        return audit_service.actor_for_member(
+            member,
+            ip=STEP15B_SEED_IP,
+            user_agent=STEP15B_SEED_DEVICE,
+            route=route,
+            request_id=f"seed-{uuid.uuid4().hex[:12]}",
+        )
+
+    login_route = "POST /api/v1/admin/auth/mfa/verify"
+    events = 0
+    for member in (sup, mgr, support):
+        await audit_service.record(
+            db,
+            actor(member, login_route),
+            AuditAction.admin_login,
+            target_type=AuditTargetType.admin_session,
+            after={"mfa": "totp"},
+        )
+        events += 1
+
+    await audit_service.record(
+        db,
+        actor(sup, "PATCH /api/v1/admin/staff/{user_id}"),
+        AuditAction.admin_staff_updated,
+        permission="admin.staff.manage",
+        target_type=AuditTargetType.admin_member,
+        target_id=support.user_id,
+        target_field="department",
+        reason="Quarterly access review: team renamed",
+        before={"department": "Member Support"},
+        after={"department": support.department},
+    )
+    events += 1
+
+    # A real signed-off readiness item on the founder's startup, if seeded.
+    signed = (
+        await db.execute(
+            select(StartupReadiness)
+            .where(StartupReadiness.status == ReadinessStatus.signed_off)
+            .order_by(StartupReadiness.id)
+            .limit(1)
+        )
+    ).scalar_one_or_none()
+    if signed is not None:
+        await audit_service.record(
+            db,
+            actor(mgr, "POST /api/v1/organizations/{org_id}/readiness/{criterion_id}/sign-off"),
+            AuditAction.readiness_signed_off,
+            permission="readiness.review",
+            target_type=AuditTargetType.readiness_item,
+            target_id=signed.id,
+            target_field="status",
+            org_id=signed.org_id,
+            before={"status": "submitted", "criterion_id": str(signed.criterion_id)},
+            after={"status": "signed_off", "criterion_id": str(signed.criterion_id)},
+        )
+        events += 1
+
+    await audit_service.record(
+        db,
+        actor(analyst, "GET /api/v1/admin/audit/events"),
+        AuditAction.admin_access_denied,
+        permission="manager",
+        target_type=AuditTargetType.route,
+        outcome=AuditOutcome.denied,
+        after={"required_level": "manager", "level": "analyst"},
+    )
+    events += 1
+
+    now = datetime.now(UTC)
+    exports = 0
+    samples = [
+        (
+            {
+                "from": (now - timedelta(days=30)).isoformat(),
+                "to": now.isoformat(),
+                "category": "security",
+            },
+            "Regulator request REQ-2026-041: security events for the last 30 days",
+            None,
+        ),
+        (
+            {
+                "from": (now - timedelta(days=90)).isoformat(),
+                "to": now.isoformat(),
+                "category": "admin_action",
+            },
+            "Internal audit: admin actions for the last quarter",
+            "Scope is wider than the internal audit needs; narrow it to one team.",
+        ),
+    ]
+    request_route = "POST /api/v1/admin/audit/exports"
+    for scope, purpose, deny_reason in samples:
+        export = AuditExportRequest(
+            scope=scope,
+            purpose=purpose,
+            requester_id=mgr.user_id,
+            format="csv",
+            status=ExportStatus.pending.value,
+        )
+        db.add(export)
+        await db.flush()
+        await audit_service.record(
+            db,
+            actor(mgr, request_route),
+            AuditAction.audit_export_requested,
+            permission="audit.export.request",
+            target_type=AuditTargetType.audit_export,
+            target_id=export.id,
+            reason=purpose,
+            after={"status": ExportStatus.pending, "scope": scope},
+        )
+        events += 1
+        exports += 1
+        if deny_reason:
+            export.status = ExportStatus.denied.value
+            export.approver_id = sup.user_id
+            export.decided_at = datetime.now(UTC)
+            export.decision_note = deny_reason
+            await audit_service.record(
+                db,
+                actor(sup, "POST /api/v1/admin/audit/exports/{export_id}/deny"),
+                AuditAction.audit_export_denied,
+                permission="audit.export.decide",
+                target_type=AuditTargetType.audit_export,
+                target_id=export.id,
+                target_field="status",
+                reason=deny_reason,
+                before={"status": ExportStatus.pending},
+                after={"status": ExportStatus.denied},
+            )
+            events += 1
+    await db.commit()
+
+    # One real chain check (commits its own check row + event).
+    await audit_service.run_integrity_check(
+        db, audit_service.SYSTEM_CLI, IntegrityMode.incremental, started_by=None
+    )
+    return events + 1, exports
+
+
 async def seed() -> None:
     settings = get_settings()
     if settings.ENVIRONMENT != "development":
@@ -5514,6 +5796,12 @@ async def seed() -> None:
         # Step 15a: admin-console members for the four admin accounts.
         admin_members_added = await seed_step15a(db)
 
+        # Step 15b: sample audit events and export requests (empty log only).
+        audit_events_added, audit_exports_added = await seed_step15b(db)
+
+        # Step 15c: demo accounts in suspended / under-review / verified states.
+        users_15c_added, orgs_15c_added = await seed_step15c(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -5524,6 +5812,10 @@ async def seed() -> None:
     print(f"  + profile fields on {profile_filled} account(s)")
     print(f"  + {skills_added} skill(s)")
     print(f"  + admin console members (15a): {admin_members_added}")
+    print(f"  + audit events (15b): {audit_events_added}")
+    print(f"  + audit export requests (15b): {audit_exports_added}")
+    print(f"  + demo accounts / organizations for the admin users pages (15c): "
+          f"{users_15c_added} / {orgs_15c_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

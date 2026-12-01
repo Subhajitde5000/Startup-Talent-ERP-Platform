@@ -95,6 +95,27 @@ class Settings(BaseSettings):
     ADMIN_WRITE_LIMIT: int = Field(default=30, ge=1)
     ADMIN_WRITE_WINDOW_SECONDS: int = Field(default=60, ge=1)
 
+    # Step 15b: audit log. before/after snapshots above the byte cap are
+    # replaced by a size marker; exports are capped so the CSV stays under
+    # the 25 MB ``files`` limit and must cover a bounded time window.
+    AUDIT_STATE_MAX_BYTES: int = Field(default=16384, ge=1024, le=65536)
+    AUDIT_SEARCH_MAX_DAYS: int = Field(default=366, ge=1)
+    AUDIT_EXPORT_MAX_DAYS: int = Field(default=92, ge=1)
+    AUDIT_EXPORT_MAX_ROWS: int = Field(default=50000, ge=1, le=100000)
+    AUDIT_EXPORT_TTL_DAYS: int = Field(default=7, ge=1, le=30)
+    AUDIT_EXPORT_URL_TTL_SECONDS: int = Field(default=300, ge=30, le=3600)
+    AUDIT_READ_LIMIT: int = Field(default=120, ge=1)
+    AUDIT_READ_WINDOW_SECONDS: int = Field(default=60, ge=1)
+    AUDIT_EXPORT_REQUEST_LIMIT: int = Field(default=5, ge=1)
+    AUDIT_EXPORT_REQUEST_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    AUDIT_EXPORT_DECISION_LIMIT: int = Field(default=30, ge=1)
+    AUDIT_EXPORT_DECISION_WINDOW_SECONDS: int = Field(default=60, ge=1)
+    AUDIT_EXPORT_DOWNLOAD_LIMIT: int = Field(default=20, ge=1)
+    AUDIT_EXPORT_DOWNLOAD_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    AUDIT_INTEGRITY_LIMIT: int = Field(default=6, ge=1)
+    AUDIT_INTEGRITY_FULL_LIMIT: int = Field(default=2, ge=1)
+    AUDIT_INTEGRITY_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+
     # Proxies whose X-Forwarded-For / X-Forwarded-Host we believe (IPs or
     # CIDRs). Anyone else's forwarded headers are ignored, so a client cannot
     # spoof its IP past the admin allow-list or the per-IP rate limits.

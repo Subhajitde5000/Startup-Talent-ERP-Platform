@@ -33,6 +33,7 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.core.admin_dependencies import AdminContext
 from app.core.config import get_settings
 from app.core.exceptions import (
     conflict,
@@ -42,6 +43,7 @@ from app.core.exceptions import (
     validation_error,
 )
 from app.models.activity import ActivityEventType
+from app.models.audit import AuditAction, AuditTargetType
 from app.models.mentorship import Mentorship, MentorshipStatus
 from app.models.organization import OrganizationMember, OrgRole
 from app.models.readiness import (
@@ -59,7 +61,7 @@ from app.schemas.readiness import (
     ReadinessSummary,
     ReadinessUpdate,
 )
-from app.services import activity_service, organization_service
+from app.services import activity_service, audit_service, organization_service
 from app.services.rate_limiter import rate_limiter
 
 # Viewer role is deliberately excluded from startup-side writes.
@@ -816,9 +818,11 @@ async def withdraw(
 
 
 async def sign_off(
-    db: AsyncSession, user: User, org_id: uuid.UUID, criterion_id: uuid.UUID
+    db: AsyncSession, ctx: AdminContext, org_id: uuid.UUID, criterion_id: uuid.UUID
 ) -> ReadinessRead:
-    """Platform admin signs off a submitted item (mentor sign-off is Step 8)."""
+    """Platform admin signs off a submitted item (mentor sign-off is Step 8).
+    Audited in ``audit_events`` (Step 15b) in the same transaction."""
+    user = ctx.user
     org = await organization_service.startup_org_or_404(db, org_id)
     await _enforce_action_limit(user, "sign_off")
     criterion = await _criterion_or_404(db, criterion_id)
@@ -827,11 +831,24 @@ async def sign_off(
     _require_transition(
         state.status, frozenset({ReadinessStatus.submitted}), "sign off"
     )
+    before = state.status
     state.status = ReadinessStatus.signed_off
     # Always the authenticated actor, never the request body (plan D3).
     state.signed_off_by = user.id
     state.signed_off_at = datetime.now(UTC)
     await _recompute_score(db, org.id)
+    await audit_service.record_admin(
+        db,
+        ctx,
+        AuditAction.readiness_signed_off,
+        permission="readiness.review",
+        target_type=AuditTargetType.readiness_item,
+        target_id=state.id,
+        target_field="status",
+        org_id=org.id,
+        before={"status": before, "criterion_id": criterion.id},
+        after={"status": state.status, "criterion_id": criterion.id},
+    )
     await db.commit()
     await db.refresh(state)
     name = (
@@ -844,12 +861,14 @@ async def sign_off(
 
 async def reject(
     db: AsyncSession,
-    user: User,
+    ctx: AdminContext,
     org_id: uuid.UUID,
     criterion_id: uuid.UUID,
     payload: ReadinessReject,
 ) -> ReadinessRead:
-    """Platform admin sends a submitted item back with a reason."""
+    """Platform admin sends a submitted item back with a reason. Audited in
+    ``audit_events`` (Step 15b) in the same transaction."""
+    user = ctx.user
     org = await organization_service.startup_org_or_404(db, org_id)
     await _enforce_action_limit(user, "reject")
     criterion = await _criterion_or_404(db, criterion_id)
@@ -858,11 +877,25 @@ async def reject(
     _require_transition(
         state.status, frozenset({ReadinessStatus.submitted}), "reject"
     )
+    before = state.status
     state.status = ReadinessStatus.rejected
     state.notes = payload.reason
     state.signed_off_by = None
     state.signed_off_at = None
     await _recompute_score(db, org.id)
+    await audit_service.record_admin(
+        db,
+        ctx,
+        AuditAction.readiness_rejected,
+        permission="readiness.review",
+        target_type=AuditTargetType.readiness_item,
+        target_id=state.id,
+        target_field="status",
+        org_id=org.id,
+        reason=payload.reason,
+        before={"status": before, "criterion_id": criterion.id},
+        after={"status": state.status, "criterion_id": criterion.id},
+    )
     await db.commit()
     await db.refresh(state)
     name = (

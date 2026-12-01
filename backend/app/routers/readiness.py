@@ -149,7 +149,7 @@ async def sign_off(
     """Platform admin only (plan D3), manager level or above (Step 15a).
     Admin accounts are dedicated (no startup membership), so self-sign-off
     is impossible."""
-    return await readiness_service.sign_off(db, admin.user, org_id, criterion_id)
+    return await readiness_service.sign_off(db, admin, org_id, criterion_id)
 
 
 @router.post(
@@ -165,7 +165,7 @@ async def reject(
     admin: ReadinessAdmin,
 ) -> ReadinessRead:
     """Platform admin (manager level or above); the reason is stored in ``notes``."""
-    return await readiness_service.reject(db, admin.user, org_id, criterion_id, payload)
+    return await readiness_service.reject(db, admin, org_id, criterion_id, payload)
 
 
 # ------------------------------------------------- Step 8f: mentor sign-off

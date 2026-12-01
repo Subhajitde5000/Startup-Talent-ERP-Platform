@@ -17,7 +17,7 @@ import {
 } from 'lucide-react';
 import { AdminShell } from '@/components';
 import RoleGuard from '@/components/role-guard';
-import { EmptyBlock, ErrorBlock } from '@/components/async-state';
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
 import { api } from '@/lib/api/client';
 import { useAdminAuth } from '@/lib/auth-context';
 import {
@@ -389,13 +389,95 @@ function AdminProfileView() {
               <Activity size={16} className="text-[#B8955A]" />
               Recent Actions Executed by Operator
             </h3>
-            <EmptyBlock
-              title="No audit entries to show yet"
-              hint="The audit log arrives with Step 15b."
-            />
+            <MyAuditTrail />
           </div>
         )}
       </div>
     </AdminShell>
   );
 }
+
+/**
+ * Step 15b: the signed-in admin's own audit events (any level), newest
+ * first. The full log is on /admin/audit (manager and above).
+ */
+function MyAuditTrail() {
+  const [page, setPage] = useState(null);
+  const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
+
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setPage(null);
+    setError('');
+    api.admin
+      .myAuditEvents({ limit: 20 }, ctrl.signal)
+      .then(setPage)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError(err?.message || 'Could not load your audit trail.');
+      });
+    return () => ctrl.abort();
+  }, [reloadKey]);
+
+  if (error) {
+    return (
+      <ErrorBlock
+        title="Could not load your audit trail"
+        message={error}
+        onRetry={() => setReloadKey((k) => k + 1)}
+      />
+    );
+  }
+  if (!page) return <LoadingBlock label="Loading your audit trail…" rows={1} />;
+  if (page.items.length === 0) {
+    return (
+      <EmptyBlock
+        title="No audit entries to show yet"
+        hint="Your sign-ins and admin actions from the last 30 days appear here."
+      />
+    );
+  }
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-left text-xs">
+        <thead>
+          <tr className="border-b border-[#E5E1D8] text-[11px] font-bold uppercase text-[#7B8CA3]">
+            <th className="pb-3">Time</th>
+            <th className="pb-3">Action</th>
+            <th className="pb-3">Target</th>
+            <th className="pb-3">Outcome</th>
+          </tr>
+        </thead>
+        <tbody className="divide-y divide-[#F2EFE9]">
+          {page.items.map((event) => (
+            <tr key={event.id} className="hover:bg-[#FAF8F4]">
+              <td className="py-3 text-[#5A6E85] whitespace-nowrap">{formatAdminDateTime(event.created_at)}</td>
+              <td className="py-3">
+                <span className="block font-mono font-bold text-[#0F1B2D]">{event.action}</span>
+                {event.reason && <span className="block text-[11px] text-[#5A6E85]">{event.reason}</span>}
+              </td>
+              <td className="py-3 font-mono text-[#5A6E85]">
+                {event.target_type ? `${event.target_type}${event.target_field ? ` · ${event.target_field}` : ''}` : '—'}
+              </td>
+              <td className="py-3">
+                <span
+                  className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                    event.outcome === 'success' ? 'bg-emerald-50 text-emerald-800' : 'bg-rose-50 text-rose-800'
+                  }`}
+                >
+                  {event.outcome}
+                </span>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {page.total > page.items.length && (
+        <p className="mt-3 text-[11px] text-[#7B8CA3]">
+          Showing your latest {page.items.length} of {page.total} events.
+        </p>
+      )}
+    </div>
+  );
+}
+

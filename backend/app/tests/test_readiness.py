@@ -27,6 +27,7 @@ from httpx import AsyncClient
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.models.audit import AuditEvent
 from app.models.readiness import (
     ReadinessCriterion,
     ReadinessStatus,
@@ -913,3 +914,52 @@ async def test_task_link_to_other_org_readiness_is_422(
     )
     assert resp.status_code == 422, resp.text
     assert resp.json()["error"]["details"][0]["loc"] == ["body", "readiness_id"]
+
+
+@pytest.mark.asyncio
+async def test_admin_review_is_audited(client: AsyncClient, db_session) -> None:
+    """Step 15b: sign-off and reject each write an ``audit_events`` row with
+    the before/after status, the org and (for reject) the reason; a refused
+    analyst writes a ``denied`` row."""
+    founder, org, submitted = await _ready_org(client, db_session)
+    criterion_id = submitted["criterion_id"]
+    analyst = await _make_platform_admin(client, db_session, "analyst@example.com", "analyst")
+    await _action(client, analyst, org["id"], criterion_id, "sign-off", expect=403)
+    admin = await _make_platform_admin(client, db_session)
+    await _action(
+        client, admin, org["id"], criterion_id, "reject", {"reason": "Deck is outdated"}
+    )
+    await _patch(client, founder, org["id"], criterion_id, {"evidence": "Deck v5."})
+    await _action(client, founder, org["id"], criterion_id, "submit")
+    await _action(client, admin, org["id"], criterion_id, "sign-off")
+
+    rows = (
+        await db_session.execute(
+            select(AuditEvent)
+            .where(AuditEvent.action.in_(["readiness.rejected", "readiness.signed_off"]))
+            .order_by(AuditEvent.id)
+        )
+    ).scalars().all()
+    assert [r.action for r in rows] == ["readiness.rejected", "readiness.signed_off"]
+    rejected, signed = rows
+    for row in rows:
+        assert str(row.org_id) == org["id"] and row.category == "verification"
+        assert row.target_type == "readiness_item" and row.target_field == "status"
+        assert row.permission == "readiness.review" and row.actor_role == "manager"
+        assert row.before_state["status"] == "submitted"
+    assert rejected.source_route == (
+        "POST /api/v1/organizations/{org_id}/readiness/{criterion_id}/reject"
+    )
+    assert signed.source_route == (
+        "POST /api/v1/organizations/{org_id}/readiness/{criterion_id}/sign-off"
+    )
+    assert rejected.reason == "Deck is outdated"
+    assert rejected.after_state["status"] == "rejected"
+    assert signed.after_state["status"] == "signed_off"
+    assert rejected.target_id == signed.target_id
+    denied = (
+        await db_session.execute(
+            select(AuditEvent).where(AuditEvent.action == "admin.access.denied")
+        )
+    ).scalar_one()
+    assert denied.actor_role == "analyst" and denied.outcome == "denied"
