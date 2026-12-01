@@ -211,7 +211,7 @@ async def test_hierarchy_cycle_depth_move_and_nonempty_delete(client, workspace)
                 "name": "X",
                 "folder_id": str(uuid.uuid4()),
                 "file_id": str(uuid.uuid4()),
-                "visibility": "public",
+                "visibility": "everyone",
             },
         ),
     ],

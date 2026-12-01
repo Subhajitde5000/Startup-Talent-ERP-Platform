@@ -203,6 +203,31 @@ class Settings(BaseSettings):
     # advances through diligence.
     DILIGENCE_WRITE_LIMIT: int = 60
     DILIGENCE_WRITE_WINDOW_SECONDS: int = 300
+    # Step 10a: following/unfollowing community spaces.
+    COMMUNITY_JOIN_LIMIT: int = 60
+    COMMUNITY_JOIN_WINDOW_SECONDS: int = 60
+    # Step 10b: new posts per user, author edits, and composer dry-run scans.
+    COMMUNITY_POST_LIMIT: int = 10
+    COMMUNITY_POST_WINDOW_SECONDS: int = 3600
+    COMMUNITY_EDIT_LIMIT: int = 30
+    COMMUNITY_EDIT_WINDOW_SECONDS: int = 3600
+    COMMUNITY_SCAN_LIMIT: int = 60
+    COMMUNITY_SCAN_WINDOW_SECONDS: int = 60
+    # Step 10c: comments per user, and helpful/bookmark toggles.
+    COMMUNITY_COMMENT_LIMIT: int = 60
+    COMMUNITY_COMMENT_WINDOW_SECONDS: int = 3600
+    COMMUNITY_REACTION_LIMIT: int = 120
+    COMMUNITY_REACTION_WINDOW_SECONDS: int = 60
+    # Step 10d: reports per user, and pinned posts per space.
+    COMMUNITY_REPORT_LIMIT: int = 20
+    COMMUNITY_REPORT_WINDOW_SECONDS: int = 3600
+    COMMUNITY_PIN_MAX: int = 3
+    # Step 10e: RSVP / cancel-RSVP requests per user.
+    COMMUNITY_RSVP_LIMIT: int = 30
+    COMMUNITY_RSVP_WINDOW_SECONDS: int = 60
+    # Step 10f: event register / cancel requests per user.
+    EVENT_REGISTRATION_LIMIT: int = 30
+    EVENT_REGISTRATION_WINDOW_SECONDS: int = 60
     # Step 8h: commission and TDS withheld from a mentor's fee.
     #
     # BOTH DEFAULT TO 0 ON PURPOSE. BUILD_PLAN.md, schema.sql and this

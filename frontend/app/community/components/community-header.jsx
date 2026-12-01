@@ -14,7 +14,6 @@ import {
   Globe,
 } from 'lucide-react';
 import NotificationDropdown from '@/components/notification-dropdown';
-import { COMMUNITY_PERSONAS } from '../community-data';
 
 export default function CommunityHeader({
   activePersona,
@@ -112,12 +111,13 @@ export default function CommunityHeader({
               <div className="absolute right-0 mt-2 w-64 rounded-xl border border-[#E5E1D8] bg-white p-2 shadow-xl z-50 animate-in fade-in slide-in-from-top-1">
                 <div className="px-2 py-1.5 border-b border-[#F2EFE9] mb-1">
                   <p className="text-[10px] font-bold uppercase tracking-wider text-[#7B8CA3]">
-                    Switch Posting Identity
+                    Posting as
                   </p>
                 </div>
 
                 <div className="space-y-1">
-                  {COMMUNITY_PERSONAS.map((persona) => {
+                  {/* Signed-in user only: identity comes from the session (Step 10a). */}
+                  {[activePersona].map((persona) => {
                     const isSelected = persona.id === activePersona.id;
                     return (
                       <button
