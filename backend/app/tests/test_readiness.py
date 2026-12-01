@@ -35,6 +35,7 @@ from app.models.readiness import (
 from app.models.startup import StartupProfile
 from app.models.user import User, UserRole, UserRoleRow
 from app.services import email_service, readiness_service
+from app.tests.admin_helpers import create_admin, sign_in
 
 PASSWORD = "Str0ng!Password99"
 
@@ -89,24 +90,20 @@ async def _signup_verified(
 
 
 async def _make_platform_admin(
-    client: AsyncClient, db_session: AsyncSession, email: str = "admin@example.com"
+    client: AsyncClient,
+    db_session: AsyncSession,
+    email: str = "admin@example.com",
+    level: str = "manager",
 ) -> dict:
-    """Register a normal user, then grant the ``admin`` role out of band.
+    """An admin-console member signed in with password + MFA (Step 15a).
 
-    The public API refuses to grant ``admin`` (test_auth covers that), so
-    this mirrors how the dev seed / the future 15a bootstrap creates the
-    platform admin: a direct ``user_roles`` row.
+    Sign-off and reject need an admin session at manager level or above
+    (plan A11), so the default is the lowest level that may review. The
+    account is dedicated (no org membership), like a real admin.
     """
-    auth = await _signup_verified(client, email)
-    result = await db_session.execute(
-        select(User).where(User.primary_email == email)
-    )
-    user = result.scalar_one()
-    db_session.add(
-        UserRoleRow(user_id=user.id, role=UserRole.admin, is_primary=False)
-    )
-    await db_session.commit()
-    return auth
+    await create_admin(db_session, email, level)
+    auth = await sign_in(client, email)
+    return {"email": email, "headers": auth.headers}
 
 
 async def _create_org(
@@ -718,7 +715,9 @@ async def test_startup_member_can_never_sign_off_or_reject(
         actor = await _signup_verified(client, f"{org_role}@example.com")
         await _invite_member(client, founder, actor, org, role=org_role)
 
-    await _action(client, actor, org["id"], criterion_id, "sign-off", expect=403)
+    # Step 15a: these routes accept only an admin-console token, so a startup
+    # member's user token is not even authenticated there (401, was 403).
+    await _action(client, actor, org["id"], criterion_id, "sign-off", expect=401)
     await _action(
         client,
         actor,
@@ -726,7 +725,7 @@ async def test_startup_member_can_never_sign_off_or_reject(
         criterion_id,
         "reject",
         {"reason": "self-review"},
-        expect=403,
+        expect=401,
     )
     # The score and the status are untouched by the attempts.
     board = await _board(client, founder, org["id"])
@@ -740,7 +739,9 @@ async def test_startup_member_can_never_sign_off_or_reject(
 async def test_platform_admin_cannot_edit_evidence(
     client: AsyncClient, db_session
 ) -> None:
-    """Sign-off is a decision, not an edit: the admin is not an org member."""
+    """Sign-off is a decision, not an edit: the admin is not an org member.
+    Step 15a: an admin-console token is not valid on user routes at all
+    (401, was 403)."""
     _, org, submitted = await _ready_org(client, db_session)
     admin = await _make_platform_admin(client, db_session)
 
@@ -750,7 +751,52 @@ async def test_platform_admin_cannot_edit_evidence(
         org["id"],
         submitted["criterion_id"],
         {"evidence": "Rewritten by the reviewer."},
-        expect=403,
+        expect=401,
+    )
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("level", ["analyst", "support"])
+async def test_admin_below_manager_cannot_review(
+    client: AsyncClient, db_session, level: str
+) -> None:
+    """Step 15a (plan A11): sign-off and reject need manager or above."""
+    founder, org, submitted = await _ready_org(client, db_session)
+    admin = await _make_platform_admin(client, db_session, level=level)
+    criterion_id = submitted["criterion_id"]
+
+    await _action(client, admin, org["id"], criterion_id, "sign-off", expect=403)
+    await _action(
+        client, admin, org["id"], criterion_id, "reject", {"reason": "nope"}, expect=403
+    )
+    board = await _board(client, founder, org["id"])
+    item = next(i for i in board["items"] if i["criterion_id"] == criterion_id)
+    assert item["status"] == "submitted"
+
+
+@pytest.mark.asyncio
+async def test_super_admin_can_review(client: AsyncClient, db_session) -> None:
+    _, org, submitted = await _ready_org(client, db_session)
+    admin = await _make_platform_admin(client, db_session, level="super_admin")
+    signed = await _action(client, admin, org["id"], submitted["criterion_id"], "sign-off")
+    assert signed["status"] == "signed_off"
+
+
+@pytest.mark.asyncio
+async def test_legacy_admin_role_user_token_cannot_review(
+    client: AsyncClient, db_session
+) -> None:
+    """Step 15a: the ``admin`` row in ``user_roles`` alone (the pre-15a
+    path) no longer grants review; only an admin-console session does."""
+    _, org, submitted = await _ready_org(client, db_session)
+    legacy = await _signup_verified(client, "legacy@example.com")
+    user = (
+        await db_session.execute(select(User).where(User.primary_email == "legacy@example.com"))
+    ).scalar_one()
+    db_session.add(UserRoleRow(user_id=user.id, role=UserRole.admin, is_primary=False))
+    await db_session.commit()
+    await _action(
+        client, legacy, org["id"], submitted["criterion_id"], "sign-off", expect=401
     )
 
 

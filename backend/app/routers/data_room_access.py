@@ -7,6 +7,7 @@ from fastapi import APIRouter, Depends, Request, Response
 from sqlalchemy import select
 
 from app.core.exceptions import not_found
+from app.core.request_ip import client_ip
 from app.models.data_room import DataRoomDocument, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
 from app.routers.data_room import DB, Actor, Limit, Offset
@@ -277,7 +278,7 @@ async def content(
         document_id,
         storage,
         version_id=version_id,
-        ip=request.client.host if request.client else None,
+        ip=client_ip(request),
         user_agent=request.headers.get("user-agent"),
     )
     return private_bytes(data, mime)

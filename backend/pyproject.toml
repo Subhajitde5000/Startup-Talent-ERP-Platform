@@ -6,6 +6,8 @@ requires-python = ">=3.11"
 dependencies = [
     "boto3==1.42.0",
     "Pillow==13.0.0",
+    "cryptography==50.0.2",
+    "pyotp==2.12.2",
     "fastapi>=0.110",
     "uvicorn[standard]>=0.29",
     "sqlalchemy[asyncio]>=2.0",

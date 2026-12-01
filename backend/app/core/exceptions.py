@@ -80,6 +80,16 @@ def rate_limited(message: str = "Too many requests. Please try again later.") ->
     return AuthError("RATE_LIMITED", message, 429)
 
 
+def invalid_mfa_code() -> AuthError:
+    """Step 15a: wrong, reused or expired TOTP / recovery code."""
+    return AuthError("INVALID_MFA_CODE", "Invalid verification code.", 401)
+
+
+def admin_ip_not_allowed() -> AuthError:
+    """Step 15a: request IP is outside the admin's allow-list."""
+    return AuthError("ADMIN_IP_NOT_ALLOWED", "Access from this network is not allowed.", 403)
+
+
 def validation_error(message: str, details: Any = None) -> AppException:
     return AppException("VALIDATION_ERROR", message, 422, details)
 
@@ -104,4 +114,7 @@ SELF_ACTION = "SELF_ACTION"
 OWNER_VIA_TRANSFER_ONLY = "OWNER_VIA_TRANSFER_ONLY"
 MEMBER_NOT_ACTIVE = "MEMBER_NOT_ACTIVE"
 INVITE_NOT_PENDING = "INVITE_NOT_PENDING"
-
+# Step 15a admin staff refusals (HTTP 409).
+LAST_SUPER_ADMIN = "LAST_SUPER_ADMIN"
+ADMIN_REVOKED = "ADMIN_REVOKED"
+EMAIL_IN_USE = "EMAIL_IN_USE"

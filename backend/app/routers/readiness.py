@@ -20,9 +20,11 @@ from typing import Annotated
 from fastapi import APIRouter, Depends
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import get_current_user, require_role
+from app.core.admin_dependencies import AdminContext, require_admin_level
+from app.core.dependencies import get_current_user
 from app.db.session import get_db
-from app.models.user import User, UserRole
+from app.models.admin import AdminPermissionLevel
+from app.models.user import User
 from app.schemas.readiness import (
     ReadinessBoard,
     ReadinessCriterionRead,
@@ -31,6 +33,11 @@ from app.schemas.readiness import (
     ReadinessUpdate,
 )
 from app.services import readiness_service
+
+# Step 15a (plan A11): sign-off and reject need an admin-console session
+# (admin token, MFA, IP allow-list) at manager level or above. A normal user
+# token, even one carrying the legacy ``admin`` role, gets 401.
+ReadinessAdmin = Annotated[AdminContext, Depends(require_admin_level(AdminPermissionLevel.manager))]
 
 router = APIRouter(tags=["readiness"])
 # Step 8f: mentor sign-off, addressed through the engagement it comes from.
@@ -137,12 +144,12 @@ async def sign_off(
     org_id: uuid.UUID,
     criterion_id: uuid.UUID,
     db: Annotated[AsyncSession, Depends(get_db)],
-    user: Annotated[User, Depends(require_role(UserRole.admin))],
+    admin: ReadinessAdmin,
 ) -> ReadinessRead:
-    """Platform admin only (plan D3). Mentor sign-off is switched on in
-    Step 8, once a mentorship relationship exists. No startup member can
-    hold the admin role, so self-sign-off is impossible."""
-    return await readiness_service.sign_off(db, user, org_id, criterion_id)
+    """Platform admin only (plan D3), manager level or above (Step 15a).
+    Admin accounts are dedicated (no startup membership), so self-sign-off
+    is impossible."""
+    return await readiness_service.sign_off(db, admin.user, org_id, criterion_id)
 
 
 @router.post(
@@ -155,10 +162,10 @@ async def reject(
     criterion_id: uuid.UUID,
     payload: ReadinessReject,
     db: Annotated[AsyncSession, Depends(get_db)],
-    user: Annotated[User, Depends(require_role(UserRole.admin))],
+    admin: ReadinessAdmin,
 ) -> ReadinessRead:
-    """Platform admin only; the reason is stored in ``notes``."""
-    return await readiness_service.reject(db, user, org_id, criterion_id, payload)
+    """Platform admin (manager level or above); the reason is stored in ``notes``."""
+    return await readiness_service.reject(db, admin.user, org_id, criterion_id, payload)
 
 
 # ------------------------------------------------- Step 8f: mentor sign-off
