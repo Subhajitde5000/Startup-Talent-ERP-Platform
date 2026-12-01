@@ -124,3 +124,52 @@ test('own-account methods hit the 15a paths', async () => {
   ]);
   assert.equal(client.getAdminAccessToken(), null);
 });
+
+test('Step 15b audit calls use the admin token, drop empty filters and send strict bodies', async () => {
+  const requests = [];
+  const client = loadClient(async (url, options) => {
+    requests.push({ url, options });
+    if (url.endsWith('/admin/auth/mfa/verify')) return json(tokenBody('admin-access'));
+    if (url.includes('/download')) return json({ url: 'https://files.example.com/x', expires_in: 300, file_name: 'a.csv' });
+    return json({ items: [], total: 0, limit: 50, offset: 0 });
+  });
+  await client.api.admin.auth.verifyMfa({ challenge_token: 'chal', code: '123456' });
+  await client.api.admin.audit.events({ from: '2026-11-01T00:00:00Z', category: 'security', q: undefined, limit: 50 });
+  const events = requests[1];
+  assert.match(events.url, /^\/api\/v1\/admin\/audit\/events\?/);
+  assert.match(events.url, /from=2026-11-01T00%3A00%3A00Z/);
+  assert.match(events.url, /category=security/);
+  assert.doesNotMatch(events.url, /q=/);
+  assert.equal(authOf(events.options), 'Bearer admin-access');
+
+  await client.api.admin.audit.runIntegrityCheck();
+  assert.equal(requests[2].options.method, 'POST');
+  assert.deepEqual(JSON.parse(requests[2].options.body), { mode: 'incremental' });
+
+  await client.api.admin.audit.approveExport('exp-1');
+  assert.equal(requests[3].url, '/api/v1/admin/audit/exports/exp-1/approve');
+  assert.deepEqual(JSON.parse(requests[3].options.body), {});
+
+  await client.api.admin.audit.denyExport('exp-1', 'Too broad');
+  assert.deepEqual(JSON.parse(requests[4].options.body), { reason: 'Too broad' });
+
+  const link = await client.api.admin.audit.downloadExport('exp-1');
+  assert.equal(link.url, 'https://files.example.com/x');
+  assert.equal(requests[5].url, '/api/v1/admin/audit/exports/exp-1/download');
+
+  await client.api.admin.myAuditEvents({ limit: 20 });
+  assert.equal(requests[6].url, '/api/v1/admin/me/audit-events?limit=20');
+  assert.equal(client.localStorage.data.size, 0);
+  assert.equal(client.sessionStorage.data.size, 0);
+});
+
+test('Step 15b: a 409 SELF_ACTION surfaces as ApiError with its code', async () => {
+  const client = loadClient(async () =>
+    json({ error: { code: 'SELF_ACTION', message: 'You cannot approve your own export request.' } }, 409),
+  );
+  await assert.rejects(client.api.admin.audit.approveExport('exp-1'), err => {
+    assert.equal(err.status, 409);
+    assert.equal(err.code, 'SELF_ACTION');
+    return true;
+  });
+});

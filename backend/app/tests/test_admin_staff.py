@@ -10,8 +10,8 @@ from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_dependencies import AdminContext
-from app.models.activity import ActivityEvent
 from app.models.admin import AdminMember, AdminPermissionLevel
+from app.models.audit import AuditEvent
 from app.models.auth import AuthSession
 from app.models.user import User, UserRole, UserRoleRow
 from app.schemas.admin import AdminStaffUpdate
@@ -53,18 +53,12 @@ async def _member(db: AsyncSession, user_id: uuid.UUID) -> AdminMember:
     ).scalar_one()
 
 
-async def _events(db: AsyncSession, event_type: str) -> list[ActivityEvent]:
+async def _events(db: AsyncSession, action: str) -> list[AuditEvent]:
+    """Step 15b: admin actions are audited in ``audit_events``."""
     rows = await db.execute(
-        select(ActivityEvent)
-        .where(ActivityEvent.event_type == event_type)
-        .order_by(ActivityEvent.created_at)
+        select(AuditEvent).where(AuditEvent.action == action).order_by(AuditEvent.id)
     )
     return list(rows.scalars())
-
-
-def _data(event: ActivityEvent) -> dict:
-    assert event.data is not None
-    return event.data
 
 
 async def _team(client: AsyncClient, db: AsyncSession) -> dict[str, AdminAuth]:
@@ -134,9 +128,26 @@ async def test_me_shows_level_permissions_and_current_session(
         if "admin.staff.read" in by_key:
             assert by_key["admin.staff.read"]["can_write"] is False
             assert by_key["admin.staff.read"]["minimum_level"] == "manager"
-    assert keys["analyst"] == keys["support"] == {"admin.profile.manage_own"}
-    assert keys["manager"] == {"admin.profile.manage_own", "admin.staff.read", "readiness.review"}
-    assert keys["super_admin"] == keys["manager"] | {"admin.staff.manage"}
+    assert keys["analyst"] == {"admin.profile.manage_own"}
+    # Step 15c
+    assert keys["support"] == keys["analyst"] | {"users.read", "users.manage"}
+    assert keys["manager"] == keys["support"] | {
+        "users.verify",
+        "orgs.manage",
+        "admin.profile.manage_own",
+        "admin.staff.read",
+        "readiness.review",
+        # Step 15b
+        "audit.read",
+        "audit.integrity.run",
+        "audit.export.request",
+    }
+    assert keys["super_admin"] == keys["manager"] | {
+        "admin.staff.manage",
+        "audit.export.decide",
+        "audit.integrity.full",
+        "users.delete",
+    }
 
 
 async def test_update_me_edits_profile_fields_and_audits(
@@ -164,10 +175,13 @@ async def test_update_me_edits_profile_fields_and_audits(
     user = await _user(db_session, "ops@example.com")
     assert user.headline == "Member Support Lead"  # role title = users.headline
 
-    [event] = await _events(db_session, "admin_profile_updated")
-    assert event.user_id == user.id and event.org_id is None
-    assert _data(event)["changes"]["emergency_phone"] == {"changed": True}  # number not logged
-    assert "+91" not in str(event.data)
+    [event] = await _events(db_session, "admin.profile.updated")
+    assert event.actor_id == user.id and event.org_id is None
+    assert event.actor_role == "support" and event.permission == "admin.profile.manage_own"
+    assert event.after_state is not None and event.before_state is not None
+    assert event.after_state["emergency_phone"] == "[redacted]"  # number not logged
+    assert event.after_state["display_name"] == "Kavya Menon"
+    assert "+91" not in str(event.after_state) + str(event.before_state)
 
 
 @pytest.mark.parametrize(
@@ -234,7 +248,7 @@ async def test_own_sessions_list_and_revoke(client: AsyncClient, db_session: Asy
     assert (await client.get(f"{ADMIN}/me", headers=second.headers)).status_code == 200
     again = await client.delete(f"{ADMIN}/me/sessions/{other['id']}", headers=second.headers)
     assert again.status_code == 404
-    assert len(await _events(db_session, "admin_session_revoked")) == 1
+    assert len(await _events(db_session, "admin.session.revoked")) == 1
 
     bad = await client.get(f"{ADMIN}/me/sessions?limit=101", headers=second.headers)
     assert bad.status_code == 422
@@ -288,7 +302,7 @@ async def test_regenerate_recovery_codes(client: AsyncClient, db_session: AsyncS
         f"{ADMIN}/auth/mfa/verify", json={"challenge_token": challenge, "code": fresh[0]}
     )
     assert new.status_code == 200
-    assert len(await _events(db_session, "admin_recovery_codes_regenerated")) == 1
+    assert len(await _events(db_session, "admin.mfa.recovery_codes_regenerated")) == 1
 
 
 # ----------------------------------------------------------------- staff: read
@@ -389,8 +403,10 @@ async def test_super_admin_creates_an_admin_who_sets_a_password_and_enrolls(
     assert user.password_hash is None and user.headline == "Support Specialist"
     role = await db_session.get(UserRoleRow, (user.id, UserRole.admin))
     assert role is not None
-    [event] = await _events(db_session, "admin_staff_created")
-    assert event.user_id != user.id and _data(event)["after"]["permission_level"] == "support"
+    [event] = await _events(db_session, "admin.staff.created")
+    assert event.actor_id != user.id and event.target_id == user.id
+    assert event.after_state is not None and event.after_state["permission_level"] == "support"
+    assert event.permission == "admin.staff.manage" and event.category == "admin_action"
 
     # The emailed single-use link is the normal reset-password token.
     [mail] = [m for m in email_service.SENT_EMAILS if m["to"] == "new.hire@example.com"]
@@ -485,13 +501,13 @@ async def test_update_staff_changes_access_and_audits_before_after(
     # The new level applies to the target's very next request.
     staff = await client.get(f"{ADMIN}/staff", headers=team["analyst"].headers)
     assert staff.status_code == 200
-    [event] = await _events(db_session, "admin_staff_updated")
-    assert _data(event)["before"] == {
+    [event] = await _events(db_session, "admin.staff.updated")
+    assert event.before_state == {
         "department": None,
         "permission_level": "analyst",
         "session_ttl_min": 30,
     }
-    assert _data(event)["after"]["permission_level"] == "manager"
+    assert event.after_state is not None and event.after_state["permission_level"] == "manager"
 
     manager_try = await client.patch(
         f"{ADMIN}/staff/{target}", json={"department": "X"}, headers=team["manager"].headers
@@ -623,8 +639,9 @@ async def test_revoke_ends_access_role_and_sessions_immediately(
     assert role is not None
     await db_session.refresh(role)
     assert role.revoked_at is not None
-    [event] = await _events(db_session, "admin_staff_revoked")
-    assert _data(event)["reason"] == "left the company" and _data(event)["sessions_ended"] == 1
+    [event] = await _events(db_session, "admin.staff.revoked")
+    assert event.reason == "left the company"
+    assert event.after_state == {"status": "revoked", "sessions_ended": 1}
 
     again = await client.post(
         f"{ADMIN}/staff/{target.id}/revoke", json={"reason": "again please"}, headers=sup
@@ -677,13 +694,10 @@ async def test_reset_mfa_forces_re_enrollment(
     login = (await password_step(client, "support@example.com")).json()
     assert login["status"] == "mfa_enrollment_required"
     assert login["secret"] != team["support"].secret
-    [event] = await _events(db_session, "admin_mfa_reset")
-    assert _data(event) == {
-        "ip": "127.0.0.1",
-        "session_id": _data(event)["session_id"],
-        "reason": "lost their phone",
-        "sessions_ended": 1,
-    }
+    [event] = await _events(db_session, "admin.mfa.reset")
+    assert event.ip == "127.0.0.1" and event.session_id is not None
+    assert event.reason == "lost their phone"
+    assert event.after_state == {"mfa_enrolled": False, "sessions_ended": 1}
 
 
 async def test_reset_mfa_guards(client: AsyncClient, db_session: AsyncSession) -> None:
@@ -734,6 +748,6 @@ async def test_audit_rows_record_the_admin_ip(
     await create_admin(db_session, "ops@example.com", "analyst")
     auth = await sign_in(client, "ops@example.com", headers=ip)
     await client.patch(f"{ADMIN}/me", json={"department": "Ops"}, headers={**auth.headers, **ip})
-    [login] = await _events(db_session, "admin_login")
-    [update] = await _events(db_session, "admin_profile_updated")
-    assert _data(login)["ip"] == _data(update)["ip"] == "203.0.113.50"
+    [login] = await _events(db_session, "admin.session.login")
+    [update] = await _events(db_session, "admin.profile.updated")
+    assert login.ip == update.ip == "203.0.113.50"

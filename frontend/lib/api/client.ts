@@ -95,6 +95,70 @@ export type AdminStaffUpdate = components["schemas"]["AdminStaffUpdate"];
 export type RecoveryCodesRegenerateRequest =
   components["schemas"]["RecoveryCodesRegenerateRequest"];
 export type RecoveryCodesResponse = components["schemas"]["RecoveryCodesResponse"];
+// Step 15b: admin audit log.
+export type AuditCategory = components["schemas"]["AuditCategory"];
+export type AuditOutcome = components["schemas"]["AuditOutcome"];
+export type AuditEventRead = components["schemas"]["AuditEventRead"];
+export type AuditEventDetail = components["schemas"]["AuditEventDetail"];
+export type AuditEventPage = components["schemas"]["AuditEventPage"];
+export type AuditSummary = components["schemas"]["AuditSummary"];
+export type AuditIntegrityCheckRead = components["schemas"]["AuditIntegrityCheckRead"];
+export type AuditIntegrityCheckPage = components["schemas"]["AuditIntegrityCheckPage"];
+export type AuditExportCreate = components["schemas"]["AuditExportCreate"];
+export type AuditExportRead = components["schemas"]["AuditExportRead"];
+export type AuditExportPage = components["schemas"]["AuditExportPage"];
+export type AuditExportDownload = components["schemas"]["AuditExportDownload"];
+export type ExportStatus = components["schemas"]["ExportStatus"];
+// Step 15c: admin users and organizations.
+export type AccountStatus = components["schemas"]["AccountStatus"];
+export type ReviewState = components["schemas"]["ReviewState"];
+export type AdminUserListItem = components["schemas"]["AdminUserListItem"];
+export type AdminUserPage = components["schemas"]["AdminUserPage"];
+export type AdminUserSummary = components["schemas"]["AdminUserSummary"];
+export type AdminUserDetail = components["schemas"]["AdminUserDetail"];
+export type AdminUserSession = components["schemas"]["AdminUserSession"];
+export type AdminUserVerificationUpdate = components["schemas"]["AdminUserVerificationUpdate"];
+export type AdminUserDeleteRequest = components["schemas"]["AdminUserDeleteRequest"];
+export type AdminOrgListItem = components["schemas"]["AdminOrgListItem"];
+export type AdminOrgPage = components["schemas"]["AdminOrgPage"];
+export type AdminOrgDetail = components["schemas"]["AdminOrgDetail"];
+export type AdminOrgVerificationUpdate = components["schemas"]["AdminOrgVerificationUpdate"];
+
+/** Query for GET /admin/users. */
+export interface AdminUserQuery {
+  q?: string;
+  role?: components["schemas"]["UserRole"];
+  status?: AccountStatus;
+  verification?: ReviewState;
+  is_admin?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/organizations. */
+export interface AdminOrgQuery {
+  q?: string;
+  type?: components["schemas"]["OrgType"];
+  status?: AccountStatus;
+  verified?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/audit/events (``from``/``to`` are ISO 8601). */
+export interface AuditEventQuery {
+  from?: string;
+  to?: string;
+  category?: AuditCategory;
+  outcome?: AuditOutcome;
+  actor_id?: string;
+  target_type?: string;
+  target_id?: string;
+  org_id?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
 // The per-org item shape repeats the global criterion plus this org's state.
 export type ReadinessItem =
   components["schemas"]["app__schemas__readiness__ReadinessRead"];
@@ -3867,5 +3931,140 @@ export const api = {
      */
     updateStaff: (userId: string, body: AdminStaffUpdate) =>
       adminRequest<AdminStaffRead>(`/admin/staff/${userId}`, { method: "PATCH", body }),
+
+    /** Step 15b: your own actions in the audit log (any admin level). */
+    myAuditEvents: (
+      query: Pick<AuditEventQuery, "from" | "to" | "category" | "outcome" | "limit" | "offset"> = {},
+      signal?: AbortSignal,
+    ) => adminRequest<AuditEventPage>("/admin/me/audit-events", { query: { ...query }, signal }),
+
+    /**
+     * Step 15b audit log. Reads need manager level or above; approve/deny
+     * need a super admin who is not the requester (409 SELF_ACTION); only
+     * the requester may download (404 for anyone else).
+     */
+    audit: {
+      events: (query: AuditEventQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AuditEventPage>("/admin/audit/events", { query: { ...query }, signal }),
+
+      event: (eventId: number, signal?: AbortSignal) =>
+        adminRequest<AuditEventDetail>(`/admin/audit/events/${eventId}`, { signal }),
+
+      summary: (signal?: AbortSignal) =>
+        adminRequest<AuditSummary>("/admin/audit/summary", { signal }),
+
+      integrityChecks: (query: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+        adminRequest<AuditIntegrityCheckPage>("/admin/audit/integrity-checks", { query, signal }),
+
+      /** ``full`` needs a super admin; ``incremental`` continues from the last ok check. */
+      runIntegrityCheck: (mode: "incremental" | "full" = "incremental") =>
+        adminRequest<AuditIntegrityCheckRead>("/admin/audit/integrity-checks", {
+          method: "POST",
+          body: { mode },
+        }),
+
+      exports: (
+        query: { status?: ExportStatus; mine?: boolean; limit?: number; offset?: number } = {},
+        signal?: AbortSignal,
+      ) => adminRequest<AuditExportPage>("/admin/audit/exports", { query, signal }),
+
+      requestExport: (body: AuditExportCreate) =>
+        adminRequest<AuditExportRead>("/admin/audit/exports", { method: "POST", body }),
+
+      approveExport: (exportId: string, note?: string) =>
+        adminRequest<AuditExportRead>(`/admin/audit/exports/${exportId}/approve`, {
+          method: "POST",
+          body: note ? { note } : {},
+        }),
+
+      denyExport: (exportId: string, reason: string) =>
+        adminRequest<AuditExportRead>(`/admin/audit/exports/${exportId}/deny`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      /** Short-lived signed URL; 409 EXPORT_NOT_READY, 410 EXPORT_EXPIRED. */
+      downloadExport: (exportId: string) =>
+        adminRequest<AuditExportDownload>(`/admin/audit/exports/${exportId}/download`),
+    },
+
+    /**
+     * Step 15c users. Reads need support level or above. Every write needs a
+     * ``reason`` and is audited; acting on yourself is 409 SELF_ACTION, on an
+     * active admin 409 ADMIN_ACCOUNT, a no-op or deleted account 409
+     * INVALID_STATE. Verification needs manager, delete needs super admin.
+     */
+    users: {
+      list: (query: AdminUserQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminUserPage>("/admin/users", { query: { ...query }, signal }),
+
+      summary: (signal?: AbortSignal) =>
+        adminRequest<AdminUserSummary>("/admin/users/summary", { signal }),
+
+      get: (userId: string, signal?: AbortSignal) =>
+        adminRequest<AdminUserDetail>(`/admin/users/${userId}`, { signal }),
+
+      suspend: (userId: string, reason: string) =>
+        adminRequest<AdminUserDetail>(`/admin/users/${userId}/suspend`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      restore: (userId: string, reason: string) =>
+        adminRequest<AdminUserDetail>(`/admin/users/${userId}/restore`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      /** Ends every refresh session; issued access tokens live out their 15 minutes. */
+      forceLogout: (userId: string, reason: string) =>
+        adminRequest<AdminUserDetail>(`/admin/users/${userId}/force-logout`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      revokeSession: (userId: string, sessionId: string, reason: string) =>
+        adminRequest<AdminUserDetail>(`/admin/users/${userId}/sessions/${sessionId}/revoke`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      setVerification: (userId: string, body: AdminUserVerificationUpdate) =>
+        adminRequest<AdminUserDetail>(`/admin/users/${userId}/verification`, {
+          method: "POST",
+          body,
+        }),
+
+      /** Soft delete; ``confirm_email`` must match the account (422 otherwise). */
+      remove: (userId: string, body: AdminUserDeleteRequest) =>
+        adminRequest<AdminUserDetail>(`/admin/users/${userId}/delete`, { method: "POST", body }),
+    },
+
+    /** Step 15c organizations: reads support+, writes manager+ (reason required). */
+    organizations: {
+      list: (query: AdminOrgQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminOrgPage>("/admin/organizations", { query: { ...query }, signal }),
+
+      get: (orgId: string, signal?: AbortSignal) =>
+        adminRequest<AdminOrgDetail>(`/admin/organizations/${orgId}`, { signal }),
+
+      suspend: (orgId: string, reason: string) =>
+        adminRequest<AdminOrgDetail>(`/admin/organizations/${orgId}/suspend`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      restore: (orgId: string, reason: string) =>
+        adminRequest<AdminOrgDetail>(`/admin/organizations/${orgId}/restore`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      setVerification: (orgId: string, body: AdminOrgVerificationUpdate) =>
+        adminRequest<AdminOrgDetail>(`/admin/organizations/${orgId}/verification`, {
+          method: "POST",
+          body,
+        }),
+    },
   },
 };

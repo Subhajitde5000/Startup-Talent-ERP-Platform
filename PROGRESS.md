@@ -417,12 +417,12 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 - [x] B: /admin/login, /admin/profile, /admin/profile/edit, /admin/staff wired; demo data removed
 
 ### 15b Audit log
-- [ ] A: One audit helper used by every admin action (who, what, target, before and after, reason); audit list, export, integrity checks
-- [ ] B: /admin/audit wired; demo data removed
+- [x] A: One audit helper used by every admin action (who, what, target, before and after, reason); audit list, export, integrity checks. See `backend/AUDIT_LOG.md`
+- [x] B: /admin/audit wired (and its /admin/events alias, plus the own-events tab on /admin/profile); demo data removed, sample rows in the dev seed
 
 ### 15c Users and organizations
-- [ ] A: Search, view, suspend, restore, force logout, verify, delete requests; organization list and detail
-- [ ] B: /admin/users, /admin/users/[userId], /admin/organizations/[orgId] wired; demo data removed
+- [x] A: Search, view, suspend, restore, force logout, verify, delete requests; organization list and detail. See `backend/ADMIN_USERS.md`
+- [x] B: /admin/users, /admin/users/[userId], /admin/organizations/[orgId] wired (plus the /admin/organizations alias); demo data removed, demo users and organizations in the dev seed. Plan tier and escrow (Step 14) and flagged reports (15e) show "—" until those steps land
 
 ### 15d Verifications
 - [ ] A: Verification requests per user or organization, checks, approve, reject, expiry; user-facing submission

@@ -16,6 +16,7 @@ from app.core.admin_dependencies import (
     AdminContext,
     CurrentAdmin,
     enforce_admin_host,
+    request_route,
     require_admin_level,
 )
 from app.core.config import get_settings
@@ -123,7 +124,12 @@ async def verify_mfa(
     payload: AdminMfaVerifyRequest, request: Request, response: Response, db: DB
 ) -> AdminTokenResponse:
     issued = await admin_auth_service.verify_mfa(
-        db, payload, ip=client_ip(request), user_agent=request.headers.get("user-agent")
+        db,
+        payload,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        request_id=getattr(request.state, "request_id", None),
+        route=request_route(request),
     )
     _set_refresh_cookie(response, issued)
     return issued.body
@@ -155,8 +161,15 @@ async def refresh(
     summary="Sign out of the admin console",
     description="Revokes the session behind the refresh cookie and clears the cookie.",
 )
-async def logout(db: DB, refresh_token: RefreshCookie = None) -> Response:
-    await admin_auth_service.logout(db, refresh_token)
+async def logout(request: Request, db: DB, refresh_token: RefreshCookie = None) -> Response:
+    await admin_auth_service.logout(
+        db,
+        refresh_token,
+        ip=client_ip(request),
+        user_agent=request.headers.get("user-agent"),
+        request_id=getattr(request.state, "request_id", None),
+        route=request_route(request),
+    )
     response = Response(status_code=204)
     _clear_refresh_cookie(response)
     return response

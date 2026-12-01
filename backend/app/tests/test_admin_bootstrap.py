@@ -11,8 +11,8 @@ from httpx import AsyncClient
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.models.activity import ActivityEvent
 from app.models.admin import AdminMember, AdminPermissionLevel, UserMfaFactor
+from app.models.audit import AuditEvent
 from app.models.user import User, UserRole, UserRoleRow
 from app.services.admin_staff_service import (
     BootstrapError,
@@ -43,7 +43,12 @@ def _load_script():
 
 
 async def _event_types(db: AsyncSession) -> list[str]:
-    return list((await db.execute(select(ActivityEvent.event_type))).scalars())
+    """Audit actions in chain order (Step 15b: admin events live in audit_events)."""
+    return list((await db.execute(select(AuditEvent.action).order_by(AuditEvent.id))).scalars())
+
+
+async def _cli_event(db: AsyncSession, action: str) -> AuditEvent:
+    return (await db.execute(select(AuditEvent).where(AuditEvent.action == action))).scalar_one()
 
 
 async def test_bootstrap_creates_the_first_super_admin(
@@ -59,7 +64,13 @@ async def test_bootstrap_creates_the_first_super_admin(
     assert member.permission_level == AdminPermissionLevel.super_admin
     assert member.ip_allowlist == [] and member.session_ttl_min == 30
     assert await db_session.get(UserRoleRow, (user.id, UserRole.admin)) is not None
-    assert await _event_types(db_session) == ["admin_bootstrapped"]
+    assert await _event_types(db_session) == ["admin.bootstrapped"]
+    event = await _cli_event(db_session, "admin.bootstrapped")
+    assert event.source_app == "cli" and event.actor_role == "system" and event.actor_id is None
+    assert event.target_id == user.id and event.after_state == {
+        "email": "ops@example.com",
+        "permission_level": "super_admin",
+    }
 
     auth = await sign_in(client, "ops@example.com")  # enrolls MFA on first sign-in
     me = await client.get(f"{ADMIN}/me", headers=auth.headers)
@@ -126,7 +137,9 @@ async def test_break_glass_reset_mfa(client: AsyncClient, db_session: AsyncSessi
     assert live == []
     login = (await password_step(client, "ops@example.com")).json()
     assert login["status"] == "mfa_enrollment_required"
-    assert "admin_mfa_reset" in await _event_types(db_session)
+    event = await _cli_event(db_session, "admin.mfa.reset")
+    assert event.source_app == "cli" and event.actor_id is None and event.reason
+    assert event.after_state == {"mfa_enrolled": False, "sessions_ended": 1}
 
 
 async def test_break_glass_reset_mfa_needs_an_active_admin(db_session: AsyncSession) -> None:

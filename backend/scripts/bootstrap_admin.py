@@ -16,7 +16,7 @@ Run from backend/:
   It is never accepted as a command-line argument (shell history, ``ps``).
 - MFA is enrolled at the first admin sign-in (the console shows the QR code).
 - NOT dev-gated: it is meant for production. Both commands are audited in
-  ``activity_events`` with ``source=cli``.
+  ``audit_events`` (Step 15b) with ``source_app=cli`` and actor ``system``.
 """
 
 from __future__ import annotations

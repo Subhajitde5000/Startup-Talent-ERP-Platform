@@ -171,3 +171,27 @@ async def admin_with_session(
 ) -> AdminAuth:
     await create_admin(db, email, level, **kwargs)
     return await sign_in(client, email)
+
+
+USER_PASSWORD = "Correct-Horse-Battery-9"
+
+
+async def normal_user_headers(client: AsyncClient, db: AsyncSession, email: str) -> dict[str, str]:
+    """Bearer headers of an ordinary (non-admin) user, for the "a user token
+    is rejected on admin routes" checks every admin sub-step needs."""
+    from sqlalchemy import select
+
+    resp = await client.post(
+        "/api/v1/auth/register",
+        json={"email": email, "password": USER_PASSWORD, "role": "startup"},
+    )
+    assert resp.status_code == 201, resp.text
+    user = (await db.execute(select(User).where(User.primary_email == email))).scalar_one()
+    user.email_verified_at = datetime.now(UTC)
+    user.status = AccountStatus.active
+    await db.commit()
+    login = await client.post(
+        "/api/v1/auth/login", json={"email": email, "password": USER_PASSWORD}
+    )
+    assert login.status_code == 200, login.text
+    return bearer(login.json()["access_token"])

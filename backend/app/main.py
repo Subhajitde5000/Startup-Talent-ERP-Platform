@@ -17,6 +17,8 @@ from app.core.logging import RequestIDMiddleware, configure_logging
 from app.db.session import engine
 from app.routers import (
     admin,
+    admin_audit,
+    admin_users,
     agreement,
     analytics,
     applicant_pipeline,
@@ -147,6 +149,8 @@ def create_app() -> FastAPI:
     app.include_router(files.local_router, prefix=settings.API_V1_PREFIX)
     app.include_router(auth.router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_audit.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(skills.router, prefix=settings.API_V1_PREFIX)
     app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)
