@@ -13,8 +13,6 @@ export default function CommunityRightRail({
   activePersona,
   roleHelpQuestions,
   spaces,
-  spacesStatus = 'ready',
-  pendingSpaceId = null,
   rsvpedAmas,
   onToggleRsvp,
   onToggleJoinSpace,
@@ -134,18 +132,8 @@ export default function CommunityRightRail({
           Suggested Spaces for You
         </h3>
         <div className="space-y-2.5">
-          {spacesStatus === 'loading' && (
-            <p className="text-[11px] text-[#7B8CA3]" role="status">Loading spaces…</p>
-          )}
-          {spacesStatus === 'error' && (
-            <p className="text-[11px] text-[#7B8CA3]">Suggestions are unavailable right now.</p>
-          )}
-          {spacesStatus === 'ready' &&
-            !spaces.some((s) => !s.isJoined && s.canAccess !== false && s.categoryKey === 'open') && (
-              <p className="text-[11px] text-[#7B8CA3]">You follow every open space.</p>
-            )}
           {spaces
-            .filter((s) => !s.isJoined && s.canAccess !== false && s.categoryKey === 'open')
+            .filter((s) => !s.isJoined && s.categoryKey === 'open')
             .slice(0, 3)
             .map((space) => (
               <div
@@ -154,16 +142,13 @@ export default function CommunityRightRail({
               >
                 <div>
                   <p className="font-semibold text-[#0F1B2D]">#{space.name}</p>
-                  <p className="text-[10px] text-[#7B8CA3]">
-                    {space.memberCount} {space.memberCount === 1 ? 'member' : 'members'}
-                  </p>
+                  <p className="text-[10px] text-[#7B8CA3]">{space.memberCount} members</p>
                 </div>
                 <button
                   onClick={() => onToggleJoinSpace(space.id)}
-                  disabled={Boolean(pendingSpaceId)}
-                  className="disabled:opacity-50 rounded border border-[#0F1B2D] px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition"
+                  className="rounded border border-[#0F1B2D] px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition"
                 >
-                  {pendingSpaceId === space.id ? 'Joining…' : 'Join'}
+                  Join
                 </button>
               </div>
             ))}

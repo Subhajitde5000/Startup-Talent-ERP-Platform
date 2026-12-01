@@ -23,35 +23,18 @@ import {
 export default function CommunitySidebar({
   activePersona,
   spaces,
-  spacesStatus = 'ready',
-  spacesError = '',
-  onRetrySpaces,
   selectedSpaceSlug,
   onSelectSpace,
   postsCount,
   onShowToast,
   currentRole = 'startup',
 }) {
-  // Access is decided by the server (Step 10a): locked lounges arrive with
-  // canAccess false.
-  const canAccessSpace = (space) => space.canAccess !== false;
-  const openSpaces = spaces.filter((s) => s.categoryKey === 'open');
-  const lounges = spaces.filter((s) => s.categoryKey === 'lounge');
-  const spacesNotice =
-    spacesStatus === 'loading' ? (
-      <p className="px-2.5 py-2 text-[11px] text-[#7B8CA3]" role="status">
-        Loading spaces…
-      </p>
-    ) : spacesStatus === 'error' ? (
-      <div className="rounded-lg border border-red-100 bg-red-50/60 px-2.5 py-2 text-[11px] text-red-800">
-        <p>{spacesError || 'Could not load spaces.'}</p>
-        {onRetrySpaces && (
-          <button onClick={onRetrySpaces} className="mt-1 font-semibold underline">
-            Try again
-          </button>
-        )}
-      </div>
-    ) : null;
+  // Check access to a space
+  const canAccessSpace = (space) => {
+    if (activePersona.roleKey === 'admin') return true;
+    if (space.allowedRoles.includes('all')) return true;
+    return space.allowedRoles.includes(activePersona.roleKey);
+  };
 
   return (
     <aside className="space-y-5">
@@ -78,13 +61,13 @@ export default function CommunitySidebar({
         <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-[#F2EFE9] pt-3 text-center">
           <div className="rounded-lg bg-[#FAF8F4] p-2">
             <p className="text-base font-bold text-[#0F1B2D]">
-              {activePersona.helpfulAnswersCount ?? '—'}
+              {activePersona.helpfulAnswersCount}
             </p>
             <p className="text-[10px] text-[#5A6E85]">Helpful Votes</p>
           </div>
           <div className="rounded-lg bg-[#FAF8F4] p-2">
             <p className="text-base font-bold text-emerald-800">
-              {activePersona.acceptedAnswersCount ?? '—'}
+              {activePersona.acceptedAnswersCount}
             </p>
             <p className="text-[10px] text-[#5A6E85]">Accepted Solutions</p>
           </div>
@@ -174,11 +157,9 @@ export default function CommunitySidebar({
             </span>
           </button>
 
-          {spacesNotice}
-          {spacesStatus === 'ready' && openSpaces.length === 0 && (
-            <p className="px-2.5 py-2 text-[11px] text-[#7B8CA3]">No topic spaces yet.</p>
-          )}
-          {openSpaces.map((space) => {
+          {spaces
+            .filter((s) => s.categoryKey === 'open')
+            .map((space) => {
               const isSelected = selectedSpaceSlug === space.slug;
               return (
                 <button
@@ -206,10 +187,9 @@ export default function CommunitySidebar({
             Role Lounges
           </h3>
           <div className="space-y-1">
-            {spacesStatus === 'ready' && lounges.length === 0 && (
-              <p className="px-2.5 py-2 text-[11px] text-[#7B8CA3]">No role lounges yet.</p>
-            )}
-            {lounges.map((lounge) => {
+            {spaces
+              .filter((s) => s.categoryKey === 'lounge')
+              .map((lounge) => {
                 const hasAccess = canAccessSpace(lounge);
                 const isSelected = selectedSpaceSlug === lounge.slug;
 
@@ -220,7 +200,7 @@ export default function CommunitySidebar({
                       if (hasAccess) {
                         onSelectSpace(lounge.slug);
                       } else {
-                        onShowToast(`Locked: ${lounge.audience || 'restricted to other roles'}.`);
+                        onShowToast(`Locked: ${lounge.audience}. Switch role to enter.`);
                       }
                     }}
                     className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${

@@ -188,33 +188,6 @@ class ActivityEventType(enum.StrEnum):
     diligence_item_created = "diligence_item_created"
     diligence_item_updated = "diligence_item_updated"
     diligence_item_deleted = "diligence_item_deleted"
-    # Step 10a: spaces and moderator grants are platform-admin actions,
-    # which AGENTS.md section 4 requires to be audited. Joining or leaving
-    # a space is a user's own follow and is not logged.
-    community_space_created = "community_space_created"
-    community_space_updated = "community_space_updated"
-    community_moderator_granted = "community_moderator_granted"
-    community_moderator_revoked = "community_moderator_revoked"
-    # Step 10d (D14): every moderator / admin action is audited. A user's
-    # own report is a ``user_reports`` row, not an audit event.
-    community_post_moderated = "community_post_moderated"
-    community_comment_moderated = "community_comment_moderated"
-    community_member_restricted = "community_member_restricted"
-    community_member_unrestricted = "community_member_unrestricted"
-    community_report_resolved = "community_report_resolved"
-    community_author_revealed = "community_author_revealed"
-    # Step 10e (D15): AMAs are managed by platform admins. A user's RSVP is
-    # their own action and is not logged.
-    community_ama_created = "community_ama_created"
-    community_ama_updated = "community_ama_updated"
-    community_ama_cancelled = "community_ama_cancelled"
-    # Step 10f (D16): events are run by platform admins. A user's own
-    # registration or cancellation is not logged.
-    event_created = "event_created"
-    event_updated = "event_updated"
-    event_cancelled = "event_cancelled"
-    event_invitation_sent = "event_invitation_sent"
-    event_attendance_marked = "event_attendance_marked"
 
 
 class ActivityEvent(Base):
