@@ -1,71 +1,110 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+/**
+ * Step 15i: the data-rights and authority request register. Support staff
+ * and above read and work requests; every value comes from
+ * /admin/data-requests (counts are register-wide).
+ */
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   FileText,
   Search,
-  Filter,
   RefreshCcw,
-  CheckCircle2,
-  XCircle,
-  Eye,
-  AlertTriangle,
   ArrowLeft,
   ChevronRight,
   ExternalLink,
-  Shield,
-  Download,
-  Lock,
-  Clock,
   ArrowRight,
 } from 'lucide-react';
 import { AdminShell } from '@/components';
+import RoleGuard from '@/components/role-guard';
 import {
   Card,
   Btn,
-  StatChip,
   ResponsiveTable,
   DetailDrawer,
   MetricCard,
   toast,
 } from '@/components/admin-ui';
-import { requestsData } from './requests-data';
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
+import { api } from '@/lib/api/client';
+import { ActionToast } from '../users/reason-dialog';
+import { fmtCount, fmtDate } from '../users/format';
+import {
+  STATUS_LABEL,
+  clockText,
+  isClosed,
+  requestRef,
+  requesterText,
+  statusClass,
+  statusLabel,
+  subjectText,
+  typeLabel,
+} from './format';
+
+const PAGE_SIZE = 20;
 
 export default function AdminDataRequestsPage() {
-  const [requestsList, setRequestsList] = useState(requestsData);
+  return (
+    <RoleGuard adminLevel="support">
+      <DataRequestsRegister />
+    </RoleGuard>
+  );
+}
+
+function DataRequestsRegister() {
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
+  const [offset, setOffset] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [page, setPage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [selectedRequest, setSelectedRequest] = useState(null);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
+
+  const reload = () => setReloadKey((k) => k + 1);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+      setOffset(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    const filter =
+      statusFilter === 'all' ? {} : statusFilter === 'open' ? { open_only: true } : statusFilter === 'overdue' ? { overdue: true } : { status: statusFilter };
+    api.admin.dataRequests
+      .list({ ...filter, q: searchQuery || undefined, limit: PAGE_SIZE, offset }, controller.signal)
+      .then(setPage)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError(err?.message || 'Could not load the data requests.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [statusFilter, searchQuery, offset, reloadKey]);
 
   const handleRefresh = useCallback(() => {
-    setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-      toast('Data requests registry synchronized');
-    }, 600);
+    setReloadKey((k) => k + 1);
+    toast('Data requests registry refreshed');
   }, []);
 
-  const filteredRequests = useMemo(() => {
-    return requestsList.filter((r) => {
-      if (statusFilter !== 'all' && r.status.toLowerCase() !== statusFilter.toLowerCase()) return false;
-      if (
-        searchQuery &&
-        !r.id.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !r.authority.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !r.type.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !r.dataSubject.toLowerCase().includes(searchQuery.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [requestsList, statusFilter, searchQuery]);
+  const requestsList = page?.items || [];
+  const total = page?.total ?? 0;
+  const counts = page?.counts;
+  const kpi = (n) => (counts ? fmtCount(n) : error ? '—' : '…');
+  const filtered = statusFilter !== 'all' || searchQuery;
 
   return (
     <AdminShell active="Compliance" onRefresh={handleRefresh}>
+      <ActionToast />
       {/* Breadcrumb Navigation */}
       <div className="flex items-center gap-2 text-xs text-[#718096] mb-4">
         <Link href="/admin/compliance" className="hover:text-[#0F1B2D] transition flex items-center gap-1">
@@ -102,23 +141,23 @@ export default function AdminDataRequestsPage() {
 
       {/* KPI Overview */}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        <MetricCard label="Total Requests" value={requestsList.length.toString()} sub="All-time statutory registry" status="live" />
+        <MetricCard label="Open Requests" value={kpi(counts?.open)} sub={counts ? `${fmtCount(counts.authority_open)} from authorities · ${fmtCount(counts.unassigned)} unassigned` : 'Statutory clock ticking'} status="pending" />
         <MetricCard
-          label="In Progress (Under Review)"
-          value={requestsList.filter((r) => r.status === 'In progress' || r.status === 'Open').length.toString()}
-          sub="Statutory clock ticking"
-          status="critical"
+          label="Overdue"
+          value={kpi(counts?.overdue)}
+          sub="Past the statutory deadline"
+          status={counts?.overdue ? 'critical' : 'live'}
         />
         <MetricCard
-          label="Validating Notice"
-          value={requestsList.filter((r) => r.status === 'Validating').length.toString()}
-          sub="Legal counsel review"
+          label="Due Within 7 Days"
+          value={kpi(counts?.due_within_7_days)}
+          sub="Open, deadline this week"
           status="medium"
         />
         <MetricCard
-          label="Dispatched / Completed"
-          value={requestsList.filter((r) => r.status === 'Completed').length.toString()}
-          sub="Evidence archive delivered"
+          label="Closed (Last 30 Days)"
+          value={kpi(counts?.closed_last_30_days)}
+          sub="Fulfilled, rejected or expired"
           status="resolved"
         />
       </div>
@@ -132,9 +171,10 @@ export default function AdminDataRequestsPage() {
             <input
               id="data-requests-search"
               type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search request ID, authority, data subject…"
+              value={searchInput}
+              maxLength={100}
+              onChange={(e) => setSearchInput(e.target.value)}
+              placeholder="Search authority, data subject, scope or full ID…"
               className="h-9 rounded-lg border border-[#E5E1D8] bg-white pl-8 pr-3 text-xs w-64 sm:w-80 outline-none"
             />
           </div>
@@ -143,23 +183,41 @@ export default function AdminDataRequestsPage() {
           <select
             id="data-requests-status-filter"
             value={statusFilter}
-            onChange={(e) => setStatusFilter(e.target.value)}
+            onChange={(e) => {
+              setStatusFilter(e.target.value);
+              setOffset(0);
+            }}
             className="h-9 rounded-lg border border-[#E5E1D8] bg-white px-2.5 text-xs text-[#0F1B2D] outline-none"
           >
             <option value="all">Status: All Requests</option>
-            <option value="open">Open</option>
-            <option value="in progress">In Progress</option>
-            <option value="validating">Validating</option>
-            <option value="completed">Completed</option>
+            <option value="open">All open</option>
+            <option value="overdue">Overdue</option>
+            {Object.entries(STATUS_LABEL).map(([key, text]) => (
+              <option key={key} value={key}>{text}</option>
+            ))}
           </select>
         </div>
 
         <span className="text-xs text-[#718096]">
-          Showing {filteredRequests.length} of {requestsList.length} statutory requests
+          Showing {fmtCount(requestsList.length)} of {fmtCount(total)} statutory requests
         </span>
       </div>
 
       {/* Main Table */}
+      {loading && !page ? (
+        <LoadingBlock label="Loading data requests" />
+      ) : error ? (
+        <ErrorBlock title="Could not load the data requests" message={error} onRetry={reload} />
+      ) : requestsList.length === 0 ? (
+        <EmptyBlock
+          title={filtered ? 'No requests match these filters' : 'No data requests yet'}
+          hint={
+            filtered
+              ? 'Search matches the authority, the data subject, the scope or a full request id.'
+              : 'Requests appear here when a user asks for their data or its erasure, or when a manager records an authority notice.'
+          }
+        />
+      ) : (
       <Card title="Statutory Requests Registry" titleIcon={FileText} padded={false}>
         <ResponsiveTable>
           <table className="w-full text-left text-xs border-collapse">
@@ -171,40 +229,34 @@ export default function AdminDataRequestsPage() {
               </tr>
             </thead>
             <tbody>
-              {filteredRequests.map((r) => (
+              {requestsList.map((r) => (
                 <tr
                   key={r.id}
-                  onClick={() => {
-                    setSelectedRequest(r);
-                    setDrawerOpen(true);
-                  }}
+                  onClick={() => setSelectedRequest(r)}
                   className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
                 >
-                  <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{r.id}</td>
-                  <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={r.authority}>
-                    {r.authority}
+                  <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap" title={r.id}>{requestRef(r.id)}</td>
+                  <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={requesterText(r)}>
+                    {requesterText(r)}
                   </td>
-                  <td className="p-3 text-[#4A5568] max-w-xs truncate" title={r.scope}>
-                    {r.scope}
+                  <td className="p-3 text-[#4A5568] max-w-xs truncate" title={r.scope_preview || ''}>
+                    {r.scope_preview || '—'}
                   </td>
                   <td className="p-3 whitespace-nowrap">
                     <span className="px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700">
-                      {r.type}
+                      {typeLabel(r.request_type)}
                     </span>
                   </td>
-                  <td className="p-3 text-[#718096] whitespace-nowrap">{r.received}</td>
+                  <td className="p-3 text-[#718096] whitespace-nowrap">{fmtDate(r.received_at)}</td>
                   <td className="p-3 whitespace-nowrap">
-                    <span className={`font-medium ${r.status !== 'Completed' ? 'text-amber-800' : 'text-[#718096]'}`}>
-                      {r.due}
+                    <span className={`font-medium ${r.overdue ? 'text-rose-700' : !isClosed(r.status) ? 'text-amber-800' : 'text-[#718096]'}`}>
+                      {fmtDate(r.due_at)}
                     </span>
+                    {!isClosed(r.status) && <span className="block text-[11px] text-[#718096]">{clockText(r)}</span>}
                   </td>
                   <td className="p-3 whitespace-nowrap">
-                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                      r.status === 'Completed' ? 'bg-emerald-100 text-emerald-800' :
-                      r.status === 'Validating' ? 'bg-purple-100 text-purple-800' :
-                      'bg-amber-100 text-amber-800'
-                    }`}>
-                      {r.status}
+                    <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${statusClass(r.status)}`}>
+                      {statusLabel(r.status)}
                     </span>
                   </td>
                   <td className="p-3 whitespace-nowrap">
@@ -217,14 +269,30 @@ export default function AdminDataRequestsPage() {
             </tbody>
           </table>
         </ResponsiveTable>
+        {total > PAGE_SIZE && (
+          <div className="flex items-center justify-between border-t border-[#E5E1D8] p-3 text-xs text-[#718096]">
+            <span>
+              Showing {fmtCount(offset + 1)}–{fmtCount(offset + requestsList.length)} of {fmtCount(total)}
+            </span>
+            <div className="flex gap-2">
+              <Btn small secondary disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+                Previous
+              </Btn>
+              <Btn small secondary disabled={loading || offset + requestsList.length >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>
+                Next
+              </Btn>
+            </div>
+          </div>
+        )}
       </Card>
+      )}
 
       {/* Drawer */}
-      {drawerOpen && selectedRequest && (
+      {selectedRequest && (
         <DetailDrawer
-          open={drawerOpen}
-          onClose={() => setDrawerOpen(false)}
-          title={`Request: ${selectedRequest.id}`}
+          open
+          onClose={() => setSelectedRequest(null)}
+          title={`Request: ${requestRef(selectedRequest.id)}`}
         >
           <div className="space-y-4 text-xs">
             {/* Direct Link to Request Detail Workspace */}
@@ -237,18 +305,18 @@ export default function AdminDataRequestsPage() {
                   <div className="flex items-center gap-2">
                     <span className="font-semibold text-xs text-[#0F1B2D]">Open Full Request Workspace</span>
                     <span className="px-1.5 py-0.5 rounded font-mono text-[10px] font-semibold bg-[#B8955A]/15 text-[#8C6D37]">
-                      /{selectedRequest.id}
+                      {requestRef(selectedRequest.id)}
                     </span>
                   </div>
                   <p className="text-[11px] text-[#718096] truncate mt-0.5">
-                    Evidence extraction, PII sanitation, statutory audit log & data export
+                    Records inventory, status, deadline and audit history
                   </p>
                 </div>
               </div>
               <Link
                 href={`/admin/data-requests/${selectedRequest.id}`}
                 className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#0F1B2D] text-white hover:bg-[#1C2B42] text-xs font-semibold shrink-0 transition shadow-xs group"
-                title={`Open /admin/data-requests/${selectedRequest.id}`}
+                title={`Open ${requestRef(selectedRequest.id)}`}
               >
                 <span>Open Workspace</span>
                 <ArrowRight size={13} className="text-[#B8955A] group-hover:translate-x-0.5 transition-transform" />
@@ -257,48 +325,43 @@ export default function AdminDataRequestsPage() {
 
             <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-sm text-[#0F1B2D]">{selectedRequest.type}</span>
-                <StatChip status={selectedRequest.status === 'Completed' ? 'resolved' : 'pending'} />
+                <span className="font-semibold text-sm text-[#0F1B2D]">{typeLabel(selectedRequest.request_type)}</span>
+                <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${statusClass(selectedRequest.status)}`}>
+                  {statusLabel(selectedRequest.status)}
+                </span>
               </div>
               <div className="text-[11px] text-[#4A5568]">
-                Authority: <strong>{selectedRequest.authority}</strong> • Due: <strong>{selectedRequest.due}</strong>
+                From: <strong>{requesterText(selectedRequest)}</strong> • Due: <strong>{fmtDate(selectedRequest.due_at)}</strong>
               </div>
             </div>
 
             <div>
               <span className="text-[#A0A7B4] block text-[11px] mb-1">Target Data Subject</span>
               <div className="p-3 rounded-xl border border-[#E5E1D8] bg-white font-medium text-[#0F1B2D]">
-                {selectedRequest.dataSubject}
+                {subjectText(selectedRequest)}
               </div>
             </div>
 
             <div>
               <span className="text-[#A0A7B4] block text-[11px] mb-1">Statutory Request Scope</span>
               <p className="p-3 rounded-xl border border-[#E5E1D8] bg-white text-[#4A5568] leading-relaxed">
-                {selectedRequest.scope}
+                {selectedRequest.scope_preview || 'No scope recorded.'}
               </p>
             </div>
 
             <div className="p-3 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] flex items-center justify-between">
               <div>
                 <span className="text-[11px] text-[#718096] block">Records Identified</span>
-                <span className="font-mono font-bold text-sm text-[#0F1B2D]">{selectedRequest.recordsIdentified} records</span>
+                <span className="font-mono font-bold text-sm text-[#0F1B2D]">{fmtCount(selectedRequest.records_identified)} records</span>
               </div>
               <div>
                 <span className="text-[11px] text-[#718096] block">Compliance Clock</span>
-                <span className="font-semibold text-xs text-rose-700">{selectedRequest.complianceClock}</span>
+                <span className={`font-semibold text-xs ${selectedRequest.overdue ? 'text-rose-700' : 'text-[#0F1B2D]'}`}>{clockText(selectedRequest)}</span>
               </div>
             </div>
 
             <div className="pt-2 border-t border-[#E5E1D8] space-y-2">
-              {/* <Link
-                href={`/admin/data-requests/${selectedRequest.id}`}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1C2B42] transition shadow-xs group"
-              >
-                <span>Navigate to Dedicated Request Page (/{selectedRequest.id})</span>
-                <ArrowRight size={14} className="text-[#B8955A] group-hover:translate-x-0.5 transition-transform" />
-              </Link> */}
-              <Btn onClick={() => setDrawerOpen(false)} secondary className="w-full">
+              <Btn onClick={() => setSelectedRequest(null)} secondary className="w-full">
                 Close Drawer
               </Btn>
             </div>

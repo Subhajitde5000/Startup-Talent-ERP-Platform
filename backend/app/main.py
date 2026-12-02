@@ -19,10 +19,15 @@ from app.routers import (
     admin,
     admin_appeals,
     admin_audit,
+    admin_compliance,
+    admin_consents,
+    admin_data_requests,
     admin_disputes,
     admin_fraud,
+    admin_help,
     admin_moderation,
     admin_policies,
+    admin_support,
     admin_users,
     admin_verifications,
     agreement,
@@ -32,6 +37,7 @@ from app.routers import (
     auth,
     availability,
     commitment,
+    consents,
     dashboard,
     data_room,
     data_room_access,
@@ -42,6 +48,7 @@ from app.routers import (
     employer_hiring,
     files,
     funding_round,
+    help,
     hires,
     hiring_requests,
     interviews,
@@ -78,6 +85,7 @@ from app.routers import (
     skills,
     stage,
     startup_profile,
+    support,
     talent,
     talent_sourcing,
     task_comments,
@@ -174,6 +182,17 @@ def create_app() -> FastAPI:
     app.include_router(admin_policies.router, prefix=settings.API_V1_PREFIX)
     # Step 15g: fraud detections and security alerts (admin).
     app.include_router(admin_fraud.router, prefix=settings.API_V1_PREFIX)
+    # Step 15h: support tickets and help articles (admin, requester, public).
+    app.include_router(admin_support.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_help.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(support.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(help.router, prefix=settings.API_V1_PREFIX)
+    # Step 15i: data requests and consent notices (admin) and decisions (user).
+    app.include_router(admin_data_requests.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_consents.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(consents.router, prefix=settings.API_V1_PREFIX)
+    # Step 15j: compliance registers (processing records, vendors, DPIAs).
+    app.include_router(admin_compliance.router, prefix=settings.API_V1_PREFIX)
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(skills.router, prefix=settings.API_V1_PREFIX)
     app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)

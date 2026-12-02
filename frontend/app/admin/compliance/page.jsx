@@ -1,5 +1,16 @@
 'use client';
 
+/**
+ * Compliance console. Step 15j wires the record registers only:
+ * processing records, vendors and DPIAs (/admin/compliance/*), plus the
+ * Step 15i consent notices (/admin/consents). Analyst and above read them;
+ * rows open /admin/compliance/[id]?kind=… for the record and its history.
+ *
+ * The overview board, retention, incidents, legal holds, policies, reports
+ * and calendar tabs belong to Step 15k (compliance operations) and still use
+ * the demo data in compliance-data.js; the summary strip is hidden until
+ * that step gives it real numbers.
+ */
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import {
@@ -25,6 +36,22 @@ import {
   BookOpen,
 } from 'lucide-react';
 import { AdminShell } from '@/components';
+import RoleGuard from '@/components/role-guard';
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
+import { api } from '@/lib/api/client';
+import { fmtCount, fmtDate } from '../users/format';
+import {
+  LEGAL_BASIS_LABEL,
+  RECORD_KIND,
+  consentChip,
+  dpiaChip,
+  dpiaStatusLabel,
+  processingChip,
+  recordRef,
+  riskClass,
+  termsText,
+  vendorChip,
+} from './format';
 import {
   Card,
   Btn,
@@ -32,27 +59,43 @@ import {
   RangeFilter,
   ResponsiveTable,
   DetailDrawer,
-  MetricCard,
   toast,
 } from '@/components/admin-ui';
 import {
   compliancePrimaryTabs,
   complianceMoreTabs,
   rangeFilters,
-  summaryStrip,
   postureAreas,
-  processingRecords,
   incidents,
-  vendors,
   legalHolds,
-  consentRecords,
-  dpiaAssessments,
   policiesAndTraining,
   reportsAndExports,
   complianceCalendar,
 } from './compliance-data';
 
-export default function AdminCompliancePage({ initialTab = 'overview' }) {
+const REGISTER_LIMIT = 100;
+
+/** Live register tabs (Steps 15i/15j) and the API call behind each. */
+const REGISTER_LOADERS = {
+  'processing-records': (q, signal) => api.admin.compliance.listProcessing({ q, limit: REGISTER_LIMIT }, signal),
+  'vendors-and-transfers': (q, signal) => api.admin.compliance.listVendors({ q, limit: REGISTER_LIMIT }, signal),
+  'risk-and-dpias': (q, signal) => api.admin.compliance.listDpias({ q, limit: REGISTER_LIMIT }, signal),
+  'consent-and-notices': (_q, signal) => api.admin.consents.list({ limit: REGISTER_LIMIT }, signal),
+};
+
+const TAB_KEYS = new Set([...compliancePrimaryTabs, ...complianceMoreTabs].map((t) => t.key));
+
+export default function AdminCompliancePage({ initialTab, searchParams }) {
+  // ?tab= lets /admin/compliance/[id] link back to the register it came from.
+  const fromUrl = TAB_KEYS.has(searchParams?.tab) ? searchParams.tab : undefined;
+  return (
+    <RoleGuard adminLevel="analyst">
+      <ComplianceConsole initialTab={fromUrl || initialTab} />
+    </RoleGuard>
+  );
+}
+
+function ComplianceConsole({ initialTab = 'overview' }) {
   const [refreshing, setRefreshing] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [drawerItem, setDrawerItem] = useState(null);
@@ -69,7 +112,38 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
     );
   }, []);
 
+  // Live registers: loaded when their tab is open; search runs on the server.
+  const [registerQuery, setRegisterQuery] = useState('');
+  const [register, setRegister] = useState({ tab: null, page: null, error: '' });
+  const [registerReload, setRegisterReload] = useState(0);
+
+  useEffect(() => {
+    const t = setTimeout(() => setRegisterQuery(searchQuery.trim()), 300);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
+
+  useEffect(() => {
+    const load = REGISTER_LOADERS[activeTab];
+    if (!load) return undefined;
+    const controller = new AbortController();
+    setRegister((r) => ({ tab: activeTab, page: r.tab === activeTab ? r.page : null, error: '' }));
+    load(registerQuery || undefined, controller.signal)
+      .then((page) => {
+        setRegister({ tab: activeTab, page, error: '' });
+        setLastUpdated(new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour12: false }));
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') {
+          setRegister({ tab: activeTab, page: null, error: err?.message || 'Could not load this register.' });
+        }
+      });
+    return () => controller.abort();
+  }, [activeTab, registerQuery, registerReload]);
+
+  const retryRegister = () => setRegisterReload((k) => k + 1);
+
   const handleRefresh = useCallback(() => {
+    setRegisterReload((k) => k + 1);
     setRefreshing(true);
     setTimeout(() => {
       setRefreshing(false);
@@ -84,30 +158,11 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
     toast('Exporting compliance evidence package (Audit ID #EXP-8821)');
   }, []);
 
-  const filteredRecords = useMemo(() => {
-    if (!searchQuery) return processingRecords;
-    const q = searchQuery.toLowerCase();
-    return processingRecords.filter(
-      (r) => r.activity.toLowerCase().includes(q) || r.id.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
-
   const filteredIncidents = useMemo(() => {
     if (!searchQuery) return incidents;
     const q = searchQuery.toLowerCase();
     return incidents.filter(
       (i) => i.id.toLowerCase().includes(q) || i.type.toLowerCase().includes(q)
-    );
-  }, [searchQuery]);
-
-  const filteredVendors = useMemo(() => {
-    if (!searchQuery) return vendors;
-    const q = searchQuery.toLowerCase();
-    return vendors.filter(
-      (v) =>
-        v.vendor.toLowerCase().includes(q) ||
-        v.service.toLowerCase().includes(q) ||
-        v.status.toLowerCase().includes(q)
     );
   }, [searchQuery]);
 
@@ -198,11 +253,9 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
         </div>
       </div>
 
-      {/* KPI Metrics */}
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        {summaryStrip.map((s, i) => (
-          <MetricCard key={i} label={s.label} value={s.value} sub={s.sub} status={s.status} />
-        ))}
+      {/* KPI Metrics: open obligations, overdue items, incidents and holds come from Step 15k. */}
+      <div className="mb-6 rounded-xl border border-dashed border-[#E5E1D8] bg-white px-4 py-3 text-xs text-[#4A5568]">
+        Obligation, overdue-item, incident and legal-hold counts appear here once compliance operations (Step 15k) are live.
       </div>
 
       {/* Main Tab Bar with 'More' dropdown & Side 'Data Requests' Link */}
@@ -366,6 +419,8 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
               <h2 className="text-sm font-semibold text-[#0F1B2D]">Records of Processing Activities (RoPA)</h2>
               <p className="text-xs text-[#4A5568]">Inventory of personal data processing activities with legal basis, retention periods, and jurisdictions.</p>
             </div>
+            <RegisterState register={register} onRetry={retryRegister} tab="processing-records" noun="processing records" searching={Boolean(registerQuery)}>
+              {(page) => (
             <Card title="Processing Activities Register" titleIcon={FileText} padded={false}>
               <ResponsiveTable>
                 <table className="w-full text-left text-xs border-collapse">
@@ -377,23 +432,28 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredRecords.map((r) => (
+                    {page.items.map((r) => (
                       <tr key={r.id} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] transition">
-                        <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{r.id}</td>
+                        <td className="p-3 font-mono font-medium whitespace-nowrap">
+                          <RecordLink kind="processing" id={r.id} />
+                        </td>
                         <td className="p-3 text-[#0F1B2D] whitespace-nowrap">{r.activity}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.purpose}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.legalBasis}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.subjects}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.recipients}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.retention}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.region}</td>
-                        <td className="p-3 whitespace-nowrap"><StatChip status={r.status} /></td>
+                        <td className="p-3 text-[#4A5568] max-w-xs truncate" title={r.purpose || ''}>{r.purpose || '—'}</td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{LEGAL_BASIS_LABEL[r.legal_basis] || r.legal_basis}</td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.subject_types || '—'}</td>
+                        <td className="p-3 text-[#4A5568] max-w-[12rem] truncate" title={r.recipients || ''}>{r.recipients || '—'}</td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.retention || '—'}</td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{r.region || '—'}</td>
+                        <td className="p-3 whitespace-nowrap"><StatChip status={processingChip(r.status)} /></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </ResponsiveTable>
+              <RegisterFooter page={page} />
             </Card>
+              )}
+            </RegisterState>
           </div>
         )}
 
@@ -551,6 +611,8 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
               <h2 className="text-sm font-semibold text-[#0F1B2D]">Third-Party Vendors & Data Transfers</h2>
               <p className="text-xs text-[#4A5568]">Sub-processor inventory, cross-border transfer agreements, and risk tiers.</p>
             </div>
+            <RegisterState register={register} onRetry={retryRegister} tab="vendors-and-transfers" noun="vendors" searching={Boolean(registerQuery)}>
+              {(page) => (
             <Card title="Vendor Register" titleIcon={Building2} padded={false}>
               <ResponsiveTable>
                 <table className="w-full text-left text-xs border-collapse">
@@ -562,21 +624,28 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {filteredVendors.map((v) => (
+                    {page.items.map((v) => (
                       <tr key={v.id} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] transition">
-                        <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{v.id}</td>
+                        <td className="p-3 font-mono font-medium whitespace-nowrap">
+                          <RecordLink kind="vendor" id={v.id} />
+                        </td>
                         <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{v.vendor}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{v.service}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{v.region}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{v.terms}</td>
-                        <td className="p-3 whitespace-nowrap"><StatChip status={v.riskTier === 'High' ? 'critical' : 'medium'} /></td>
-                        <td className="p-3 whitespace-nowrap"><StatChip status={v.status} /></td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{v.service || '—'}</td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{v.region || '—'}</td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap" title={v.terms || ''}>{termsText(v)}</td>
+                        <td className="p-3 whitespace-nowrap">
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-semibold capitalize ${riskClass(v.risk_tier)}`}>{v.risk_tier}</span>
+                        </td>
+                        <td className="p-3 whitespace-nowrap"><StatChip status={vendorChip(v.status)} /></td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </ResponsiveTable>
+              <RegisterFooter page={page} />
             </Card>
+              )}
+            </RegisterState>
           </div>
         )}
 
@@ -589,41 +658,39 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
               <h2 className="text-sm font-semibold text-[#0F1B2D]">Consent Records & Statutory Notices</h2>
               <p className="text-xs text-[#4A5568]">Audited consent artifacts, multilingual notice acceptance telemetry, and withdrawal logs under DPDP rules.</p>
             </div>
-            <Card title="Active Consent Notices" titleIcon={CheckCircle2} padded={false}>
+            <RegisterState register={register} onRetry={retryRegister} tab="consent-and-notices" noun="consent notices" searching={false}>
+              {(page) => (
+            <Card title="Consent Notices" titleIcon={CheckCircle2} padded={false}>
               <ResponsiveTable>
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                      {['Notice ID', 'Policy / Consent Title', 'Active Version', 'Languages', 'Opt-in Rate', 'Status', 'Last Audit Date', 'Action'].map((h) => (
+                      {['Notice Key', 'Policy / Consent Title', 'Version', 'Language', 'Opt-in Rate', 'Status', 'Last Audit Date'].map((h) => (
                         <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {consentRecords.map((c) => (
+                    {page.items.map((c) => (
                       <tr key={c.id} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] transition">
-                        <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{c.id}</td>
+                        <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{c.key}</td>
                         <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{c.title}</td>
                         <td className="p-3 font-mono text-[11px] text-[#4A5568] whitespace-nowrap">{c.version}</td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{c.language}</td>
-                        <td className="p-3 font-mono font-bold text-emerald-800 whitespace-nowrap">{c.optInRate}</td>
-                        <td className="p-3 whitespace-nowrap"><StatChip status={c.status} /></td>
-                        <td className="p-3 text-[#718096] whitespace-nowrap">{c.lastAudited}</td>
-                        <td className="p-3 whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={() => toast(`Viewing consent audit certificate for ${c.id}`)}
-                            className="text-xs font-medium text-[#B8955A] hover:underline"
-                          >
-                            Certificate
-                          </button>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap uppercase">{c.language}</td>
+                        <td className="p-3 font-mono font-bold text-emerald-800 whitespace-nowrap" title={`${fmtCount(c.stats.accepted)} accepted · ${fmtCount(c.stats.withdrawn)} withdrawn`}>
+                          {c.stats.opt_in_rate ?? '—'}
                         </td>
+                        <td className="p-3 whitespace-nowrap"><StatChip status={consentChip(c.status)} /></td>
+                        <td className="p-3 text-[#718096] whitespace-nowrap">{fmtDate(c.last_audited_at)}</td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </ResponsiveTable>
+              <RegisterFooter page={page} />
             </Card>
+              )}
+            </RegisterState>
           </div>
         )}
 
@@ -636,44 +703,53 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
               <h2 className="text-sm font-semibold text-[#0F1B2D]">Data Protection Impact Assessments (DPIA)</h2>
               <p className="text-xs text-[#4A5568]">Formal assessments evaluating privacy risks for high-impact platform algorithms and automated profiling.</p>
             </div>
+            <RegisterState register={register} onRetry={retryRegister} tab="risk-and-dpias" noun="DPIAs" searching={Boolean(registerQuery)}>
+              {(page) => (
             <Card title="DPIA Register" titleIcon={ShieldAlert} padded={false}>
               <ResponsiveTable>
                 <table className="w-full text-left text-xs border-collapse">
                   <thead>
                     <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                      {['DPIA ID', 'System / Feature Evaluated', 'Inherent Risk', 'Residual Risk', 'Reviewing Officer', 'Status', 'Next Audit'].map((h) => (
+                      {['DPIA ID', 'System / Feature Evaluated', 'Inherent Risk', 'Residual Risk', 'Reviewing Officer', 'Status', 'Next Review'].map((h) => (
                         <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
                       ))}
                     </tr>
                   </thead>
                   <tbody>
-                    {dpiaAssessments.map((d) => (
+                    {page.items.map((d) => (
                       <tr key={d.id} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] transition">
-                        <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{d.id}</td>
-                        <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{d.systemName}</td>
+                        <td className="p-3 font-mono font-medium whitespace-nowrap">
+                          <RecordLink kind="dpia" id={d.id} />
+                        </td>
+                        <td className="p-3 font-medium text-[#0F1B2D] whitespace-nowrap">{d.system_name}</td>
                         <td className="p-3 whitespace-nowrap">
-                          <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                            d.riskLevel === 'Critical' ? 'bg-rose-100 text-rose-800' :
-                            d.riskLevel === 'High' ? 'bg-amber-100 text-amber-800' :
-                            'bg-slate-100 text-slate-700'
-                          }`}>
-                            {d.riskLevel}
+                          <span className={`px-2 py-0.5 rounded text-[11px] font-semibold capitalize ${riskClass(d.risk_level)}`}>
+                            {d.risk_level}
                           </span>
                         </td>
                         <td className="p-3 whitespace-nowrap">
-                          <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                            {d.residualRisk}
-                          </span>
+                          {d.residual_risk ? (
+                            <span className={`px-2 py-0.5 rounded text-[11px] font-semibold capitalize ${riskClass(d.residual_risk)}`}>
+                              {d.residual_risk}
+                            </span>
+                          ) : (
+                            <span className="text-[#A0A7B4]">—</span>
+                          )}
                         </td>
-                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{d.reviewer}</td>
-                        <td className="p-3 whitespace-nowrap"><StatChip status={d.status === 'Approved' ? 'resolved' : 'medium'} /></td>
-                        <td className="p-3 text-[#718096] whitespace-nowrap">{d.nextReview}</td>
+                        <td className="p-3 text-[#4A5568] whitespace-nowrap">{d.reviewer?.display_name || 'Not assigned'}</td>
+                        <td className="p-3 whitespace-nowrap" title={dpiaStatusLabel(d.status)}><StatChip status={dpiaChip(d.status)} /></td>
+                        <td className={`p-3 whitespace-nowrap ${d.review_overdue ? 'text-rose-700 font-semibold' : 'text-[#718096]'}`}>
+                          {fmtDate(d.next_review_on)}{d.review_overdue ? ' (overdue)' : ''}
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
               </ResponsiveTable>
+              <RegisterFooter page={page} />
             </Card>
+              )}
+            </RegisterState>
           </div>
         )}
 
@@ -932,6 +1008,44 @@ export default function AdminCompliancePage({ initialTab = 'overview' }) {
         </DetailDrawer>
       )}
     </AdminShell>
+  );
+}
+
+/** Loading / error / empty for a live register tab; `children(page)` renders the table. */
+function RegisterState({ register, onRetry, tab, noun, searching, children }) {
+  if (register.tab === tab && register.error) {
+    return <ErrorBlock title={`Could not load the ${noun}`} message={register.error} onRetry={onRetry} />;
+  }
+  if (register.tab !== tab || !register.page) return <LoadingBlock label={`Loading ${noun}`} />;
+  if (register.page.items.length === 0) {
+    return (
+      <EmptyBlock
+        title={searching ? `No ${noun} match this search` : `No ${noun} recorded yet`}
+        hint={searching ? 'Search matches names and descriptions in this register.' : 'Managers add entries through the compliance API; each change is audited.'}
+      />
+    );
+  }
+  return children(register.page);
+}
+
+function RegisterFooter({ page }) {
+  if (page.total <= page.items.length) return null;
+  return (
+    <p className="border-t border-[#E5E1D8] p-3 text-[11px] text-[#718096]">
+      Showing the first {fmtCount(page.items.length)} of {fmtCount(page.total)}. Narrow the list with search.
+    </p>
+  );
+}
+
+function RecordLink({ kind, id }) {
+  return (
+    <Link
+      href={`/admin/compliance/${id}?kind=${kind}`}
+      className="text-[#0F1B2D] hover:text-[#B8955A] hover:underline"
+      title={`Open ${RECORD_KIND[kind].label.toLowerCase()} ${id}`}
+    >
+      {recordRef(kind, id)}
+    </Link>
   );
 }
 
