@@ -4095,6 +4095,394 @@ async def seed_step15e(db) -> tuple[int, int]:
     return cases_added, reports_added
 
 
+# Step 15f phase B: the appeals and disputes demo rows that used to live in
+# frontend/app/admin/moderation/moderation-data.js. Appeals can only be of a
+# real moderation decision (warned / removed / suspended), so they are
+# attached to the resolved 15e cases; the old verification / KYC / rate-limit
+# / escrow appeals have no counterpart and are not carried over. Disputes keep
+# their titles, parties and amounts; there is no escrow (D6), so the escrow
+# states are dropped and two closed rows get a recorded outcome instead.
+STEP15F_USERS = [
+    # email, display name, role
+    ("rohan.sen@disp.forma.dev", "Rohan Sen", UserRole.jobseeker),
+    ("a.varma@disp.forma.dev", "Dr. A. Varma", UserRole.mentor),
+    ("priya.k@disp.forma.dev", "Priya K. Design", UserRole.jobseeker),
+]
+STEP15F_ORGS = [
+    # slug, name, type
+    ("nexusai-corp-disp", "NexusAI Corp", OrgType.employer),
+    ("healthpulse-disp", "HealthPulse Pvt Ltd", OrgType.startup),
+    ("techcraft-studio-disp", "TechCraft Studio", OrgType.agency),
+    ("growthx-incubator-disp", "GrowthX Incubator", OrgType.other),
+    ("talenthub-recruiters-disp", "TalentHub Recruiters", OrgType.agency),
+    ("zomoto-tech-disp", "Zomoto Tech", OrgType.employer),
+    ("finwise-disp", "FinWise Ltd", OrgType.startup),
+    ("aerocloud-disp", "AeroCloud Systems", OrgType.startup),
+    ("dataengineers-disp", "DataEngineers Co", OrgType.agency),
+    ("safepay-india-disp", "SafePay India", OrgType.startup),
+    ("cyberarmor-labs-disp", "CyberArmor Labs", OrgType.agency),
+]
+STEP15F_APPEALS = [
+    # 15e case subject key, appellant email, appeal for the org (slug) or None,
+    # status, priority, hours ago, assignee, (outcome, decided by, note, days ago) or None, reason
+    ("user:cryptogrowth@mod.forma.dev", "cryptogrowth@mod.forma.dev", None, "in_review", "urgent", 0.4,
+     "admin-support@forma.dev", None,
+     "Our account credentials were leaked in a public GitHub commit and someone else sent those "
+     "messages. Two-factor sign-in is now enabled and we have rotated every password."),
+    ("job:ghost", "kabir.rao@mod.forma.dev", "fasttrack-hire-mod", "open", "normal", 3, None, None,
+     "The apply link pointed to our third-party applicant tracking system, which was compromised "
+     "for one day. The vendor has fixed it and we would like the listing reinstated."),
+    ("job:certs", "kabir.rao@mod.forma.dev", "fasttrack-hire-mod", "resolved", "normal", 72, None,
+     ("upheld", "admin@forma.dev",
+      "Holding original certificates is not allowed even with a signed bond. Please repost the "
+      "role without that requirement.", 2),
+     "The contract wording was amended to a standard bond and the certificate clause is optional "
+     "now; candidates can choose to keep their originals."),
+    ("user:pixel.avatar@mod.forma.dev", "pixel.avatar@mod.forma.dev", None, "resolved", "low", 100, None,
+     ("overturned", "admin@forma.dev",
+      "The image was a known meme with no abusive content; the warning is withdrawn.", 3),
+     "The avatar is a common meme template, not an abusive graphic. I changed it anyway when asked "
+     "but would like the warning removed from my record."),
+]
+STEP15F_DISPUTES = [
+    # title, claimant ("org:slug" / "user:email"), respondent, amount, status,
+    # deadline in days (None = no deadline), assignee, (outcome, resolution, days ago) or None, details
+    ("Milestone 3 Code Deliverable Acceptance", "org:nexusai-corp-disp", "user:rohan.sen@disp.forma.dev",
+     "85000", "open", 1, None, None,
+     "Client refuses to pay the final milestone citing a bug in a third-party library outside the "
+     "agreed scope of work."),
+    ("Full-Stack MVP Delivery Specification Conflict", "org:healthpulse-disp", "org:techcraft-studio-disp",
+     "240000", "in_review", 3, "admin-support@forma.dev", None,
+     "Disagreement over whether the iOS app was part of the Phase 1 scope or Phase 2."),
+    ("Mentor Advisory Retainer Cancellation", "org:growthx-incubator-disp", "user:a.varma@disp.forma.dev",
+     "45000", "open", 2, None, None,
+     "Mentee cancelled 30 minutes before the scheduled session; the mentor asks for the full "
+     "cancellation fee."),
+    ("Placement Commission Dispute on Early Departure", "org:talenthub-recruiters-disp", "org:zomoto-tech-disp",
+     "120000", "awaiting_info", -1, "admin-manager@forma.dev", None,
+     "Candidate resigned on day 89 of the 90-day replacement guarantee; both sides read the "
+     "warranty clause differently. Waiting for the signed placement agreement."),
+    ("UI Design System Vector Asset Delivery", "org:finwise-disp", "user:priya.k@disp.forma.dev",
+     "35000", "open", 3, None, None,
+     "Client says the Figma design tokens do not match the Tailwind variables in the handover."),
+    ("Unpaid Trial Work Compensation", "user:naina@forma.dev", "org:fasttrack-hire-mod",
+     "30000", "open", 5, None, None,
+     "Candidate built a full production prototype during the 4-week unpaid trial and asks to be "
+     "paid for it."),
+    ("Data Migration Contract Termination", "org:aerocloud-disp", "org:dataengineers-disp",
+     "175000", "resolved", None, None,
+     ("split", "Mediator negotiated a 50-50 split based on the partially completed SQL migration "
+      "scripts. The parties settle directly; no money moves on Forma.", 7),
+     "Contract ended early; the client disputes the value of the migration work delivered."),
+    ("Mobile App Security Audit Sign-off", "org:safepay-india-disp", "org:cyberarmor-labs-disp",
+     "90000", "resolved", None, None,
+     ("respondent_favoured", "The audit report found zero critical vulnerabilities and met the "
+      "agreed scope; the client agreed to pay the final tranche directly.", 14),
+     "Client withheld the final tranche, saying the audit missed the payment module."),
+]
+
+
+async def seed_step15f(db) -> tuple[int, int]:
+    """Idempotent: appeals only while ``moderation_appeals`` is empty, disputes
+    only while ``disputes`` is empty. Needs the 15e cases (run after it)."""
+    from app.models.appeal import Dispute, ModerationAppeal
+    from app.models.moderation import ModerationCase
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Appeal and dispute samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    async def org_by(slug: str) -> Organization | None:
+        return (
+            await db.execute(select(Organization).where(Organization.slug == slug))
+        ).scalar_one_or_none()
+
+    appeals_added = disputes_added = 0
+    if not (await db.execute(select(ModerationAppeal.id).limit(1))).first():
+        for key, email, org_slug, status, priority, hours, assignee, decision, reason in STEP15F_APPEALS:
+            kind, _, ref = key.partition(":")
+            if kind == "user":
+                target = await user_by(ref)
+                subject_type, subject_id = "user", target.id if target else None
+            else:
+                # The 15e job keys are not stored; find the job case by its label.
+                title = next(t for k, _, t, _, _ in STEP15E_JOBS if k == ref)
+                case = (
+                    await db.execute(
+                        select(ModerationCase).where(
+                            ModerationCase.subject_type == "job",
+                            ModerationCase.subject_label.like(f"{title} · %"),
+                        )
+                    )
+                ).scalars().first()
+                subject_type, subject_id = "job", case.subject_id if case else None
+            if subject_id is None:
+                continue
+            case = (
+                await db.execute(
+                    select(ModerationCase).where(
+                        ModerationCase.subject_type == subject_type,
+                        ModerationCase.subject_id == subject_id,
+                        ModerationCase.status == "resolved",
+                        ModerationCase.resolution_action.in_(["warned", "removed", "suspended"]),
+                    )
+                )
+            ).scalars().first()
+            appellant = await user_by(email)
+            if case is None or appellant is None:
+                continue
+            org = await org_by(org_slug) if org_slug else None
+            created = now - timedelta(hours=hours)
+            row = ModerationAppeal(
+                user_id=appellant.id, organization_id=org.id if org else None,
+                original_case_id=case.id, original_decision=case.resolution_action,
+                reason=reason, status=status, priority=priority,
+                created_at=created, updated_at=created,
+            )
+            if assignee:
+                staff = await user_by(assignee)
+                row.assigned_to = staff.id if staff else None
+            if decision is not None:
+                outcome, decider, note, days = decision
+                staff = await user_by(decider)
+                row.outcome = outcome
+                row.decided_by = staff.id if staff else None
+                row.decided_at = now - timedelta(days=days)
+                row.decision_note = note
+                row.updated_at = row.decided_at
+                if outcome == "overturned" and case.resolution_action == "warned":
+                    # What the real decide endpoint records for a withdrawn warning.
+                    row.reversal = {"warning_overturned": True}
+            db.add(row)
+            appeals_added += 1
+        await db.flush()
+
+    if not (await db.execute(select(Dispute.id).limit(1))).first():
+        users: dict[str, User] = {}
+        for email, name, role in STEP15F_USERS:
+            user = await user_by(email)
+            if user is None:
+                user = User(
+                    primary_email=email, display_name=name, password_hash=hash_password(DEV_PASSWORD),
+                    status=AccountStatus.active, verification=ReviewState.unverified,
+                    email_verified_at=now, last_active_at=now,
+                    bio="Synthetic development account for the disputes console.",
+                )
+                db.add(user)
+                await db.flush()
+                db.add(UserRoleRow(user_id=user.id, role=role, is_primary=True))
+            users[email] = user
+        for slug, name, org_type in STEP15F_ORGS:
+            if await org_by(slug) is None:
+                db.add(Organization(
+                    name=name, slug=slug, type=org_type, status="active", country="IN",
+                    summary="Synthetic development organization for the disputes console.",
+                ))
+        await db.flush()
+
+        async def party(key: str) -> tuple[uuid.UUID | None, uuid.UUID | None]:
+            kind, _, ref = key.partition(":")
+            if kind == "user":
+                user = users.get(ref) or await user_by(ref)
+                return (user.id if user else None), None
+            org = await org_by(ref)
+            return None, (org.id if org else None)
+
+        creator = await user_by("admin-support@forma.dev")
+        resolver = await user_by("admin-manager@forma.dev")
+        for i, (title, claimant, respondent, amount, status, deadline_days, assignee,
+                resolution, details) in enumerate(STEP15F_DISPUTES):
+            c_user, c_org = await party(claimant)
+            r_user, r_org = await party(respondent)
+            if not (c_user or c_org) or not (r_user or r_org):
+                continue
+            created = now - timedelta(days=2 + i)
+            row = Dispute(
+                title=title, claimant_id=c_user, claimant_org_id=c_org,
+                respondent_id=r_user, respondent_org_id=r_org,
+                amount=Decimal(amount), currency="INR", status=status, reason=details,
+                deadline=(now + timedelta(days=deadline_days)).date() if deadline_days is not None else None,
+                created_by=creator.id if creator else None, created_at=created, updated_at=created,
+            )
+            if assignee:
+                staff = await user_by(assignee)
+                row.assigned_to = staff.id if staff else None
+            if resolution is not None:
+                outcome, text, days = resolution
+                row.resolution_outcome = outcome
+                row.resolution = text
+                row.resolved_at = now - timedelta(days=days)
+                row.resolved_by = resolver.id if resolver else None
+                row.updated_at = row.resolved_at
+            db.add(row)
+            disputes_added += 1
+    await db.commit()
+    return appeals_added, disputes_added
+
+
+# Step 15g phase B: the policy, rule and blocklist demo rows that used to live
+# in frontend/app/admin/policies/policies-data.js, plus the fraud detections
+# from moderation-data.js. Hit counts and precision figures are not carried
+# over (nothing records rule hits). The regex fee rule becomes a keyword rule
+# (regex rules never run, D9); the classifier and heuristic rules stay draft.
+# Two blocklist rules connect the fee and discrimination dictionaries to
+# their policies so the evaluation sandbox has something to match. Security
+# alerts are not seeded: they are raised by real refresh-token reuse.
+STEP15G_POLICIES = [
+    # key, title, category, version, effective date, severity, summary, surfaces, actions
+    ("fees", "Zero Fee & Upfront Payment Prohibition", "Fair Recruitment", "3.2", date(2026, 1, 15), "critical",
+     "Employers and recruiters are strictly barred from soliciting any fees, security deposits, "
+     "training costs, or equipment purchase payments from candidates.",
+     ["job_posting", "message", "offer_letter"], ["hide", "suspend", "escalate"]),
+    ("screening", "Prohibited Screening & Non-Discrimination Standard", "Candidate Rights", "2.8",
+     date(2026, 2, 1), "critical",
+     "Bars screening criteria based on age, gender, caste, religion, marital status, family "
+     "planning, disability, or photos.",
+     ["screening_question", "assessment", "job_posting"], ["remove", "flag"]),
+    ("contact", "Off-Platform Disintermediation & Contact Solicitation", "Platform Integrity", "2.1",
+     date(2026, 3, 10), "medium",
+     "Restricts sharing raw WhatsApp, personal Telegram channels, or personal UPI accounts in "
+     "initial unvetted communication.",
+     ["message", "mentorship_session", "applicant_note"], ["flag", "hide", "escalate"]),
+    ("metrics", "Truth in Startup Metrics & Investor Communications", "Dealflow Integrity", "1.4",
+     date(2026, 4, 5), "high",
+     "Requires verifiable claims for ARR, GMV, and customer logos in investor data rooms. "
+     "Prohibits fabricated traction.",
+     ["profile", "data_room"], ["restrict", "flag"]),
+]
+STEP15G_BLOCKLISTS = [
+    # key, name, category, entries
+    ("fees", "Candidate Fee & Payment Keywords", "Scam Prevention",
+     ["registration fee", "security deposit", "laptop bond", "training charges", "processing cost",
+      "refundable deposit", "certification fee", "joining fee", "kit charges"]),
+    ("exclusion", "Exclusionary & Discriminatory Phrases", "Fair Employment",
+     ["young energetic only", "female preferred for front desk", "native speakers only",
+      "married candidates need not apply", "male candidates only", "unmarried only", "under 30 only"]),
+    ("domains", "High-Risk Off-Platform Domains & Redirects", "Security",
+     ["bit.ly/unverified", "t.me/free_jobs_india", "wa.link/instant_pay", "wa.me", "t.me"]),
+]
+STEP15G_RULES = [
+    # policy key, name, type, surface, severity, action, state, pattern, blocklist key
+    ("fees", "Fee Solicitation Phrases", "keyword", "job_posting", "critical", "hide", "active",
+     "deposit\ntraining fee\nregistration charge\nrefundable fee", None),
+    ("screening", "Protected Characteristics Classifier", "classifier", "screening_question", "critical",
+     "remove", "draft", "Flag questions about age, marital status or religion (needs a trained classifier).", None),
+    ("contact", "Unverified External Contact Filter", "blocklist", "message", "medium", "flag", "active",
+     None, "domains"),
+    ("metrics", "Unverified ARR Growth Anomaly Tagger", "heuristic", "profile", "high", "flag", "draft",
+     "MRR growth above 500% without an uploaded invoice.", None),
+    ("fees", "Candidate Fee Dictionary", "blocklist", None, "high", "flag", "active", None, "fees"),
+    ("screening", "Exclusionary Phrase Dictionary", "blocklist", None, "high", "flag", "active", None, "exclusion"),
+]
+STEP15G_DETECTIONS = [
+    # threat type, target ("user:email" / "org:slug" / "job:key" / None), label when no target,
+    # risk score, signals, automated action, hours ago, (outcome, note) or None
+    ("synthetic_identity", None, "Cluster of 7 accounts via 194.26.29.x", 98,
+     ["Matching device canvas fingerprint", "Sequential phone numbers"], "restrict", 0.2, None),
+    ("credential_stuffing", None, "Sign-in endpoint (4,200 requests a minute)", 99,
+     ["Known leaked combo-list usernames", "Tor exit node IP ranges"], "restrict", 1,
+     ("confirmed", "Rate limit held; no account was taken over. Combo list reported to the CERT-In desk.")),
+    ("forged_document", "user:arvind.swamy@mod.forma.dev", None, 87,
+     ["PDF metadata shows edited Photoshop layers on the diploma certificate"], "flag", 2, None),
+    ("fake_funding", "org:ecotech-ventures-mod", None, 82,
+     ["Lead investor's domain was registered 2 days ago behind a privacy guard"], "hide", 4, None),
+    ("scam_job", "job:earn5000", None, 92,
+     ["Text matches a known Telegram crypto recruitment template"], "flag", 24, None),
+    ("location_spoofing", None, "18 freelancer profiles (region: Mumbai)", 71,
+     ["Commercial VPN datacenter IPs during a live test submission"], None, 48,
+     ("false_positive", "Shared coworking-space VPN; confirmed with two of the users.")),
+]
+
+
+async def seed_step15g(db) -> tuple[int, int, int, int]:
+    """Idempotent: policies, rules and blocklists only while ``trust_policies``
+    is empty; detections only while ``fraud_detections`` is empty."""
+    from app.models.fraud import FraudDetection
+    from app.models.policy import PolicyBlocklist, PolicyRule, TrustPolicy
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Policy and fraud samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    policies_added = rules_added = blocklists_added = detections_added = 0
+    if not (await db.execute(select(TrustPolicy.id).limit(1))).first():
+        owner = await user_by("admin-manager@forma.dev")
+        policies: dict[str, TrustPolicy] = {}
+        for key, title, category, version, effective, severity, summary, surfaces, actions in STEP15G_POLICIES:
+            row = TrustPolicy(
+                title=title, version=version, category=category, effective_date=effective,
+                severity=severity, status="active", summary=summary, surfaces=surfaces,
+                actions=actions, owner_id=owner.id if owner else None,
+            )
+            db.add(row)
+            policies[key] = row
+            policies_added += 1
+        blocklists: dict[str, PolicyBlocklist] = {}
+        for key, name, category, entries in STEP15G_BLOCKLISTS:
+            row = PolicyBlocklist(name=name, category=category, entries=entries)
+            db.add(row)
+            blocklists[key] = row
+            blocklists_added += 1
+        await db.flush()
+        for pkey, name, rtype, surface, severity, action, state, pattern, bkey in STEP15G_RULES:
+            db.add(PolicyRule(
+                policy_id=policies[pkey].id, name=name, rule_type=rtype, surface=surface,
+                severity=severity, action=action, state=state, pattern=pattern,
+                blocklist_id=blocklists[bkey].id if bkey else None,
+            ))
+            rules_added += 1
+        await db.flush()
+
+    if not (await db.execute(select(FraudDetection.id).limit(1))).first():
+        reviewer = await user_by("admin-support@forma.dev")
+        for threat, target_key, label, score, signals, action, hours, review in STEP15G_DETECTIONS:
+            target_type = target_id = None
+            if target_key:
+                kind, _, ref = target_key.partition(":")
+                if kind == "user":
+                    user = await user_by(ref)
+                    target_type, target_id, label = "user", (user.id if user else None), (user.display_name if user else None)
+                elif kind == "org":
+                    org = (
+                        await db.execute(select(Organization).where(Organization.slug == ref))
+                    ).scalar_one_or_none()
+                    target_type, target_id, label = "organization", (org.id if org else None), (org.name if org else None)
+                else:
+                    title = next(t for k, _, t, _, _ in STEP15E_JOBS if k == ref)
+                    job = (await db.execute(select(Job).where(Job.title == title))).scalars().first()
+                    target_type, target_id, label = "job", (job.id if job else None), title
+                if target_id is None:
+                    continue
+            detected = now - timedelta(hours=hours)
+            row = FraudDetection(
+                threat_type=threat, target_type=target_type, target_id=target_id,
+                target_label=label, risk_score=score, signals=signals, automated_action=action,
+                status="open", detected_at=detected, created_at=detected, updated_at=detected,
+            )
+            if review is not None:
+                outcome, note = review
+                row.status = "resolved"
+                row.outcome = outcome
+                row.review_note = note
+                row.reviewed_by = reviewer.id if reviewer else None
+                row.reviewed_at = detected + timedelta(minutes=40)
+                row.updated_at = row.reviewed_at
+            db.add(row)
+            detections_added += 1
+    await db.commit()
+    return policies_added, rules_added, blocklists_added, detections_added
+
+
 # Step 15b phase B: the /admin/audit demo page used to hardcode audit rows and
 # export requests (audit-data.js). Those used actions the backend does not
 # have (refund, break-glass, feature flag), so the seed writes real events
@@ -6231,6 +6619,14 @@ async def seed() -> None:
         # the demo reporter accounts).
         cases_15e_added, reports_15e_added = await seed_step15e(db)
 
+        # Step 15f: appeals of the resolved 15e cases, and disputes.
+        appeals_15f_added, disputes_15f_added = await seed_step15f(db)
+
+        # Step 15g: trust policies, rules, blocklists and fraud detections
+        # (after 15e so the detection targets exist).
+        (policies_15g_added, rules_15g_added, blocklists_15g_added,
+         detections_15g_added) = await seed_step15g(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -6247,6 +6643,9 @@ async def seed() -> None:
           f"{users_15c_added} / {orgs_15c_added}")
     print(f"  + verification requests (15d): {verifications_added}")
     print(f"  + moderation cases / user reports (15e): {cases_15e_added} / {reports_15e_added}")
+    print(f"  + appeals / disputes (15f): {appeals_15f_added} / {disputes_15f_added}")
+    print(f"  + policies / rules / blocklists / fraud detections (15g): {policies_15g_added} / "
+          f"{rules_15g_added} / {blocklists_15g_added} / {detections_15g_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

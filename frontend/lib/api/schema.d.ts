@@ -1861,6 +1861,435 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Appeals queue (support and above)
+         * @description Filters combine with AND. `pending_only` keeps open and in-review appeals. `q` matches the appellant name or email, the organization name, the subject label, or an exact appeal or case id. `counts` are registry-wide.
+         */
+        get: operations["list_appeals_api_v1_admin_appeals_get"];
+        put?: never;
+        /**
+         * Record an appeal received outside the product (support and above)
+         * @description For a suspended user who cannot sign in, or an appeal sent by email. The appellant is the person or organization the decision was about. 404 for an unknown case; 409 `NOT_APPEALABLE`, `APPEAL_WINDOW_CLOSED`, `APPEAL_EXISTS` or `SELF_ACTION`.
+         */
+        post: operations["record_appeal_api_v1_admin_appeals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/appeals/{appeal_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One appeal with the original decision (support and above) */
+        get: operations["get_appeal_api_v1_admin_appeals__appeal_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/appeals/{appeal_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take, drop or assign an appeal (support self; manager anyone)
+         * @description Assigning an open appeal moves it to in_review.
+         */
+        post: operations["assign_appeal_api_v1_admin_appeals__appeal_id__assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/appeals/{appeal_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Uphold or overturn the decision (manager and above)
+         * @description `overturned` undoes what it can: restores a suspended account or organization, reopens a removed job, shows a removed review again; the result is in `reversal`. `decision_note` is shown to the appellant. No notification is sent.
+         */
+        post: operations["decide_appeal_api_v1_admin_appeals__appeal_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/disputes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Disputes (support and above)
+         * @description Filters combine with AND. `active_only` keeps open, in-review and awaiting-info disputes; `overdue` keeps active ones past their deadline. `party_id` matches a user or organization on either side. `q` matches the title or an exact id. `counts` are registry-wide.
+         */
+        get: operations["list_disputes_api_v1_admin_disputes_get"];
+        put?: never;
+        /**
+         * Record a dispute (support and above)
+         * @description Each side is one user or one organization. With a context the parties must be its two sides (422 otherwise). Unknown parties or contexts are 422.
+         */
+        post: operations["create_dispute_api_v1_admin_disputes_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/disputes/{dispute_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One dispute with its history (support and above) */
+        get: operations["get_dispute_api_v1_admin_disputes__dispute_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a dispute (support; assigning others needs a manager) */
+        patch: operations["update_dispute_api_v1_admin_disputes__dispute_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/disputes/{dispute_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a dispute (manager and above)
+         * @description Records the outcome and resolution. Final; no money moves.
+         */
+        post: operations["resolve_dispute_api_v1_admin_disputes__dispute_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/moderation/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Moderation decisions about me or my organization
+         * @description Without `organization_id`: decisions about my account and reviews I wrote. With it: decisions about that organization and its jobs (owners and admins only; 404 for non-members, 403 for members and viewers), plus `active_disputes`. Dismissed reports are never listed. Who reported and staff notes are never shown.
+         */
+        get: operations["list_decisions_api_v1_moderation_decisions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/appeals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Appeal a moderation decision
+         * @description 404 when the decision does not exist or is not about you or your organization. 409 `NOT_APPEALABLE` (dismissed or not resolved), `APPEAL_WINDOW_CLOSED` or `APPEAL_EXISTS` (one appeal per decision).
+         */
+        post: operations["submit_appeal_api_v1_appeals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/policies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trust policies (support and above)
+         * @description Filters combine with AND. `q` matches the title or summary. `counts` are registry-wide.
+         */
+        get: operations["list_policies_api_v1_admin_policies_get"];
+        put?: never;
+        /** Create a policy (manager and above) */
+        post: operations["create_policy_api_v1_admin_policies_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/policies/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Test text against the live rules (support and above)
+         * @description Runs the active keyword and blocklist rules of active policies (whole words, case-insensitive). With `surface`, only rules covering it. Nothing is stored or enforced. Rate limited per admin.
+         */
+        post: operations["evaluate_api_v1_admin_policies_evaluate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/policies/{policy_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One policy with its rules and history (support and above) */
+        get: operations["get_policy_api_v1_admin_policies__policy_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit a policy in place (manager and above)
+         * @description `status: retired` stops all of its rules from matching. The audit log keeps the earlier values.
+         */
+        patch: operations["update_policy_api_v1_admin_policies__policy_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/policy-rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rules across policies (support and above) */
+        get: operations["list_rules_api_v1_admin_policy_rules_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/policies/{policy_id}/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a rule to a policy (manager and above)
+         * @description `keyword`: phrases in `pattern`, one per line. `blocklist`: `blocklist_id`. `regex`/`classifier`/`heuristic` stay draft (422 `RULE_NOT_EXECUTABLE`).
+         */
+        post: operations["create_rule_api_v1_admin_policies__policy_id__rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/policy-rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit, pause or activate a rule (manager and above) */
+        patch: operations["update_rule_api_v1_admin_policy_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/blocklists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Blocklists with a few example entries (support and above) */
+        get: operations["list_blocklists_api_v1_admin_blocklists_get"];
+        put?: never;
+        /** Create a blocklist (manager and above) */
+        post: operations["create_blocklist_api_v1_admin_blocklists_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/blocklists/{blocklist_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One blocklist with all entries (support and above) */
+        get: operations["get_blocklist_api_v1_admin_blocklists__blocklist_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Rename a blocklist or replace its entries (manager and above) */
+        patch: operations["update_blocklist_api_v1_admin_blocklists__blocklist_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/fraud-detections": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fraud detections (support and above)
+         * @description Filters combine with AND. `open_only` keeps open and in-review detections. `q` matches the target label or an exact detection or target id. `counts` are registry-wide.
+         */
+        get: operations["list_detections_api_v1_admin_fraud_detections_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/fraud-detections/{detection_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One fraud detection (support and above) */
+        get: operations["get_detection_api_v1_admin_fraud_detections__detection_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/fraud-detections/{detection_id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm or dismiss a fraud detection (support and above)
+         * @description `confirmed` on a user, organization, job or review opens or joins a moderation case of type `fraud` (`case_id`); enforcement is decided on that case.
+         */
+        post: operations["review_detection_api_v1_admin_fraud_detections__detection_id__review_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/security-alerts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Security alerts (support and above)
+         * @description `active_only` keeps open and acknowledged alerts. Newest activity first.
+         */
+        get: operations["list_alerts_api_v1_admin_security_alerts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/security-alerts/{alert_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Acknowledge, resolve or dismiss a security alert (manager and above) */
+        patch: operations["update_alert_api_v1_admin_security_alerts__alert_id__patch"];
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -7513,6 +7942,200 @@ export interface components {
         AddRoleRequest: {
             role: components["schemas"]["UserRole"];
         };
+        /** AdminAlertCounts */
+        AdminAlertCounts: {
+            /** Total */
+            total: number;
+            /** Open */
+            open: number;
+            /** Acknowledged */
+            acknowledged: number;
+            /** Critical Active */
+            critical_active: number;
+        };
+        /** AdminAlertItem */
+        AdminAlertItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            alert_type: components["schemas"]["AlertType"];
+            severity: components["schemas"]["SeverityLevel"];
+            /** Summary */
+            summary: string;
+            /** Detail */
+            detail: string | null;
+            user: components["schemas"]["AdminReporter"] | null;
+            /** Ip */
+            ip: string | null;
+            status: components["schemas"]["AlertStatus"];
+            /** Status Reason */
+            status_reason: string | null;
+            /** Occurrences */
+            occurrences: number;
+            /**
+             * Last Seen At
+             * Format: date-time
+             */
+            last_seen_at: string;
+            resolved_by: components["schemas"]["ModerationPersonRef"] | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminAlertPage */
+        AdminAlertPage: {
+            /** Items */
+            items: components["schemas"]["AdminAlertItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminAlertCounts"];
+        };
+        /**
+         * AdminAppealCounts
+         * @description Registry-wide totals (not affected by the list filters).
+         */
+        AdminAppealCounts: {
+            /** Total */
+            total: number;
+            /** Pending */
+            pending: number;
+            /** Upheld */
+            upheld: number;
+            /** Overturned */
+            overturned: number;
+        };
+        /** AdminAppealDetail */
+        AdminAppealDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            appellant: components["schemas"]["AdminReporter"] | null;
+            organization: components["schemas"]["AdminOrgRef"] | null;
+            subject: components["schemas"]["ModerationSubjectRef"];
+            original_decision: components["schemas"]["ResolutionAction"];
+            priority: components["schemas"]["CasePriority"];
+            status: components["schemas"]["CaseStatus"];
+            outcome: components["schemas"]["AppealOutcome"] | null;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            recorded_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Reason */
+            reason: string;
+            /** Decision Note */
+            decision_note: string | null;
+            decided_by: components["schemas"]["ModerationPersonRef"] | null;
+            /** Reversal */
+            reversal: {
+                [key: string]: unknown;
+            } | null;
+            case: components["schemas"]["AdminCaseListItem"];
+            /** Case Resolution Note */
+            case_resolution_note: string | null;
+            case_resolved_by: components["schemas"]["ModerationPersonRef"] | null;
+            /** Case Enforcement */
+            case_enforcement: {
+                [key: string]: unknown;
+            } | null;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** AdminAppealListItem */
+        AdminAppealListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            appellant: components["schemas"]["AdminReporter"] | null;
+            organization: components["schemas"]["AdminOrgRef"] | null;
+            subject: components["schemas"]["ModerationSubjectRef"];
+            original_decision: components["schemas"]["ResolutionAction"];
+            priority: components["schemas"]["CasePriority"];
+            status: components["schemas"]["CaseStatus"];
+            outcome: components["schemas"]["AppealOutcome"] | null;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            recorded_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminAppealPage */
+        AdminAppealPage: {
+            /** Items */
+            items: components["schemas"]["AdminAppealListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminAppealCounts"];
+        };
+        /**
+         * AdminAppealRecord
+         * @description Type in an appeal received outside the product (email, letter) for
+         *     the person or organization the decision was about. ``statement`` is
+         *     the appellant's text; ``reason`` (why staff record it) goes to the
+         *     audit log.
+         */
+        AdminAppealRecord: {
+            /** Reason */
+            reason: string;
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            /** Statement */
+            statement: string;
+        };
         /** AdminCaseDetail */
         AdminCaseDetail: {
             /**
@@ -7548,6 +8171,7 @@ export interface components {
              * Format: date-time
              */
             updated_at: string;
+            policy?: components["schemas"]["CasePolicyRef"] | null;
             /** Resolution Note */
             resolution_note: string | null;
             /** Enforcement */
@@ -7681,6 +8305,201 @@ export interface components {
             org_id: string | null;
             /** Org Name */
             org_name: string | null;
+        };
+        /**
+         * AdminDetectionCounts
+         * @description Registry-wide totals (not affected by the list filters).
+         */
+        AdminDetectionCounts: {
+            /** Total */
+            total: number;
+            /** Open */
+            open: number;
+            /** High Risk Open */
+            high_risk_open: number;
+            /** Confirmed */
+            confirmed: number;
+            /** False Positive */
+            false_positive: number;
+        };
+        /** AdminDetectionDetail */
+        AdminDetectionDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            threat_type: components["schemas"]["ThreatType"];
+            target: components["schemas"]["DetectionTarget"] | null;
+            /** Target Label */
+            target_label: string | null;
+            /** Risk Score */
+            risk_score: number;
+            /** Signals */
+            signals: string[];
+            automated_action: components["schemas"]["PolicyAction"] | null;
+            status: components["schemas"]["DetectionStatus"];
+            outcome: components["schemas"]["DetectionOutcome"] | null;
+            /** Case Id */
+            case_id: string | null;
+            /**
+             * Detected At
+             * Format: date-time
+             */
+            detected_at: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Review Note */
+            review_note: string | null;
+            reviewed_by: components["schemas"]["ModerationPersonRef"] | null;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** AdminDetectionListItem */
+        AdminDetectionListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            threat_type: components["schemas"]["ThreatType"];
+            target: components["schemas"]["DetectionTarget"] | null;
+            /** Target Label */
+            target_label: string | null;
+            /** Risk Score */
+            risk_score: number;
+            /** Signals */
+            signals: string[];
+            automated_action: components["schemas"]["PolicyAction"] | null;
+            status: components["schemas"]["DetectionStatus"];
+            outcome: components["schemas"]["DetectionOutcome"] | null;
+            /** Case Id */
+            case_id: string | null;
+            /**
+             * Detected At
+             * Format: date-time
+             */
+            detected_at: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
+        };
+        /** AdminDetectionPage */
+        AdminDetectionPage: {
+            /** Items */
+            items: components["schemas"]["AdminDetectionListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminDetectionCounts"];
+        };
+        /**
+         * AdminDisputeCounts
+         * @description Registry-wide totals (not affected by the list filters).
+         */
+        AdminDisputeCounts: {
+            /** Total */
+            total: number;
+            /** Active */
+            active: number;
+            /** Overdue */
+            overdue: number;
+            /** Resolved */
+            resolved: number;
+        };
+        /** AdminDisputeDetail */
+        AdminDisputeDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            claimant: components["schemas"]["PartyRef"] | null;
+            respondent: components["schemas"]["PartyRef"] | null;
+            context: components["schemas"]["DisputeContextRef"] | null;
+            /** Amount */
+            amount: string | null;
+            /** Currency */
+            currency: string;
+            status: components["schemas"]["CaseStatus"];
+            /** Deadline */
+            deadline: string | null;
+            /** Overdue */
+            overdue: boolean;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            resolution_outcome: components["schemas"]["DisputeOutcome"] | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Details */
+            details: string | null;
+            /** Resolution */
+            resolution: string | null;
+            resolved_by: components["schemas"]["ModerationPersonRef"] | null;
+            created_by: components["schemas"]["ModerationPersonRef"] | null;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** AdminDisputeListItem */
+        AdminDisputeListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            claimant: components["schemas"]["PartyRef"] | null;
+            respondent: components["schemas"]["PartyRef"] | null;
+            context: components["schemas"]["DisputeContextRef"] | null;
+            /** Amount */
+            amount: string | null;
+            /** Currency */
+            currency: string;
+            status: components["schemas"]["CaseStatus"];
+            /** Deadline */
+            deadline: string | null;
+            /** Overdue */
+            overdue: boolean;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            resolution_outcome: components["schemas"]["DisputeOutcome"] | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminDisputePage */
+        AdminDisputePage: {
+            /** Items */
+            items: components["schemas"]["AdminDisputeListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminDisputeCounts"];
         };
         /** AdminEvidence */
         AdminEvidence: {
@@ -7839,6 +8658,16 @@ export interface components {
             resolved_last_7_days: number;
             /** Avg Resolution Hours 7D */
             avg_resolution_hours_7d: number | null;
+            /**
+             * Pending Appeals
+             * @default 0
+             */
+            pending_appeals?: number;
+            /**
+             * Open Disputes
+             * @default 0
+             */
+            open_disputes?: number;
         };
         /** AdminOrgDetail */
         AdminOrgDetail: {
@@ -7950,6 +8779,16 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+        };
+        /** AdminOrgRef */
+        AdminOrgRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
         };
         /** AdminOrgVerificationUpdate */
         AdminOrgVerificationUpdate: {
@@ -8979,6 +9818,30 @@ export interface components {
          * @enum {string}
          */
         AlertFrequency: "instant" | "daily" | "weekly";
+        /**
+         * AlertStatus
+         * @enum {string}
+         */
+        AlertStatus: "open" | "acknowledged" | "resolved" | "false_positive";
+        /**
+         * AlertType
+         * @enum {string}
+         */
+        AlertType: "refresh_token_reuse" | "admin_refresh_token_reuse" | "brute_force" | "impossible_travel" | "other";
+        /**
+         * AlertUpdate
+         * @description Acknowledge (still active, repeats keep counting), resolve or mark a
+         *     false positive. ``reason`` is kept on the alert and in the audit log.
+         */
+        AlertUpdate: {
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "acknowledged" | "resolved" | "false_positive";
+        };
         /** AnswerSnapshot */
         AnswerSnapshot: {
             /**
@@ -9000,6 +9863,37 @@ export interface components {
             /** Value */
             value: string | boolean;
         };
+        /**
+         * AppealCreate
+         * @description Appeal one decision listed by ``GET /moderation/decisions``.
+         */
+        AppealCreate: {
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            /** Reason */
+            reason: string;
+        };
+        /**
+         * AppealDecide
+         * @description ``overturned`` undoes the decision (restore the account or
+         *     organization, reopen the job, show the review again). ``decision_note``
+         *     is shown to the appellant; ``reason`` stays in the audit log.
+         */
+        AppealDecide: {
+            /** Reason */
+            reason: string;
+            outcome: components["schemas"]["AppealOutcome"];
+            /** Decision Note */
+            decision_note?: string | null;
+        };
+        /**
+         * AppealOutcome
+         * @enum {string}
+         */
+        AppealOutcome: "upheld" | "overturned";
         /** ApplicantPage */
         ApplicantPage: {
             context?: components["schemas"]["JobReviewContext"] | null;
@@ -9330,7 +10224,7 @@ export interface components {
          *     so a caller cannot file a login under "money" by mistake.
          * @enum {string}
          */
-        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed";
+        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed" | "moderation.appeal.recorded" | "moderation.appeal.assigned" | "moderation.appeal.decided" | "dispute.opened" | "dispute.updated" | "dispute.resolved" | "policy.created" | "policy.updated" | "policy.rule.created" | "policy.rule.updated" | "policy.blocklist.created" | "policy.blocklist.updated" | "fraud.detection.reviewed" | "security.alert.updated";
         /**
          * AuditActorRole
          * @enum {string}
@@ -9638,7 +10532,7 @@ export interface components {
          * AuditTargetType
          * @enum {string}
          */
-        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report";
+        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report" | "moderation_appeal" | "dispute" | "trust_policy" | "policy_rule" | "policy_blocklist" | "fraud_detection" | "security_alert";
         /**
          * AvailabilityMode
          * @enum {string}
@@ -9726,6 +10620,117 @@ export interface components {
              * @description The zone every slot is expressed in, when they agree; else null.
              */
             timezone?: string | null;
+        };
+        /**
+         * BlocklistCreate
+         * @description Entries are phrases matched case-insensitively as whole words; they
+         *     are trimmed, lower-cased and de-duplicated (at most 1000, each 2-120
+         *     characters).
+         */
+        BlocklistCreate: {
+            /** Reason */
+            reason: string;
+            /** Name */
+            name: string;
+            /** Category */
+            category: string;
+            /** Entries */
+            entries?: string[];
+        };
+        /** BlocklistDetail */
+        BlocklistDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Category */
+            category: string;
+            /** Entry Count */
+            entry_count: number;
+            /** Examples */
+            examples: string[];
+            /** Rule Count */
+            rule_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Entries */
+            entries: string[];
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** BlocklistListItem */
+        BlocklistListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Category */
+            category: string;
+            /** Entry Count */
+            entry_count: number;
+            /** Examples */
+            examples: string[];
+            /** Rule Count */
+            rule_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** BlocklistPage */
+        BlocklistPage: {
+            /** Items */
+            items: components["schemas"]["BlocklistListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** BlocklistRef */
+        BlocklistRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * BlocklistUpdate
+         * @description ``entries`` replaces the whole list.
+         */
+        BlocklistUpdate: {
+            /** Reason */
+            reason: string;
+            /** Name */
+            name?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Entries */
+            entries?: string[] | null;
         };
         /**
          * BookableSlot
@@ -10049,6 +11054,21 @@ export interface components {
             severity?: components["schemas"]["SeverityLevel"];
         };
         /**
+         * CasePolicyRef
+         * @description Step 15g: the trust policy a case is linked to.
+         */
+        CasePolicyRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+        };
+        /**
          * CasePriority
          * @enum {string}
          */
@@ -10083,8 +11103,9 @@ export interface components {
         CaseType: "user_report" | "content" | "fraud" | "staff";
         /**
          * CaseUpdate
-         * @description Change at least one of priority, severity or the triage status.
-         *     A priority change moves the SLA due time (creation + window).
+         * @description Change at least one of priority, severity, the triage status or the
+         *     trust policy (Step 15g; ``policy_id: null`` unlinks it). A priority
+         *     change moves the SLA due time (creation + window).
          */
         CaseUpdate: {
             /** Reason */
@@ -10093,6 +11114,8 @@ export interface components {
             severity?: components["schemas"]["SeverityLevel"] | null;
             /** Status */
             status?: ("triaged" | "in_review" | "awaiting_info") | null;
+            /** Policy Id */
+            policy_id?: string | null;
         };
         /** ChangeEmailRequest */
         ChangeEmailRequest: {
@@ -10859,6 +11882,41 @@ export interface components {
          * @enum {string}
          */
         Department: "engineering" | "product" | "design" | "sales" | "marketing" | "operations" | "finance" | "people" | "legal" | "support" | "other";
+        /**
+         * DetectionOutcome
+         * @enum {string}
+         */
+        DetectionOutcome: "confirmed" | "false_positive";
+        /**
+         * DetectionReview
+         * @description ``confirmed`` with a user, organization, job or review target opens
+         *     (or joins) a 15e moderation case of type ``fraud``; the detection links
+         *     to it. ``false_positive`` closes the detection only. ``note`` is kept
+         *     on the detection; ``reason`` goes to the audit log.
+         */
+        DetectionReview: {
+            /** Reason */
+            reason: string;
+            outcome: components["schemas"]["DetectionOutcome"];
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * DetectionStatus
+         * @enum {string}
+         */
+        DetectionStatus: "open" | "in_review" | "resolved";
+        /** DetectionTarget */
+        DetectionTarget: {
+            type: components["schemas"]["ModerationTarget"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+        };
         /** DiligenceChecklistCreate */
         DiligenceChecklistCreate: {
             /**
@@ -11032,6 +12090,91 @@ export interface components {
             due_on?: string | null;
             /** Response */
             response?: string | null;
+        };
+        /**
+         * DisputeContext
+         * @enum {string}
+         */
+        DisputeContext: "offer" | "hire" | "mentorship" | "deliverable";
+        /** DisputeContextRef */
+        DisputeContextRef: {
+            type: components["schemas"]["DisputeContext"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+        };
+        /**
+         * DisputeCreate
+         * @description Record a dispute. With a context, both parties must be the two sides
+         *     of it (offer/hire: the employer organization and the candidate;
+         *     mentorship/deliverable: the startup organization and the mentor).
+         */
+        DisputeCreate: {
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+            claimant: components["schemas"]["PartyIn"];
+            respondent: components["schemas"]["PartyIn"];
+            context_type?: components["schemas"]["DisputeContext"] | null;
+            /** Context Id */
+            context_id?: string | null;
+            /** Amount */
+            amount?: number | string | null;
+            /**
+             * Currency
+             * @default INR
+             */
+            currency?: string;
+            /** Details */
+            details?: string | null;
+            /** Deadline */
+            deadline?: string | null;
+        };
+        /**
+         * DisputeOutcome
+         * @enum {string}
+         */
+        DisputeOutcome: "claimant_favoured" | "respondent_favoured" | "split" | "withdrawn";
+        /**
+         * DisputeResolve
+         * @description Close the dispute with an outcome. ``resolution`` explains it (kept
+         *     on the dispute); ``reason`` goes to the audit log. No money moves.
+         */
+        DisputeResolve: {
+            /** Reason */
+            reason: string;
+            outcome: components["schemas"]["DisputeOutcome"];
+            /** Resolution */
+            resolution: string;
+        };
+        /**
+         * DisputeUpdate
+         * @description Change one or more fields. ``deadline: null`` clears it;
+         *     ``assignee_id: null`` unassigns. Support staff may only take or drop
+         *     the dispute themselves; anything else needs a manager.
+         */
+        DisputeUpdate: {
+            /** Reason */
+            reason: string;
+            /** Title */
+            title?: string | null;
+            /** Status */
+            status?: ("open" | "in_review" | "awaiting_info") | null;
+            /** Deadline */
+            deadline?: string | null;
+            /** Amount */
+            amount?: number | string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Details */
+            details?: string | null;
+            /** Assignee Id */
+            assignee_id?: string | null;
         };
         /** DocumentCreate */
         DocumentCreate: {
@@ -11358,6 +12501,49 @@ export interface components {
             ask?: string | null;
             /** Message */
             message?: string | null;
+        };
+        /** EvaluateMatch */
+        EvaluateMatch: {
+            /**
+             * Policy Id
+             * Format: uuid
+             */
+            policy_id: string;
+            /** Policy Title */
+            policy_title: string;
+            /**
+             * Rule Id
+             * Format: uuid
+             */
+            rule_id: string;
+            /** Rule Name */
+            rule_name: string;
+            rule_type: components["schemas"]["RuleType"];
+            severity: components["schemas"]["SeverityLevel"];
+            action: components["schemas"]["PolicyAction"];
+            /** Phrases */
+            phrases: string[];
+        };
+        /**
+         * EvaluateRequest
+         * @description Test text against the live rules (active keyword and blocklist rules
+         *     of active policies). Nothing is stored or enforced.
+         */
+        EvaluateRequest: {
+            /** Text */
+            text: string;
+            surface?: components["schemas"]["PolicySurface"] | null;
+        };
+        /** EvaluateResult */
+        EvaluateResult: {
+            /** Matched */
+            matched: boolean;
+            /** Rules Checked */
+            rules_checked: number;
+            suggested_action: components["schemas"]["PolicyAction"] | null;
+            max_severity: components["schemas"]["SeverityLevel"] | null;
+            /** Matches */
+            matches: components["schemas"]["EvaluateMatch"][];
         };
         /**
          * ExportStatus
@@ -15375,6 +16561,76 @@ export interface components {
             /** Count */
             count: number;
         };
+        /** MyAppeal */
+        MyAppeal: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            status: components["schemas"]["CaseStatus"];
+            outcome: components["schemas"]["AppealOutcome"] | null;
+            original_decision: components["schemas"]["ResolutionAction"];
+            /** Reason */
+            reason: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Decided At */
+            decided_at: string | null;
+            /** Decision Note */
+            decision_note: string | null;
+        };
+        /**
+         * MyDecision
+         * @description A resolved moderation decision about me, my review or my organization.
+         */
+        MyDecision: {
+            /**
+             * Case Id
+             * Format: uuid
+             */
+            case_id: string;
+            subject: components["schemas"]["ModerationSubjectRef"];
+            /** Organization Id */
+            organization_id: string | null;
+            action: components["schemas"]["ResolutionAction"];
+            /** Categories */
+            categories: components["schemas"]["ReportCategory"][];
+            /**
+             * Resolved At
+             * Format: date-time
+             */
+            resolved_at: string;
+            /** Appealable */
+            appealable: boolean;
+            /**
+             * Appeal Deadline
+             * Format: date-time
+             */
+            appeal_deadline: string;
+            appeal: components["schemas"]["MyAppeal"] | null;
+        };
+        /** MyDecisionPage */
+        MyDecisionPage: {
+            /** Items */
+            items: components["schemas"]["MyDecision"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Active Disputes */
+            active_disputes?: number | null;
+        };
         /** MyVerification */
         MyVerification: {
             /**
@@ -16183,6 +17439,39 @@ export interface components {
             /** Responded At */
             responded_at: string | null;
         };
+        /** PartyIn */
+        PartyIn: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user" | "organization";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+        };
+        /**
+         * PartyRef
+         * @description ``name`` is null when the account or organization is gone.
+         */
+        PartyRef: {
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "user" | "organization";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string | null;
+            /** Email */
+            email?: string | null;
+        };
         /** PipelinePatch */
         PipelinePatch: {
             /** Stage */
@@ -16205,6 +17494,210 @@ export interface components {
          * @enum {string}
          */
         PipelineStage: "interested" | "intro" | "meeting" | "data_room" | "diligence" | "offer" | "committed" | "passed" | "closed";
+        /**
+         * PolicyAction
+         * @enum {string}
+         */
+        PolicyAction: "allow" | "flag" | "hide" | "remove" | "restrict" | "suspend" | "escalate";
+        /**
+         * PolicyCounts
+         * @description Registry-wide totals (not affected by the list filters).
+         */
+        PolicyCounts: {
+            /** Total */
+            total: number;
+            /** Active */
+            active: number;
+            /** Draft */
+            draft: number;
+            /** Retired */
+            retired: number;
+            /** Active Rules */
+            active_rules: number;
+        };
+        /**
+         * PolicyCreate
+         * @description A new policy. ``status`` may be draft or active; retire with PATCH.
+         *     ``owner_id`` is an admin (support or above) responsible for it.
+         */
+        PolicyCreate: {
+            /** Reason */
+            reason: string;
+            /** Title */
+            title: string;
+            /**
+             * Version
+             * @default 1.0
+             */
+            version?: string;
+            /** Category */
+            category: string;
+            /** Effective Date */
+            effective_date?: string | null;
+            /** @default medium */
+            severity?: components["schemas"]["SeverityLevel"];
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status?: "draft" | "active";
+            /** Summary */
+            summary?: string | null;
+            /** Surfaces */
+            surfaces?: components["schemas"]["PolicySurface"][];
+            /** Actions */
+            actions?: components["schemas"]["PolicyAction"][];
+            /** Owner Id */
+            owner_id?: string | null;
+        };
+        /** PolicyDetail */
+        PolicyDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Category */
+            category: string;
+            /** Effective Date */
+            effective_date: string | null;
+            severity: components["schemas"]["SeverityLevel"];
+            status: components["schemas"]["PolicyStatus"];
+            /** Summary */
+            summary: string | null;
+            /** Surfaces */
+            surfaces: components["schemas"]["PolicySurface"][];
+            /** Actions */
+            actions: components["schemas"]["PolicyAction"][];
+            owner: components["schemas"]["ModerationPersonRef"] | null;
+            /** Rule Count */
+            rule_count: number;
+            /** Active Rule Count */
+            active_rule_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Rules */
+            rules: components["schemas"]["RuleView"][];
+            /** Active Cases */
+            active_cases: number;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** PolicyListItem */
+        PolicyListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Category */
+            category: string;
+            /** Effective Date */
+            effective_date: string | null;
+            severity: components["schemas"]["SeverityLevel"];
+            status: components["schemas"]["PolicyStatus"];
+            /** Summary */
+            summary: string | null;
+            /** Surfaces */
+            surfaces: components["schemas"]["PolicySurface"][];
+            /** Actions */
+            actions: components["schemas"]["PolicyAction"][];
+            owner: components["schemas"]["ModerationPersonRef"] | null;
+            /** Rule Count */
+            rule_count: number;
+            /** Active Rule Count */
+            active_rule_count: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** PolicyPage */
+        PolicyPage: {
+            /** Items */
+            items: components["schemas"]["PolicyListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["PolicyCounts"];
+        };
+        /** PolicyRef */
+        PolicyRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            status: components["schemas"]["PolicyStatus"];
+        };
+        /**
+         * PolicyStatus
+         * @enum {string}
+         */
+        PolicyStatus: "draft" | "active" | "retired";
+        /**
+         * PolicySurface
+         * @enum {string}
+         */
+        PolicySurface: "job_posting" | "screening_question" | "message" | "offer_letter" | "assessment" | "profile" | "mentorship_session" | "applicant_note" | "data_room" | "review";
+        /**
+         * PolicyUpdate
+         * @description Edit in place (D8). Change ``version`` when the text changes; the
+         *     audit log keeps every earlier state. ``status: retired`` stops all its
+         *     rules from matching.
+         */
+        PolicyUpdate: {
+            /** Reason */
+            reason: string;
+            /** Title */
+            title?: string | null;
+            /** Version */
+            version?: string | null;
+            /** Category */
+            category?: string | null;
+            /** Effective Date */
+            effective_date?: string | null;
+            severity?: components["schemas"]["SeverityLevel"] | null;
+            status?: components["schemas"]["PolicyStatus"] | null;
+            /** Summary */
+            summary?: string | null;
+            /** Surfaces */
+            surfaces?: components["schemas"]["PolicySurface"][] | null;
+            /** Actions */
+            actions?: components["schemas"]["PolicyAction"][] | null;
+            /** Owner Id */
+            owner_id?: string | null;
+        };
         /** PracticeDimensionScore */
         PracticeDimensionScore: {
             /** Key */
@@ -17235,6 +18728,103 @@ export interface components {
          * @enum {string}
          */
         RoundStatus: "draft" | "open" | "paused" | "closed" | "cancelled";
+        /**
+         * RuleCreate
+         * @description A rule of a policy. ``keyword``: ``pattern`` holds phrases, one per
+         *     line (matched case-insensitively as whole words). ``blocklist``: needs
+         *     ``blocklist_id``, no pattern. ``regex`` / ``classifier`` /
+         *     ``heuristic``: ``pattern`` is a description for a later engine; these
+         *     rules stay ``draft`` (422 ``RULE_NOT_EXECUTABLE`` otherwise).
+         */
+        RuleCreate: {
+            /** Reason */
+            reason: string;
+            /** Name */
+            name: string;
+            rule_type: components["schemas"]["RuleType"];
+            surface?: components["schemas"]["PolicySurface"] | null;
+            /** @default medium */
+            severity?: components["schemas"]["SeverityLevel"];
+            /** @default flag */
+            action?: components["schemas"]["PolicyAction"];
+            /** @default draft */
+            state?: components["schemas"]["RuleState"];
+            /** Pattern */
+            pattern?: string | null;
+            /** Blocklist Id */
+            blocklist_id?: string | null;
+        };
+        /** RulePage */
+        RulePage: {
+            /** Items */
+            items: components["schemas"]["RuleView"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /**
+         * RuleState
+         * @enum {string}
+         */
+        RuleState: "active" | "paused" | "draft";
+        /**
+         * RuleType
+         * @enum {string}
+         */
+        RuleType: "keyword" | "blocklist" | "regex" | "classifier" | "heuristic";
+        /**
+         * RuleUpdate
+         * @description ``rule_type`` and the policy cannot change (make a new rule).
+         *     ``surface: null`` = every surface of the policy.
+         */
+        RuleUpdate: {
+            /** Reason */
+            reason: string;
+            /** Name */
+            name?: string | null;
+            surface?: components["schemas"]["PolicySurface"] | null;
+            severity?: components["schemas"]["SeverityLevel"] | null;
+            action?: components["schemas"]["PolicyAction"] | null;
+            state?: components["schemas"]["RuleState"] | null;
+            /** Pattern */
+            pattern?: string | null;
+            /** Blocklist Id */
+            blocklist_id?: string | null;
+        };
+        /** RuleView */
+        RuleView: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            policy: components["schemas"]["PolicyRef"];
+            /** Name */
+            name: string;
+            rule_type: components["schemas"]["RuleType"];
+            surface: components["schemas"]["PolicySurface"] | null;
+            severity: components["schemas"]["SeverityLevel"];
+            action: components["schemas"]["PolicyAction"];
+            state: components["schemas"]["RuleState"];
+            /** Pattern */
+            pattern: string | null;
+            blocklist: components["schemas"]["BlocklistRef"] | null;
+            /** Executable */
+            executable: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
         /**
          * SalaryPeriod
          * @enum {string}
@@ -19140,6 +20730,11 @@ export interface components {
             /** Items */
             items?: components["schemas"]["TemplateItemCreate"][] | null;
         };
+        /**
+         * ThreatType
+         * @enum {string}
+         */
+        ThreatType: "synthetic_identity" | "account_takeover" | "credential_stuffing" | "forged_document" | "payment_fraud" | "fake_funding" | "scam_job" | "referral_abuse" | "location_spoofing" | "other";
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
@@ -27199,6 +28794,1879 @@ export interface operations {
                 content?: never;
             };
             /** @description Too many reports */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_appeals_api_v1_admin_appeals_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CaseStatus"] | null;
+                pending_only?: boolean;
+                outcome?: components["schemas"]["AppealOutcome"] | null;
+                priority?: components["schemas"]["CasePriority"] | null;
+                assigned?: ("me" | "unassigned") | null;
+                q?: string | null;
+                sort?: "created_desc" | "created_asc" | "priority_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAppealPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    record_appeal_api_v1_admin_appeals_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminAppealRecord"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAppealDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Case not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_APPEALABLE, APPEAL_WINDOW_CLOSED, APPEAL_EXISTS, SELF_ACTION */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_appeal_api_v1_admin_appeals__appeal_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                appeal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAppealDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Appeal not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    assign_appeal_api_v1_admin_appeals__appeal_id__assign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                appeal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseAssign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAppealDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Appeal not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decide_appeal_api_v1_admin_appeals__appeal_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                appeal_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppealDecide"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAppealDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Appeal not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_disputes_api_v1_admin_disputes_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CaseStatus"] | null;
+                active_only?: boolean;
+                overdue?: boolean;
+                context_type?: components["schemas"]["DisputeContext"] | null;
+                party_id?: string | null;
+                assigned?: ("me" | "unassigned") | null;
+                q?: string | null;
+                sort?: "created_desc" | "created_asc" | "deadline_asc" | "amount_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDisputePage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_dispute_api_v1_admin_disputes_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDisputeDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION (you or your organization is a party) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_dispute_api_v1_admin_disputes__dispute_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dispute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDisputeDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dispute not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_dispute_api_v1_admin_disputes__dispute_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dispute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDisputeDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dispute not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolve_dispute_api_v1_admin_disputes__dispute_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dispute_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DisputeResolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDisputeDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Dispute not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_decisions_api_v1_moderation_decisions_get: {
+        parameters: {
+            query?: {
+                organization_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDecisionPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organization member below admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organization not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_appeal_api_v1_appeals_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AppealCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyAppeal"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organization member below admin */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Decision not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description NOT_APPEALABLE, APPEAL_WINDOW_CLOSED or APPEAL_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 20-4000 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many appeals */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_policies_api_v1_admin_policies_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["PolicyStatus"] | null;
+                severity?: components["schemas"]["SeverityLevel"] | null;
+                category?: string | null;
+                surface?: components["schemas"]["PolicySurface"] | null;
+                q?: string | null;
+                sort?: "updated_desc" | "title_asc" | "severity_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_policy_api_v1_admin_policies_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing would change), DUPLICATE_POLICY/BLOCKLIST */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error or RULE_NOT_EXECUTABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    evaluate_api_v1_admin_policies_evaluate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EvaluateRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EvaluateResult"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (text 1-5000 characters) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_policy_api_v1_admin_policies__policy_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Policy not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_policy_api_v1_admin_policies__policy_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PolicyUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PolicyDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing would change), DUPLICATE_POLICY/BLOCKLIST */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error or RULE_NOT_EXECUTABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_rules_api_v1_admin_policy_rules_get: {
+        parameters: {
+            query?: {
+                policy_id?: string | null;
+                state?: components["schemas"]["RuleState"] | null;
+                rule_type?: components["schemas"]["RuleType"] | null;
+                surface?: components["schemas"]["PolicySurface"] | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RulePage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_rule_api_v1_admin_policies__policy_id__rules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                policy_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleView"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing would change), DUPLICATE_POLICY/BLOCKLIST */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error or RULE_NOT_EXECUTABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_rule_api_v1_admin_policy_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleView"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing would change), DUPLICATE_POLICY/BLOCKLIST */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error or RULE_NOT_EXECUTABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_blocklists_api_v1_admin_blocklists_get: {
+        parameters: {
+            query?: {
+                category?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_blocklist_api_v1_admin_blocklists_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing would change), DUPLICATE_POLICY/BLOCKLIST */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error or RULE_NOT_EXECUTABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_blocklist_api_v1_admin_blocklists__blocklist_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                blocklist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Blocklist not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_blocklist_api_v1_admin_blocklists__blocklist_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                blocklist_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BlocklistUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BlocklistDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing would change), DUPLICATE_POLICY/BLOCKLIST */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error or RULE_NOT_EXECUTABLE */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_detections_api_v1_admin_fraud_detections_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["DetectionStatus"] | null;
+                open_only?: boolean;
+                threat_type?: components["schemas"]["ThreatType"] | null;
+                min_score?: number | null;
+                target_id?: string | null;
+                q?: string | null;
+                sort?: "risk_desc" | "detected_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDetectionPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_detection_api_v1_admin_fraud_detections__detection_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                detection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDetectionDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Detection not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    review_detection_api_v1_admin_fraud_detections__detection_id__review_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                detection_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DetectionReview"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDetectionDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_alerts_api_v1_admin_security_alerts_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AlertStatus"] | null;
+                active_only?: boolean;
+                severity?: components["schemas"]["SeverityLevel"] | null;
+                alert_type?: components["schemas"]["AlertType"] | null;
+                user_id?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAlertPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_alert_api_v1_admin_security_alerts__alert_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                alert_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AlertUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAlertItem"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
             429: {
                 headers: {
                     [name: string]: unknown;

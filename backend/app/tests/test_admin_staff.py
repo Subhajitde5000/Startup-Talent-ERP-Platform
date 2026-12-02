@@ -135,7 +135,7 @@ async def test_me_shows_level_permissions_and_current_session(
         "verifications.summary",
         "moderation.summary",
     }
-    # Step 15c (+ 15d, 15e)
+    # Step 15c (+ 15d, 15e, 15f, 15g)
     assert keys["support"] == keys["analyst"] | {
         "users.read",
         "users.manage",
@@ -143,12 +143,24 @@ async def test_me_shows_level_permissions_and_current_session(
         "verifications.review",
         "moderation.read",
         "moderation.triage",
+        # Step 15f
+        "appeals.read",
+        "appeals.manage",
+        "disputes.manage",
+        # Step 15g
+        "policies.read",
+        "fraud.review",
+        "security_alerts.read",
     }
     assert keys["manager"] == keys["support"] | {
         "users.verify",
         "orgs.manage",
         "verifications.decide",
         "moderation.enforce",
+        "appeals.decide",
+        "disputes.resolve",
+        "policies.manage",
+        "security_alerts.manage",
         "admin.profile.manage_own",
         "admin.staff.read",
         "readiness.review",

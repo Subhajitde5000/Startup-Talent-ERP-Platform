@@ -130,6 +130,15 @@ class AuditTargetType(enum.StrEnum):
     # Step 15e
     moderation_case = "moderation_case"
     user_report = "user_report"
+    # Step 15f
+    moderation_appeal = "moderation_appeal"
+    dispute = "dispute"
+    # Step 15g
+    trust_policy = "trust_policy"
+    policy_rule = "policy_rule"
+    policy_blocklist = "policy_blocklist"
+    fraud_detection = "fraud_detection"
+    security_alert = "security_alert"
 
 
 class AuditAction(enum.StrEnum):
@@ -188,6 +197,25 @@ class AuditAction(enum.StrEnum):
     moderation_case_escalated = "moderation.case.escalated"
     moderation_case_resolved = "moderation.case.resolved"
     moderation_report_dismissed = "moderation.report.dismissed"
+    # Step 15f: appeals (an appeal filed by the user themselves is not an
+    # admin action and is not audited, like 15e reports) and disputes.
+    moderation_appeal_recorded = "moderation.appeal.recorded"
+    moderation_appeal_assigned = "moderation.appeal.assigned"
+    moderation_appeal_decided = "moderation.appeal.decided"
+    dispute_opened = "dispute.opened"
+    dispute_updated = "dispute.updated"
+    dispute_resolved = "dispute.resolved"
+    # Step 15g: policy engine (configuration), fraud review and security
+    # alerts. Alerts raised by the system are records themselves, not
+    # audited; staff changes to them are.
+    policy_created = "policy.created"
+    policy_updated = "policy.updated"
+    policy_rule_created = "policy.rule.created"
+    policy_rule_updated = "policy.rule.updated"
+    policy_blocklist_created = "policy.blocklist.created"
+    policy_blocklist_updated = "policy.blocklist.updated"
+    fraud_detection_reviewed = "fraud.detection.reviewed"
+    security_alert_updated = "security.alert.updated"
 
 
 class IntegrityStatus(enum.StrEnum):

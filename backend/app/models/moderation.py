@@ -26,7 +26,7 @@ Deviations from schema.sql (approved in the 15e plan):
   ``content`` cases come from Step 10 scans and ``fraud`` from 15g).
 - ``source`` free text -> CHECK ``user_report/automated_flag/
   provider_alert/staff``.
-- ``policy_id`` -> ``trust_policies`` left out until 15g builds that table.
+- ``policy_id`` -> ``trust_policies`` added by 15g (revision 0059, SET NULL).
 - ``resolution`` free text -> ``resolution_action`` (CHECK) plus
   ``resolution_note``; added ``enforcement`` (what the resolution changed).
 - Partial unique index: one active case per subject and case type.
@@ -213,6 +213,10 @@ class ModerationCase(Base):
         PG_UUID(as_uuid=True), ForeignKey("admin_members.user_id", ondelete="SET NULL")
     )
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Step 15g: the trust policy the case is about (set by staff, optional).
+    policy_id: Mapped[uuid.UUID | None] = mapped_column(
+        PG_UUID(as_uuid=True), ForeignKey("trust_policies.id", ondelete="SET NULL")
+    )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now()
     )
@@ -246,6 +250,7 @@ class ModerationCase(Base):
         Index("moderation_cases_subject_idx", "subject_type", "subject_id"),
         Index("moderation_cases_type_idx", "case_type", "status"),
         Index("moderation_cases_assignee_idx", "assigned_to", "status"),
+        Index("moderation_cases_policy_idx", "policy_id"),
         Index(
             "moderation_cases_active_subject_key",
             "subject_type",

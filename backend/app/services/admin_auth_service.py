@@ -54,6 +54,8 @@ from app.core.security import (
 from app.models.admin import AdminMember, MfaFactorKind, UserMfaFactor
 from app.models.audit import AuditAction, AuditTargetType
 from app.models.auth import AuthSession
+from app.models.fraud import AlertType
+from app.models.moderation import SeverityLevel
 from app.models.user import User
 from app.schemas.admin import (
     AdminLoginRequest,
@@ -61,7 +63,7 @@ from app.schemas.admin import (
     AdminMfaVerifyRequest,
     AdminTokenResponse,
 )
-from app.services import audit_service
+from app.services import audit_service, security_alert_service
 from app.services.auth_service import (
     _get_user_by_email,
     _normalise_email,
@@ -506,6 +508,17 @@ async def refresh(
     if session.revoked_at is not None:
         if session.revoked_reason == "rotated":
             await _revoke_chain(db, session)
+            # Step 15g: a rotated admin token came back (stolen or replayed).
+            await security_alert_service.raise_alert(
+                db,
+                AlertType.admin_refresh_token_reuse,
+                severity=SeverityLevel.critical,
+                summary="A rotated admin refresh token was used again; the admin session "
+                "chain was revoked.",
+                user_id=session.user_id,
+                ip=ip,
+                detail=f"Session {session.id}",
+            )
             await db.commit()
             raise token_reused()
         raise invalid_token("Your admin session has ended. Please sign in again.")

@@ -1,12 +1,14 @@
 from app.models.activity import ActivityEvent, ActivityEventType
 from app.models.admin import AdminMember, AdminPermissionLevel, MfaFactorKind, UserMfaFactor
 from app.models.ai_usage import AiUsageEvent
+from app.models.appeal import Dispute, ModerationAppeal
 from app.models.application_note import ApplicationNote
 from app.models.audit import AuditEvent, AuditExportRequest, AuditIntegrityCheck
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
 from app.models.data_room import DataRoom, DataRoomDocument, DataRoomDocumentVersion, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
 from app.models.file import File
+from app.models.fraud import FraudDetection, SecurityAlert
 from app.models.hire import (
     Hire,
     HireDocument,
@@ -23,6 +25,7 @@ from app.models.job_alert import AlertFrequency, JobAlert
 from app.models.job_application import ApplicationStageEvent, JobApplication
 from app.models.moderation import ModerationCase, UserReport
 from app.models.offer import JobOffer, JobOfferStatus, OfferDeclineReason
+from app.models.policy import PolicyBlocklist, PolicyRule, TrustPolicy
 from app.models.practice import PracticeDrill, PracticeSession, PracticeTranscriptTurn
 from app.models.resume import (
     Resume,
@@ -36,6 +39,13 @@ from app.models.user import AccountStatus, ReviewState, User, UserRole, UserRole
 from app.models.verification import Verification, VerificationCheck
 
 __all__ = [
+    "Dispute",
+    "FraudDetection",
+    "SecurityAlert",
+    "ModerationAppeal",
+    "PolicyBlocklist",
+    "PolicyRule",
+    "TrustPolicy",
     "ModerationCase",
     "UserReport",
     "AdminMember",
