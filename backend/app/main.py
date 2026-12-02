@@ -17,12 +17,17 @@ from app.core.logging import RequestIDMiddleware, configure_logging
 from app.db.session import engine
 from app.routers import (
     admin,
+    admin_appeals,
     admin_audit,
+    admin_disputes,
+    admin_fraud,
     admin_moderation,
+    admin_policies,
     admin_users,
     admin_verifications,
     agreement,
     analytics,
+    appeals,
     applicant_pipeline,
     auth,
     availability,
@@ -161,6 +166,14 @@ def create_app() -> FastAPI:
     # Step 15e: moderation (admin) and user reports.
     app.include_router(admin_moderation.router, prefix=settings.API_V1_PREFIX)
     app.include_router(reports.router, prefix=settings.API_V1_PREFIX)
+    # Step 15f: appeals (admin + appellant side) and disputes (admin).
+    app.include_router(admin_appeals.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_disputes.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(appeals.router, prefix=settings.API_V1_PREFIX)
+    # Step 15g: trust policies, rules and blocklists (admin).
+    app.include_router(admin_policies.router, prefix=settings.API_V1_PREFIX)
+    # Step 15g: fraud detections and security alerts (admin).
+    app.include_router(admin_fraud.router, prefix=settings.API_V1_PREFIX)
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(skills.router, prefix=settings.API_V1_PREFIX)
     app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)

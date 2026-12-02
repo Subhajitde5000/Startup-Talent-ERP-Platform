@@ -70,17 +70,24 @@ class CaseCreate(AdminReasonRequest):
 
 
 class CaseUpdate(AdminReasonRequest):
-    """Change at least one of priority, severity or the triage status.
-    A priority change moves the SLA due time (creation + window)."""
+    """Change at least one of priority, severity, the triage status or the
+    trust policy (Step 15g; ``policy_id: null`` unlinks it). A priority
+    change moves the SLA due time (creation + window)."""
 
     priority: CasePriority | None = None
     severity: SeverityLevel | None = None
     status: TriageStatus | None = None
+    policy_id: UUID | None = None
 
     @model_validator(mode="after")
     def _something(self) -> "CaseUpdate":
-        if self.priority is None and self.severity is None and self.status is None:
-            raise ValueError("Give at least one of priority, severity or status.")
+        if (
+            self.priority is None
+            and self.severity is None
+            and self.status is None
+            and "policy_id" not in self.model_fields_set
+        ):
+            raise ValueError("Give at least one of priority, severity, status or policy_id.")
         return self
 
 
@@ -214,7 +221,16 @@ class AdminCaseHistoryItem(BaseModel):
     after: dict[str, Any] | None
 
 
+class CasePolicyRef(BaseModel):
+    """Step 15g: the trust policy a case is linked to."""
+
+    id: UUID
+    title: str
+    version: str
+
+
 class AdminCaseDetail(AdminCaseListItem):
+    policy: CasePolicyRef | None = None
     resolution_note: str | None
     enforcement: dict[str, Any] | None
     resolved_by: ModerationPersonRef | None
@@ -235,6 +251,9 @@ class AdminModerationSummary(BaseModel):
     reports_last_24h: int
     resolved_last_7_days: int
     avg_resolution_hours_7d: float | None
+    # Step 15f: appeals waiting for a decision, and disputes not resolved.
+    pending_appeals: int = 0
+    open_disputes: int = 0
 
 
 class AdminReportListItem(BaseModel):

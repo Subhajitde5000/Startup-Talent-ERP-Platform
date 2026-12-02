@@ -554,6 +554,13 @@ async def restore_user(
     db: AsyncSession, ctx: AdminContext, user_id: uuid.UUID, payload: AdminReasonRequest
 ) -> AdminUserDetail:
     user = await _writable_target(db, ctx, user_id)
+    await _restore(db, ctx, user, reason=payload.reason, permission=PERM_MANAGE)
+    return await _commit_detail(db, user)
+
+
+async def _restore(
+    db: AsyncSession, ctx: AdminContext, user: User, *, reason: str, permission: str
+) -> dict[str, Any]:
     if user.status != AccountStatus.suspended:
         raise conflict("Only suspended accounts can be restored.", INVALID_STATE)
     # Never skip email verification: an unverified account goes back to pending.
@@ -564,13 +571,23 @@ async def restore_user(
         ctx,
         AuditAction.user_restored,
         user,
-        permission=PERM_MANAGE,
-        reason=payload.reason,
+        permission=permission,
+        reason=reason,
         field="status",
         before={"status": AccountStatus.suspended},
         after={"status": after},
     )
-    return await _commit_detail(db, user)
+    return {"user_status_after": str(after)}
+
+
+async def restore_user_in_transaction(
+    db: AsyncSession, ctx: AdminContext, user_id: uuid.UUID, *, reason: str, permission: str
+) -> dict[str, Any]:
+    """``restore_user`` without the rate limit or commit, for a caller that
+    commits its own change in the same transaction (15f: an overturned
+    appeal). Same guards and audit row."""
+    user = await _guarded_target(db, ctx, user_id)
+    return await _restore(db, ctx, user, reason=reason, permission=permission)
 
 
 async def force_logout(
@@ -902,6 +919,31 @@ async def suspend_org_in_transaction(
         after={"status": ORG_SUSPENDED},
     )
     return {"org_status_before": ORG_ACTIVE}
+
+
+async def restore_org_in_transaction(
+    db: AsyncSession, ctx: AdminContext, org_id: uuid.UUID, *, reason: str, permission: str
+) -> dict[str, Any]:
+    """``restore_org`` without the rate limit or commit (see
+    ``restore_user_in_transaction``); writes the same audit row."""
+    org = await _org(db, org_id, lock=True)
+    if org.status != ORG_SUSPENDED:
+        raise conflict("Only suspended organizations can be restored.", INVALID_STATE)
+    org.status = ORG_ACTIVE
+    await audit_service.record_admin(
+        db,
+        ctx,
+        AuditAction.org_restored,
+        permission=permission,
+        target_type=AuditTargetType.organization,
+        target_id=org.id,
+        target_field="status",
+        org_id=org.id,
+        reason=reason,
+        before={"status": ORG_SUSPENDED},
+        after={"status": ORG_ACTIVE},
+    )
+    return {"org_status_after": ORG_ACTIVE}
 
 
 async def restore_org(

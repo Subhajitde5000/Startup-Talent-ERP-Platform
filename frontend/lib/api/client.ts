@@ -162,6 +162,57 @@ export type CaseCreate = components["schemas"]["CaseCreate"];
 export type CaseUpdate = components["schemas"]["CaseUpdate"];
 export type CaseAssign = components["schemas"]["CaseAssign"];
 export type CaseResolve = components["schemas"]["CaseResolve"];
+// Step 15f: appeals of moderation decisions and disputes between parties.
+export type AppealOutcome = NonNullable<components["schemas"]["AdminAppealListItem"]["outcome"]>;
+export type AppealCreate = components["schemas"]["AppealCreate"];
+export type MyAppeal = components["schemas"]["MyAppeal"];
+export type MyDecision = components["schemas"]["MyDecision"];
+export type MyDecisionPage = components["schemas"]["MyDecisionPage"];
+export type AdminAppealListItem = components["schemas"]["AdminAppealListItem"];
+export type AdminAppealPage = components["schemas"]["AdminAppealPage"];
+export type AdminAppealDetail = components["schemas"]["AdminAppealDetail"];
+export type AdminAppealRecord = components["schemas"]["AdminAppealRecord"];
+export type AppealDecide = components["schemas"]["AppealDecide"];
+export type AdminDisputeListItem = components["schemas"]["AdminDisputeListItem"];
+export type AdminDisputePage = components["schemas"]["AdminDisputePage"];
+export type AdminDisputeDetail = components["schemas"]["AdminDisputeDetail"];
+export type DisputeCreate = components["schemas"]["DisputeCreate"];
+export type DisputeUpdate = components["schemas"]["DisputeUpdate"];
+export type DisputeResolve = components["schemas"]["DisputeResolve"];
+export type DisputeContext = NonNullable<components["schemas"]["DisputeCreate"]["context_type"]>;
+// Step 15g: trust policies, rules, blocklists, fraud detections, security alerts.
+export type PolicyListItem = components["schemas"]["PolicyListItem"];
+export type PolicyPage = components["schemas"]["PolicyPage"];
+export type PolicyDetail = components["schemas"]["PolicyDetail"];
+export type PolicyCreate = components["schemas"]["PolicyCreate"];
+export type PolicyUpdate = components["schemas"]["PolicyUpdate"];
+export type PolicySurface = components["schemas"]["PolicySurface"];
+export type PolicyAction = components["schemas"]["PolicyAction"];
+export type PolicyStatus = components["schemas"]["PolicyStatus"];
+export type RuleView = components["schemas"]["RuleView"];
+export type RulePage = components["schemas"]["RulePage"];
+export type RuleCreate = components["schemas"]["RuleCreate"];
+export type RuleUpdate = components["schemas"]["RuleUpdate"];
+export type RuleType = components["schemas"]["RuleType"];
+export type RuleState = components["schemas"]["RuleState"];
+export type BlocklistListItem = components["schemas"]["BlocklistListItem"];
+export type BlocklistPage = components["schemas"]["BlocklistPage"];
+export type BlocklistDetail = components["schemas"]["BlocklistDetail"];
+export type BlocklistCreate = components["schemas"]["BlocklistCreate"];
+export type BlocklistUpdate = components["schemas"]["BlocklistUpdate"];
+export type EvaluateRequest = components["schemas"]["EvaluateRequest"];
+export type EvaluateResult = components["schemas"]["EvaluateResult"];
+export type ThreatType = components["schemas"]["ThreatType"];
+export type DetectionStatus = components["schemas"]["DetectionStatus"];
+export type AdminDetectionListItem = components["schemas"]["AdminDetectionListItem"];
+export type AdminDetectionPage = components["schemas"]["AdminDetectionPage"];
+export type AdminDetectionDetail = components["schemas"]["AdminDetectionDetail"];
+export type DetectionReview = components["schemas"]["DetectionReview"];
+export type AlertType = components["schemas"]["AlertType"];
+export type AlertStatus = components["schemas"]["AlertStatus"];
+export type AdminAlertItem = components["schemas"]["AdminAlertItem"];
+export type AdminAlertPage = components["schemas"]["AdminAlertPage"];
+export type AlertUpdate = components["schemas"]["AlertUpdate"];
 
 /** Query for GET /admin/users. */
 export interface AdminUserQuery {
@@ -226,6 +277,85 @@ export interface AdminReportQuery {
   case_id?: string;
   q?: string;
   sort?: "created_desc" | "severity_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/appeals (Step 15f). */
+export interface AdminAppealQuery {
+  status?: ModerationCaseStatus;
+  outcome?: AppealOutcome;
+  priority?: ModerationPriority;
+  assigned?: "me" | "unassigned";
+  q?: string;
+  sort?: "created_desc" | "created_asc" | "priority_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/disputes (Step 15f). */
+export interface AdminDisputeQuery {
+  status?: ModerationCaseStatus;
+  context_type?: DisputeContext;
+  party_id?: string;
+  assigned?: "me" | "unassigned";
+  q?: string;
+  sort?: "created_desc" | "created_asc" | "deadline_asc" | "amount_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/policies (Step 15g). */
+export interface AdminPolicyQuery {
+  status?: PolicyStatus;
+  severity?: ModerationSeverity;
+  category?: string;
+  surface?: PolicySurface;
+  q?: string;
+  sort?: "updated_desc" | "title_asc" | "severity_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/policy-rules (Step 15g). */
+export interface AdminRuleQuery {
+  policy_id?: string;
+  state?: RuleState;
+  rule_type?: RuleType;
+  surface?: PolicySurface;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/blocklists (Step 15g). */
+export interface AdminBlocklistQuery {
+  category?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/fraud-detections (Step 15g). */
+export interface AdminDetectionQuery {
+  status?: DetectionStatus;
+  open_only?: boolean;
+  threat_type?: ThreatType;
+  min_score?: number;
+  target_id?: string;
+  q?: string;
+  sort?: "risk_desc" | "detected_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/security-alerts (Step 15g). */
+export interface AdminAlertQuery {
+  status?: AlertStatus;
+  active_only?: boolean;
+  severity?: ModerationSeverity;
+  alert_type?: AlertType;
+  user_id?: string;
   limit?: number;
   offset?: number;
 }
@@ -1814,6 +1944,22 @@ export const api = {
       apiRequest<MyVerificationPage>(`/organizations/${orgId}/verifications`, { query, signal }),
     submitOrganization: (orgId: string, body: VerificationCreate) =>
       apiRequest<MyVerification>(`/organizations/${orgId}/verifications`, { method: "POST", body }),
+  },
+  /**
+   * Step 15f: resolved moderation decisions about me, my reviews, or (with
+   * ``organization_id``, owner/admin only: 404 non-member, 403 member/viewer)
+   * my organization, each with its appeal; ``active_disputes`` only for an
+   * organization.
+   */
+  moderationDecisions: {
+    list: (
+      query: { organization_id?: string; limit?: number; offset?: number } = {},
+      signal?: AbortSignal,
+    ) => apiRequest<MyDecisionPage>("/moderation/decisions", { query, signal }),
+  },
+  /** Step 15f: appeal a decision once (409 NOT_APPEALABLE / APPEAL_WINDOW_CLOSED / APPEAL_EXISTS). */
+  appeals: {
+    create: (body: AppealCreate) => apiRequest<MyAppeal>("/appeals", { method: "POST", body }),
   },
   organizations: {
     /** Orgs where I am an active member (with my_role). */
@@ -4265,6 +4411,111 @@ export const api = {
           method: "POST",
           body: { reason },
         }),
+    },
+
+    /** Step 15f: appeals (support+ reads, records and self-assigns; manager+ decides and assigns others). */
+    appeals: {
+      list: (query: AdminAppealQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminAppealPage>("/admin/appeals", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminAppealDetail>(`/admin/appeals/${id}`, { signal }),
+
+      /** An appeal received outside the product (e.g. by email from a suspended user). */
+      record: (body: AdminAppealRecord) =>
+        adminRequest<AdminAppealDetail>("/admin/appeals", { method: "POST", body }),
+
+      assign: (id: string, body: CaseAssign) =>
+        adminRequest<AdminAppealDetail>(`/admin/appeals/${id}/assign`, { method: "POST", body }),
+
+      /** upheld / overturned (an overturn restores what the decision changed). */
+      decide: (id: string, body: AppealDecide) =>
+        adminRequest<AdminAppealDetail>(`/admin/appeals/${id}/decide`, { method: "POST", body }),
+    },
+
+    /** Step 15f: disputes (support+ records and works them; manager+ assigns others and resolves). */
+    disputes: {
+      list: (query: AdminDisputeQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminDisputePage>("/admin/disputes", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminDisputeDetail>(`/admin/disputes/${id}`, { signal }),
+
+      create: (body: DisputeCreate) =>
+        adminRequest<AdminDisputeDetail>("/admin/disputes", { method: "POST", body }),
+
+      update: (id: string, body: DisputeUpdate) =>
+        adminRequest<AdminDisputeDetail>(`/admin/disputes/${id}`, { method: "PATCH", body }),
+
+      /** Records an outcome; no money moves (there is no escrow). */
+      resolve: (id: string, body: DisputeResolve) =>
+        adminRequest<AdminDisputeDetail>(`/admin/disputes/${id}/resolve`, { method: "POST", body }),
+    },
+
+    /** Step 15g: trust policies, rules and blocklists (support+ reads and evaluates; manager+ writes). */
+    policies: {
+      list: (query: AdminPolicyQuery = {}, signal?: AbortSignal) =>
+        adminRequest<PolicyPage>("/admin/policies", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<PolicyDetail>(`/admin/policies/${id}`, { signal }),
+
+      create: (body: PolicyCreate) =>
+        adminRequest<PolicyDetail>("/admin/policies", { method: "POST", body }),
+
+      update: (id: string, body: PolicyUpdate) =>
+        adminRequest<PolicyDetail>(`/admin/policies/${id}`, { method: "PATCH", body }),
+
+      /** Test text against the live keyword / blocklist rules; nothing is stored (30 per minute). */
+      evaluate: (body: EvaluateRequest) =>
+        adminRequest<EvaluateResult>("/admin/policies/evaluate", { method: "POST", body }),
+
+      listRules: (query: AdminRuleQuery = {}, signal?: AbortSignal) =>
+        adminRequest<RulePage>("/admin/policy-rules", { query: { ...query }, signal }),
+
+      /** Only keyword / blocklist rules can be active (422 RULE_NOT_EXECUTABLE otherwise). */
+      createRule: (policyId: string, body: RuleCreate) =>
+        adminRequest<RuleView>(`/admin/policies/${policyId}/rules`, { method: "POST", body }),
+
+      updateRule: (id: string, body: RuleUpdate) =>
+        adminRequest<RuleView>(`/admin/policy-rules/${id}`, { method: "PATCH", body }),
+
+      listBlocklists: (query: AdminBlocklistQuery = {}, signal?: AbortSignal) =>
+        adminRequest<BlocklistPage>("/admin/blocklists", { query: { ...query }, signal }),
+
+      getBlocklist: (id: string, signal?: AbortSignal) =>
+        adminRequest<BlocklistDetail>(`/admin/blocklists/${id}`, { signal }),
+
+      createBlocklist: (body: BlocklistCreate) =>
+        adminRequest<BlocklistDetail>("/admin/blocklists", { method: "POST", body }),
+
+      updateBlocklist: (id: string, body: BlocklistUpdate) =>
+        adminRequest<BlocklistDetail>(`/admin/blocklists/${id}`, { method: "PATCH", body }),
+    },
+
+    /** Step 15g: fraud detections (support+ reads and reviews). */
+    fraud: {
+      list: (query: AdminDetectionQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminDetectionPage>("/admin/fraud-detections", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminDetectionDetail>(`/admin/fraud-detections/${id}`, { signal }),
+
+      /** confirmed opens or joins a moderation case of type fraud; false_positive closes only. */
+      review: (id: string, body: DetectionReview) =>
+        adminRequest<AdminDetectionDetail>(`/admin/fraud-detections/${id}/review`, {
+          method: "POST",
+          body,
+        }),
+    },
+
+    /** Step 15g: security alerts (support+ reads; manager+ acknowledges, resolves or dismisses). */
+    securityAlerts: {
+      list: (query: AdminAlertQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminAlertPage>("/admin/security-alerts", { query: { ...query }, signal }),
+
+      update: (id: string, body: AlertUpdate) =>
+        adminRequest<AdminAlertItem>(`/admin/security-alerts/${id}`, { method: "PATCH", body }),
     },
 
     /** Step 15c organizations: reads support+, writes manager+ (reason required). */

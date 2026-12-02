@@ -33,8 +33,20 @@ import { useAdminAuth } from '@/lib/auth-context';
 import ReasonDialog, { ActionToast } from '../users/reason-dialog';
 import { fmtCount, fmtDateTime } from '../users/format';
 import {
+  ACTION_LABEL,
+  APPEAL_STATE_LABEL,
+  DETECTION_STATE_LABEL,
+  DISPUTE_STATUS_LABEL,
   SOURCE_LABEL,
   actionsFor,
+  appealRef,
+  appealState,
+  detectionState,
+  disputeRef,
+  fmtMoney,
+  fraudRef,
+  partyName,
+  threatLabel,
   ago,
   caseRef,
   categoryLabel,
@@ -47,15 +59,17 @@ import {
   targetLabel,
 } from './format';
 
-// Counts come from the API; appeals and disputes arrive with Step 15f and
-// fraud detections with Step 15g, so those tabs show no number yet.
+// Counts come from the API: the summary carries cases, reports, pending
+// appeals and active disputes (Step 15f); open fraud detections (Step 15g)
+// come from the detections list for staff who can review them.
 const MODERATION_TABS = [
   { key: 'queue', label: 'Active Moderation Queue' },
   { key: 'reports', label: 'User Reports' },
   { key: 'appeals', label: 'Appeals & Re-reviews' },
-  { key: 'disputes', label: 'Escrow & Platform Disputes' },
+  { key: 'disputes', label: 'Platform Disputes' },
   { key: 'fraud', label: 'Automated Fraud Detections' },
 ];
+const PREVIEW_SIZE = 5;
 const PAGE_SIZE = 20;
 
 export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
@@ -72,6 +86,9 @@ function AdminTrustSafetyView({ initialTab }) {
   const canRead = hasPermission('moderation.read');
   const canTriage = hasPermission('moderation.triage');
   const canEnforce = hasPermission('moderation.enforce');
+  const canAppeals = hasPermission('appeals.read');
+  const canDisputes = hasPermission('disputes.manage');
+  const canFraud = hasPermission('fraud.review');
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [searchInput, setSearchInput] = useState('');
@@ -90,6 +107,10 @@ function AdminTrustSafetyView({ initialTab }) {
   const [error, setError] = useState('');
   const [reports, setReports] = useState(null);
   const [reportsError, setReportsError] = useState('');
+  // Step 15f / 15g previews: the newest five of each, full lists on their pages.
+  const [appeals, setAppeals] = useState({ page: null, error: '' });
+  const [disputes, setDisputes] = useState({ page: null, error: '' });
+  const [fraud, setFraud] = useState({ page: null, error: '' });
 
   const reload = () => setReloadKey((k) => k + 1);
 
@@ -151,6 +172,46 @@ function AdminTrustSafetyView({ initialTab }) {
     return () => controller.abort();
   }, [canRead, activeTab, reloadKey]);
 
+  useEffect(() => {
+    if (!canAppeals || activeTab !== 'appeals') return undefined;
+    const controller = new AbortController();
+    setAppeals((s) => ({ ...s, error: '' }));
+    api.admin.appeals
+      .list({ limit: PREVIEW_SIZE }, controller.signal)
+      .then((page) => setAppeals({ page, error: '' }))
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setAppeals({ page: null, error: err?.message || 'Could not load the appeals.' });
+      });
+    return () => controller.abort();
+  }, [canAppeals, activeTab, reloadKey]);
+
+  useEffect(() => {
+    if (!canDisputes || activeTab !== 'disputes') return undefined;
+    const controller = new AbortController();
+    setDisputes((s) => ({ ...s, error: '' }));
+    api.admin.disputes
+      .list({ limit: PREVIEW_SIZE }, controller.signal)
+      .then((page) => setDisputes({ page, error: '' }))
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setDisputes({ page: null, error: err?.message || 'Could not load the disputes.' });
+      });
+    return () => controller.abort();
+  }, [canDisputes, activeTab, reloadKey]);
+
+  // Loaded up front: it also gives the fraud tab its count.
+  useEffect(() => {
+    if (!canFraud) return undefined;
+    const controller = new AbortController();
+    setFraud((s) => ({ ...s, error: '' }));
+    api.admin.fraud
+      .list({ open_only: true, sort: 'risk_desc', limit: PREVIEW_SIZE }, controller.signal)
+      .then((page) => setFraud({ page, error: '' }))
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setFraud({ page: null, error: err?.message || 'Could not load the fraud detections.' });
+      });
+    return () => controller.abort();
+  }, [canFraud, reloadKey]);
+
   const handleRefresh = useCallback(() => {
     setReloadKey((k) => k + 1);
     toast('Moderation queue refreshed');
@@ -163,7 +224,13 @@ function AdminTrustSafetyView({ initialTab }) {
   const kpi = (fn) => (summary ? fn(summary) : summaryError ? '—' : '…');
   const tabs = MODERATION_TABS.map((t) => ({
     ...t,
-    count: t.key === 'queue' ? summary?.active_cases : t.key === 'reports' ? summary?.open_reports : undefined,
+    count: {
+      queue: summary?.active_cases,
+      reports: summary?.open_reports,
+      appeals: summary?.pending_appeals,
+      disputes: summary?.open_disputes,
+      fraud: fraud.page?.counts?.open,
+    }[t.key],
   }));
 
   const openItem = (item, type) => {
@@ -237,7 +304,12 @@ function AdminTrustSafetyView({ initialTab }) {
           sub={summary ? `${fmtCount(summary.reports_last_24h)} in the last 24 hours` : undefined}
           status="medium"
         />
-        <MetricCard label="Appeals Pending" value="—" sub="Available with appeals (Step 15f)" status="unknown" />
+        <MetricCard
+          label="Appeals Pending"
+          value={kpi((x) => fmtCount(x.pending_appeals ?? 0))}
+          sub={summary ? `${fmtCount(summary.open_disputes ?? 0)} active disputes` : undefined}
+          status={summary?.pending_appeals ? 'medium' : 'live'}
+        />
         <MetricCard label="Auto-Mitigation Rate" value="—" sub="Not available: no automated mitigation yet" status="unknown" />
       </div>
 
@@ -466,12 +538,9 @@ function AdminTrustSafetyView({ initialTab }) {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-[#0F1B2D]">Account & Credential Appeals</h2>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">
-                    Step 15f
-                  </span>
                 </div>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Appeals submitted by restricted founders, mentors, and employers. Available with Step 15f.
+                  Appeals of warnings, take-downs and suspensions from the affected users, review authors and organization owners. Newest five shown.
                 </p>
               </div>
             </div>
@@ -487,15 +556,32 @@ function AdminTrustSafetyView({ initialTab }) {
             </div>
           </div>
 
-          <EmptyBlock
-            title="No appeals yet"
-            hint="Appeals of moderation decisions arrive with Step 15f. This list fills once users can appeal a decision."
+          <PreviewList
+            allowed={canAppeals}
+            state={appeals}
+            emptyTitle="No appeals yet"
+            emptyHint="Appeals appear here when someone appeals a moderation decision."
+            headers={['Appeal ID', 'Appellant', 'Original Decision', 'Status', 'Submitted']}
+            row={(a) => {
+              const state = appealState(a);
+              return {
+                key: a.id,
+                href: `/admin/appeals?id=${a.id}`,
+                cells: [
+                  <span key="id" className="font-mono" title={a.id}>{appealRef(a.id)}</span>,
+                  a.appellant?.display_name || a.organization?.name || 'Deleted account',
+                  `${ACTION_LABEL[a.original_decision] || a.original_decision} · ${subjectText(a.subject)}`,
+                  APPEAL_STATE_LABEL[state],
+                  ago(a.created_at),
+                ],
+              };
+            }}
           />
         </div>
       )}
 
       {/* =========================================================================
-          TAB 4: Escrow & Platform Disputes (Showing only last 5 + Open Page button)
+          TAB 4: Platform Disputes (Showing only last 5 + Open Page button)
          ========================================================================= */}
       {activeTab === 'disputes' && (
         <div className="space-y-4">
@@ -507,13 +593,10 @@ function AdminTrustSafetyView({ initialTab }) {
               </div>
               <div>
                 <div className="flex items-center gap-2">
-                  <h2 className="text-sm font-semibold text-[#0F1B2D]">Escrow & Milestone Contract Disputes</h2>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                    Step 15f
-                  </span>
+                  <h2 className="text-sm font-semibold text-[#0F1B2D]">Offer, Hire & Mentorship Disputes</h2>
                 </div>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Contested deliverables and client mediation cases. Available with Step 15f.
+                  Contested offers, hires, mentorships and deliverables in mediation. The platform holds no escrow. Newest five shown.
                 </p>
               </div>
             </div>
@@ -529,9 +612,23 @@ function AdminTrustSafetyView({ initialTab }) {
             </div>
           </div>
 
-          <EmptyBlock
-            title="No disputes yet"
-            hint="Disputes between parties arrive with Step 15f. Escrow is not offered on the platform."
+          <PreviewList
+            allowed={canDisputes}
+            state={disputes}
+            emptyTitle="No disputes yet"
+            emptyHint="Support staff record disputes from the Disputes page."
+            headers={['Dispute ID', 'Title', 'Parties', 'Amount', 'Status']}
+            row={(d) => ({
+              key: d.id,
+              href: `/admin/disputes?id=${d.id}`,
+              cells: [
+                <span key="id" className="font-mono" title={d.id}>{disputeRef(d.id)}</span>,
+                d.title,
+                `${partyName(d.claimant)} vs. ${partyName(d.respondent)}`,
+                fmtMoney(d.amount, d.currency),
+                `${DISPUTE_STATUS_LABEL[d.status] || d.status}${d.overdue ? ' (overdue)' : ''}`,
+              ],
+            })}
           />
         </div>
       )}
@@ -550,12 +647,9 @@ function AdminTrustSafetyView({ initialTab }) {
               <div>
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-[#0F1B2D]">Automated Fraud & Threat Telemetry</h2>
-                  <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-800">
-                    Step 15g
-                  </span>
                 </div>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Automated heuristics for synthetic identities and payment anomalies. Available with Step 15g.
+                  Open detections from the platform&apos;s fraud checks, highest risk first. Top five shown.
                 </p>
               </div>
             </div>
@@ -571,9 +665,23 @@ function AdminTrustSafetyView({ initialTab }) {
             </div>
           </div>
 
-          <EmptyBlock
-            title="No automated fraud detections"
-            hint="Fraud detection rules and alerts arrive with Step 15g."
+          <PreviewList
+            allowed={canFraud}
+            state={fraud}
+            emptyTitle="No open fraud detections"
+            emptyHint="Detections appear here when a fraud check flags an account, organization or listing."
+            headers={['Threat ID', 'Pattern', 'Target', 'Risk', 'Status']}
+            row={(f) => ({
+              key: f.id,
+              href: `/admin/fraud?id=${f.id}`,
+              cells: [
+                <span key="id" className="font-mono" title={f.id}>{fraudRef(f.id)}</span>,
+                threatLabel(f.threat_type),
+                f.target?.label || f.target_label || '—',
+                <span key="risk" className="font-mono font-bold">{f.risk_score}</span>,
+                DETECTION_STATE_LABEL[detectionState(f)],
+              ],
+            })}
           />
         </div>
       )}
@@ -731,3 +839,57 @@ function AdminTrustSafetyView({ initialTab }) {
 }
 
 export { AdminTrustSafetyPage };
+
+/**
+ * Step 15f / 15g tab body: the newest few rows of a list, each linking to
+ * the item on its own page. `state` is { page, error } (page null = loading).
+ */
+function PreviewList({ allowed, state, emptyTitle, emptyHint, headers, row }) {
+  if (!allowed) {
+    return (
+      <EmptyBlock
+        title="This list needs support level"
+        hint="Your access level can see the totals above. Ask a super admin if you need to work this queue."
+      />
+    );
+  }
+  if (state.error) return <ErrorBlock message={state.error} />;
+  if (!state.page) return <LoadingBlock rows={3} />;
+  if (state.page.items.length === 0) return <EmptyBlock title={emptyTitle} hint={emptyHint} />;
+  const rows = state.page.items.map(row);
+  return (
+    <Card padded={false}>
+      <ResponsiveTable>
+        <table className="w-full text-left text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
+              {headers.map((h) => (
+                <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
+              ))}
+              <th className="p-3" aria-label="Open" />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key} className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] transition">
+                {r.cells.map((c, i) => (
+                  <td key={i} className={`p-3 ${i === 0 ? 'font-medium text-[#0F1B2D] whitespace-nowrap' : 'text-[#4A5568] max-w-xs truncate'}`}>
+                    {c}
+                  </td>
+                ))}
+                <td className="p-3 whitespace-nowrap">
+                  <Link href={r.href} className="text-xs font-medium text-[#B8955A] hover:underline inline-flex items-center gap-1">
+                    Open <ChevronRight size={13} />
+                  </Link>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ResponsiveTable>
+      <div className="border-t border-[#E5E1D8] px-3 py-2.5 text-[11px] text-[#4A5568]">
+        Showing {fmtCount(rows.length)} of {fmtCount(state.page.total)}
+      </div>
+    </Card>
+  );
+}
