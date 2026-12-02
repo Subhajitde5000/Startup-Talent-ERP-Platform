@@ -5,6 +5,8 @@ from app.models.appeal import Dispute, ModerationAppeal
 from app.models.application_note import ApplicationNote
 from app.models.audit import AuditEvent, AuditExportRequest, AuditIntegrityCheck
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
+from app.models.compliance import ComplianceVendor, DataProcessingRecord, DpiaAssessment
+from app.models.consent import ConsentRecord, UserConsent
 from app.models.data_room import DataRoom, DataRoomDocument, DataRoomDocumentVersion, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
 from app.models.file import File
@@ -35,6 +37,12 @@ from app.models.resume import (
     ResumeSkill,
 )
 from app.models.saved_job import SavedJob
+from app.models.support import (
+    HelpArticle,
+    SupportTicket,
+    SupportTicketCategory,
+    SupportTicketMessage,
+)
 from app.models.user import AccountStatus, ReviewState, User, UserRole, UserRoleRow
 from app.models.verification import Verification, VerificationCheck
 
@@ -46,6 +54,15 @@ __all__ = [
     "PolicyBlocklist",
     "PolicyRule",
     "TrustPolicy",
+    "HelpArticle",
+    "SupportTicket",
+    "SupportTicketCategory",
+    "SupportTicketMessage",
+    "ConsentRecord",
+    "UserConsent",
+    "ComplianceVendor",
+    "DataProcessingRecord",
+    "DpiaAssessment",
     "ModerationCase",
     "UserReport",
     "AdminMember",
