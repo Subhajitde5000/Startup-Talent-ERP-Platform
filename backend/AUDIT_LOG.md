@@ -29,6 +29,11 @@ What is audited today:
 | `audit.export.requested` / `approved` / `denied` | admin_action |
 | `audit.export.downloaded` | sensitive_access |
 | `audit.integrity.checked` | system |
+| `verification.check_updated`, `verification.approved`, `verification.rejected`, `verification.revoked` (Step 15d) | verification |
+| `verification.expired` (Step 15d, CLI, actor `system`) | verification |
+| `verification.evidence_viewed` (Step 15d) | sensitive_access |
+| `moderation.case.opened`, `moderation.case.updated`, `moderation.case.assigned`, `moderation.case.escalated`, `moderation.case.resolved` (Step 15e; `case_id` is set) | moderation |
+| `moderation.report.dismissed` (Step 15e; target `user_report`, `case_id` is set) | moderation |
 
 Not audited:
 

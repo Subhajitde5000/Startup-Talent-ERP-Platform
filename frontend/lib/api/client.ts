@@ -123,6 +123,45 @@ export type AdminOrgListItem = components["schemas"]["AdminOrgListItem"];
 export type AdminOrgPage = components["schemas"]["AdminOrgPage"];
 export type AdminOrgDetail = components["schemas"]["AdminOrgDetail"];
 export type AdminOrgVerificationUpdate = components["schemas"]["AdminOrgVerificationUpdate"];
+// Step 15d: verification requests (admin queue and applicant submission).
+export type VerificationType = components["schemas"]["VerificationType"];
+export type VerificationStatus = components["schemas"]["VerificationStatus"];
+export type VerificationRisk = components["schemas"]["RiskTier"];
+export type VerificationCheckResult = components["schemas"]["CheckResult"];
+export type AdminVerificationListItem = components["schemas"]["AdminVerificationListItem"];
+export type AdminVerificationPage = components["schemas"]["AdminVerificationPage"];
+export type AdminVerificationSummary = components["schemas"]["AdminVerificationSummary"];
+export type AdminVerificationDetail = components["schemas"]["AdminVerificationDetail"];
+export type AdminVerificationCheck = components["schemas"]["AdminVerificationCheck"];
+export type VerificationCheckUpdate = components["schemas"]["VerificationCheckUpdate"];
+export type VerificationRejection = components["schemas"]["VerificationRejection"];
+export type MyVerification = components["schemas"]["MyVerification"];
+export type MyVerificationPage = components["schemas"]["MyVerificationPage"];
+export type VerificationOption = components["schemas"]["VerificationOption"];
+export type VerificationCreate = components["schemas"]["VerificationCreate"];
+// Step 15e: moderation cases and user reports (admin console).
+export type ModerationTarget = components["schemas"]["ModerationTarget"];
+export type ModerationCaseStatus = components["schemas"]["CaseStatus"];
+export type ModerationSeverity = components["schemas"]["SeverityLevel"];
+export type ModerationPriority = components["schemas"]["CasePriority"];
+export type ModerationResolutionAction = components["schemas"]["ResolutionAction"];
+export type ReportCategory = components["schemas"]["ReportCategory"];
+export type SlaState = NonNullable<components["schemas"]["AdminCaseListItem"]["sla_state"]>;
+export type AdminCaseListItem = components["schemas"]["AdminCaseListItem"];
+export type AdminCasePage = components["schemas"]["AdminCasePage"];
+export type AdminCaseDetail = components["schemas"]["AdminCaseDetail"];
+export type AdminCaseSubject = components["schemas"]["AdminCaseSubject"];
+export type AdminCaseReport = components["schemas"]["AdminCaseReport"];
+export type AdminCaseHistoryItem = components["schemas"]["AdminCaseHistoryItem"];
+export type AdminModerationSummary = components["schemas"]["AdminModerationSummary"];
+export type AdminReportListItem = components["schemas"]["AdminReportListItem"];
+export type AdminReportPage = components["schemas"]["AdminReportPage"];
+export type AdminReportCounts = components["schemas"]["AdminReportCounts"];
+export type AdminReportDetail = components["schemas"]["AdminReportDetail"];
+export type CaseCreate = components["schemas"]["CaseCreate"];
+export type CaseUpdate = components["schemas"]["CaseUpdate"];
+export type CaseAssign = components["schemas"]["CaseAssign"];
+export type CaseResolve = components["schemas"]["CaseResolve"];
 
 /** Query for GET /admin/users. */
 export interface AdminUserQuery {
@@ -141,6 +180,52 @@ export interface AdminOrgQuery {
   type?: components["schemas"]["OrgType"];
   status?: AccountStatus;
   verified?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/verifications. */
+export interface AdminVerificationQuery {
+  status?: VerificationStatus;
+  verification_type?: VerificationType;
+  subject_kind?: "user" | "organization";
+  category?: "startup" | "mentor" | "investor" | "employer";
+  risk?: VerificationRisk;
+  q?: string;
+  sla_breached?: boolean;
+  expiring_within_days?: number;
+  sort?: "submitted_desc" | "sla_asc" | "expires_asc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/moderation/cases. */
+export interface AdminCaseQuery {
+  status?: ModerationCaseStatus;
+  active_only?: boolean;
+  severity?: ModerationSeverity;
+  priority?: ModerationPriority;
+  case_type?: AdminCaseListItem["case_type"];
+  source?: AdminCaseListItem["source"];
+  subject_type?: ModerationTarget;
+  assigned?: "me" | "unassigned";
+  assignee_id?: string;
+  sla?: SlaState;
+  q?: string;
+  sort?: "created_desc" | "sla_asc" | "severity_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/reports. */
+export interface AdminReportQuery {
+  status?: ModerationCaseStatus;
+  category?: ReportCategory;
+  severity?: ModerationSeverity;
+  target_type?: ModerationTarget;
+  case_id?: string;
+  q?: string;
+  sort?: "created_desc" | "severity_desc";
   limit?: number;
   offset?: number;
 }
@@ -1140,7 +1225,36 @@ async function uploadPrivateFile(path: string, kind: FileKind, file: File, signa
     throw new ApiError(0, { code: "STORAGE_UPLOAD_FAILED", message: "Could not upload to private storage. Check your connection and bucket CORS, then select the file again." });
   }
   if (!response.ok) throw new ApiError(response.status, { code: "STORAGE_UPLOAD_FAILED", message: "Private storage rejected the upload. Select the file again to get a fresh upload URL." });
-  return api.files.confirm(reservation.file.id, signal);
+  let current = await api.files.confirm(reservation.file.id, signal);
+  const deadline = Date.now() + 10_000;
+  while (current.upload_status !== "ready" || current.scan_status !== "clean") {
+    if (
+      current.upload_status === "rejected" ||
+      current.upload_status === "expired" ||
+      current.scan_status === "infected" ||
+      current.scan_status === "failed"
+    ) {
+      throw new ApiError(422, {
+        code: "FILE_REJECTED",
+        message: "The uploaded file failed validation or security scanning. Please select another file.",
+      });
+    }
+    if (Date.now() >= deadline) {
+      throw new ApiError(408, {
+        code: "FILE_PROCESSING_TIMEOUT",
+        message: "The file is still being scanned. Please try submitting again in a moment.",
+      });
+    }
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, 250);
+      signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      }, { once: true });
+    });
+    current = await api.files.get(reservation.file.id, signal);
+  }
+  return current;
 }
 
 // Step 7b/7c: request and response contracts come from generated OpenAPI.
@@ -1685,6 +1799,22 @@ export const api = {
       }),
   },
 
+  /**
+   * Step 15d applicant side. Any active organization member may list (a
+   * non-member gets 404); only owners/admins may submit (403 otherwise).
+   * ``options`` says which types can be requested now and which documents
+   * each needs. 409 VERIFICATION_PENDING / ALREADY_VERIFIED on conflicts.
+   */
+  verifications: {
+    listMine: (query: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      apiRequest<MyVerificationPage>("/users/me/verifications", { query, signal }),
+    submitMine: (body: VerificationCreate) =>
+      apiRequest<MyVerification>("/users/me/verifications", { method: "POST", body }),
+    listOrganization: (orgId: string, query: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      apiRequest<MyVerificationPage>(`/organizations/${orgId}/verifications`, { query, signal }),
+    submitOrganization: (orgId: string, body: VerificationCreate) =>
+      apiRequest<MyVerification>(`/organizations/${orgId}/verifications`, { method: "POST", body }),
+  },
   organizations: {
     /** Orgs where I am an active member (with my_role). */
     mine: (signal?: AbortSignal) =>
@@ -4038,6 +4168,103 @@ export const api = {
       /** Soft delete; ``confirm_email`` must match the account (422 otherwise). */
       remove: (userId: string, body: AdminUserDeleteRequest) =>
         adminRequest<AdminUserDetail>(`/admin/users/${userId}/delete`, { method: "POST", body }),
+    },
+
+    /**
+     * Step 15d verification queue. Summary needs analyst level, reads and
+     * check results support, approve/reject/revoke manager. Every write needs
+     * a ``reason`` (internal, audited); ``applicant_message`` is what the
+     * applicant sees. Approve is 409 CHECKS_INCOMPLETE until every check is
+     * passed or skipped; reviewing yourself or your own org is 409 SELF_ACTION.
+     */
+    verifications: {
+      list: (query: AdminVerificationQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminVerificationPage>("/admin/verifications", { query: { ...query }, signal }),
+
+      summary: (signal?: AbortSignal) =>
+        adminRequest<AdminVerificationSummary>("/admin/verifications/summary", { signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminVerificationDetail>(`/admin/verifications/${id}`, { signal }),
+
+      /** Short-lived signed URL; the view is audited as sensitive access. */
+      evidence: (id: string, checkId: string) =>
+        adminRequest<FileDownloadRead>(`/admin/verifications/${id}/checks/${checkId}/evidence`).then(
+          (result) => ({ ...result, url: browserStorageUrl(result.url) }),
+        ),
+
+      updateCheck: (id: string, checkId: string, body: VerificationCheckUpdate) =>
+        adminRequest<AdminVerificationDetail>(`/admin/verifications/${id}/checks/${checkId}`, {
+          method: "PATCH",
+          body,
+        }),
+
+      approve: (id: string, reason: string) =>
+        adminRequest<AdminVerificationDetail>(`/admin/verifications/${id}/approve`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      /** Also used for "request changes": the message tells the applicant what to fix. */
+      reject: (id: string, body: VerificationRejection) =>
+        adminRequest<AdminVerificationDetail>(`/admin/verifications/${id}/reject`, {
+          method: "POST",
+          body,
+        }),
+
+      revoke: (id: string, body: VerificationRejection) =>
+        adminRequest<AdminVerificationDetail>(`/admin/verifications/${id}/revoke`, {
+          method: "POST",
+          body,
+        }),
+    },
+
+    /** Step 15e: moderation queue (summary: analyst+; the rest support+, enforcement manager+). */
+    moderation: {
+      summary: (signal?: AbortSignal) =>
+        adminRequest<AdminModerationSummary>("/admin/moderation/summary", { signal }),
+
+      listCases: (query: AdminCaseQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminCasePage>("/admin/moderation/cases", { query: { ...query }, signal }),
+
+      getCase: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminCaseDetail>(`/admin/moderation/cases/${id}`, { signal }),
+
+      openCase: (body: CaseCreate) =>
+        adminRequest<AdminCaseDetail>("/admin/moderation/cases", { method: "POST", body }),
+
+      updateCase: (id: string, body: CaseUpdate) =>
+        adminRequest<AdminCaseDetail>(`/admin/moderation/cases/${id}`, { method: "PATCH", body }),
+
+      /** Support+ may take or drop a case themselves; anything else needs manager+. */
+      assignCase: (id: string, body: CaseAssign) =>
+        adminRequest<AdminCaseDetail>(`/admin/moderation/cases/${id}/assign`, { method: "POST", body }),
+
+      escalateCase: (id: string, reason: string) =>
+        adminRequest<AdminCaseDetail>(`/admin/moderation/cases/${id}/escalate`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      /** dismissed / warned: support+; removed / suspended: manager+. */
+      resolveCase: (id: string, body: CaseResolve) =>
+        adminRequest<AdminCaseDetail>(`/admin/moderation/cases/${id}/resolve`, { method: "POST", body }),
+    },
+
+    /** Step 15e: individual user reports (support+). */
+    reports: {
+      list: (query: AdminReportQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminReportPage>("/admin/reports", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminReportDetail>(`/admin/reports/${id}`, { signal }),
+
+      /** Closes this report only; the case stays open. */
+      dismiss: (id: string, reason: string) =>
+        adminRequest<AdminReportDetail>(`/admin/reports/${id}/dismiss`, {
+          method: "POST",
+          body: { reason },
+        }),
     },
 
     /** Step 15c organizations: reads support+, writes manager+ (reason required). */

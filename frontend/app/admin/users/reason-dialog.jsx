@@ -55,10 +55,11 @@ export function apiFieldErrors(err) {
 }
 
 /**
- * `onSubmit({ reason, confirm_email, choice })` must return a promise; the
- * drawer closes itself only through `onClose` after the caller is done.
- * `choices` (optional) renders a select above the reason, e.g. the target
- * verification state.
+ * `onSubmit({ reason, confirm_email, choice, applicant_message })` must
+ * return a promise; the drawer closes itself only through `onClose` after
+ * the caller is done. `choices` (optional) renders a select above the
+ * reason, e.g. the target verification state. `messageLabel` (optional,
+ * Step 15d) adds a second text box for a message the affected user sees.
  */
 export default function ReasonDialog({
   title,
@@ -68,11 +69,14 @@ export default function ReasonDialog({
   confirmEmail,
   choices,
   initialChoice,
+  messageLabel,
+  messagePlaceholder,
   onSubmit,
   onClose,
 }) {
   const [reason, setReason] = useState('');
   const [email, setEmail] = useState('');
+  const [message, setMessage] = useState('');
   const [choice, setChoice] = useState(initialChoice ?? choices?.[0]?.value ?? '');
   const [errors, setErrors] = useState({});
   const [formError, setFormError] = useState('');
@@ -84,11 +88,11 @@ export default function ReasonDialog({
     setErrors({});
     setFormError('');
     try {
-      await onSubmit({ reason, confirm_email: email, choice });
+      await onSubmit({ reason, confirm_email: email, choice, applicant_message: message.trim() || undefined });
     } catch (err) {
       const fields = apiFieldErrors(err);
       setErrors(fields);
-      if (!fields.reason && !fields.confirm_email && !fields.state && !fields.verified) {
+      if (!fields.reason && !fields.confirm_email && !fields.state && !fields.verified && !fields.applicant_message) {
         setFormError(err?.message || 'The action could not be completed.');
       }
       setSaving(false);
@@ -135,6 +139,25 @@ export default function ReasonDialog({
           />
           <FieldError>{errors.reason}</FieldError>
         </div>
+
+        {messageLabel && (
+          <div>
+            <label htmlFor="reason-dialog-message" className="text-[#A0A7B4] block text-[11px] mb-1">
+              {messageLabel}
+            </label>
+            <textarea
+              id="reason-dialog-message"
+              value={message}
+              onChange={(e) => setMessage(e.target.value)}
+              rows={3}
+              maxLength={1000}
+              placeholder={messagePlaceholder}
+              aria-invalid={Boolean(errors.applicant_message)}
+              className="w-full rounded-lg border border-[#E5E1D8] bg-white p-2.5 text-xs text-[#0F1B2D] outline-none"
+            />
+            <FieldError>{errors.applicant_message}</FieldError>
+          </div>
+        )}
 
         {confirmEmail && (
           <div>

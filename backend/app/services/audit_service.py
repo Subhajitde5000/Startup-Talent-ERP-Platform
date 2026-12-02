@@ -107,6 +107,18 @@ ACTION_CATEGORY: dict[AuditAction, AuditCategory] = {
     AuditAction.org_suspended: AuditCategory.admin_action,
     AuditAction.org_restored: AuditCategory.admin_action,
     AuditAction.org_verification_set: AuditCategory.verification,
+    AuditAction.verification_check_updated: AuditCategory.verification,
+    AuditAction.verification_approved: AuditCategory.verification,
+    AuditAction.verification_rejected: AuditCategory.verification,
+    AuditAction.verification_revoked: AuditCategory.verification,
+    AuditAction.verification_expired: AuditCategory.verification,
+    AuditAction.verification_evidence_viewed: AuditCategory.sensitive_access,
+    AuditAction.moderation_case_opened: AuditCategory.moderation,
+    AuditAction.moderation_case_updated: AuditCategory.moderation,
+    AuditAction.moderation_case_assigned: AuditCategory.moderation,
+    AuditAction.moderation_case_escalated: AuditCategory.moderation,
+    AuditAction.moderation_case_resolved: AuditCategory.moderation,
+    AuditAction.moderation_report_dismissed: AuditCategory.moderation,
 }
 
 # Categories counted as "privileged actions" on the summary KPI.

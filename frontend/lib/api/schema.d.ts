@@ -1466,6 +1466,401 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/admin/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Verification queue (support and above)
+         * @description Filters combine with AND. `expiring_within_days` keeps current verifications that expire within that many days. `q` matches the applicant name or an exact verification, user or organization id.
+         */
+        get: operations["list_verifications_api_v1_admin_verifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/verifications/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Verification queue totals (analyst and above) */
+        get: operations["verifications_summary_api_v1_admin_verifications_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/verifications/{verification_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One verification request with its checks, subject and recent history */
+        get: operations["get_verification_api_v1_admin_verifications__verification_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/verifications/{verification_id}/checks/{check_id}/evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Short-lived download link for a check's evidence file (audited)
+         * @description 404 `EVIDENCE_DELETED` when the applicant deleted the file; 409 `FILE_NOT_READY` while it is not clean.
+         */
+        get: operations["check_evidence_api_v1_admin_verifications__verification_id__checks__check_id__evidence_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/verifications/{verification_id}/checks/{check_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Record one check result (support and above)
+         * @description Only while the request is pending. Risk is recomputed.
+         */
+        patch: operations["update_check_api_v1_admin_verifications__verification_id__checks__check_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/verifications/{verification_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a pending request (manager and above)
+         * @description Every check must be passed or skipped. The applicant is emailed.
+         */
+        post: operations["approve_api_v1_admin_verifications__verification_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/verifications/{verification_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a pending request (manager and above)
+         * @description Also used for “request changes”: put what to fix in `applicant_message`; the applicant can send a new request. The applicant is emailed.
+         */
+        post: operations["reject_api_v1_admin_verifications__verification_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/verifications/{verification_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Revoke a current verification (manager and above) */
+        post: operations["revoke_api_v1_admin_verifications__verification_id__revoke_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My verification requests and the types I can ask for */
+        get: operations["list_my_verifications_api_v1_users_me_verifications_get"];
+        put?: never;
+        /**
+         * Ask for a verification of my own account
+         * @description Attach one of your own ready, clean personal files for every document check of the type (see `options[].checks` on the list endpoint).
+         */
+        post: operations["submit_my_verification_api_v1_users_me_verifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/organizations/{org_id}/verifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** An organization's verification requests (any active member) */
+        get: operations["list_org_verifications_api_v1_organizations__org_id__verifications_get"];
+        put?: never;
+        /**
+         * Ask for a verification of an organization (owner or admin)
+         * @description Evidence files must belong to the same organization, ready and clean.
+         */
+        post: operations["submit_org_verification_api_v1_organizations__org_id__verifications_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/moderation/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Moderation queue totals (analyst and above)
+         * @description Counts only: no subjects, reporters or descriptions.
+         */
+        get: operations["moderation_summary_api_v1_admin_moderation_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/moderation/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Moderation queue (support and above)
+         * @description Filters combine with AND. `active_only` keeps open, triaged, in review, awaiting info and escalated cases. `assigned=me|unassigned`; `sla=ok|at_risk|breached` (active cases only). `q` matches the subject label or an exact case or subject id.
+         */
+        get: operations["list_cases_api_v1_admin_moderation_cases_get"];
+        put?: never;
+        /**
+         * Open a staff case about a user, organization, job or review (support and above)
+         * @description 409 `CASE_EXISTS` while an active staff case about the same subject exists.
+         */
+        post: operations["open_case_api_v1_admin_moderation_cases_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/moderation/cases/{case_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One case with its subject, reports and history */
+        get: operations["get_case_api_v1_admin_moderation_cases__case_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change priority, severity or triage status (support and above)
+         * @description Active cases only; escalated cases need a manager.
+         */
+        patch: operations["update_case_api_v1_admin_moderation_cases__case_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/moderation/cases/{case_id}/assign": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Assign or unassign a case
+         * @description Support staff may take an unassigned case or drop their own; assigning someone else or taking over a colleague's case needs a manager. The assignee must be active support staff or above.
+         */
+        post: operations["assign_case_api_v1_admin_moderation_cases__case_id__assign_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/moderation/cases/{case_id}/escalate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Escalate a case to managers (support and above)
+         * @description Raises the priority one step and pulls the SLA in if that is sooner.
+         */
+        post: operations["escalate_case_api_v1_admin_moderation_cases__case_id__escalate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/moderation/cases/{case_id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a case
+         * @description `dismissed` and `warned` (support; recorded only, no notice is sent). `suspended` (users, organizations) and `removed` (jobs are closed, reviews hidden) need a manager. The case's open reports are resolved with it.
+         */
+        post: operations["resolve_case_api_v1_admin_moderation_cases__case_id__resolve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * User reports (support and above)
+         * @description Filters combine with AND. `q` matches the subject label, the reporter's email, the description, or an exact report or target id.
+         */
+        get: operations["list_reports_api_v1_admin_reports_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One user report with its case */
+        get: operations["get_report_api_v1_admin_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/reports/{report_id}/dismiss": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Dismiss one report (support and above)
+         * @description Closes this report only and lowers the case's report count; the case stays.
+         */
+        post: operations["dismiss_report_api_v1_admin_reports__report_id__dismiss_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a user, organization, job or review
+         * @description 404 when the target does not exist or you cannot see it. 409 `SELF_REPORT` for yourself or something you own; 409 `DUPLICATE_REPORT` while your earlier report about the same target is open. 422 `TARGET_NOT_SUPPORTED` for other target types.
+         */
+        post: operations["submit_report_api_v1_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -7118,6 +7513,193 @@ export interface components {
         AddRoleRequest: {
             role: components["schemas"]["UserRole"];
         };
+        /** AdminCaseDetail */
+        AdminCaseDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            case_type: components["schemas"]["CaseType"];
+            source: components["schemas"]["CaseSource"];
+            severity: components["schemas"]["SeverityLevel"];
+            priority: components["schemas"]["CasePriority"];
+            status: components["schemas"]["CaseStatus"];
+            subject: components["schemas"]["ModerationSubjectRef"];
+            /** Report Count */
+            report_count: number;
+            /** Categories */
+            categories: components["schemas"]["ReportCategory"][];
+            /** Sla Due At */
+            sla_due_at: string | null;
+            /** Sla State */
+            sla_state: ("ok" | "at_risk" | "breached") | null;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            resolution_action: components["schemas"]["ResolutionAction"] | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Resolution Note */
+            resolution_note: string | null;
+            /** Enforcement */
+            enforcement: {
+                [key: string]: unknown;
+            } | null;
+            resolved_by: components["schemas"]["ModerationPersonRef"] | null;
+            subject_detail: components["schemas"]["AdminCaseSubject"];
+            /** Reports */
+            reports: components["schemas"]["AdminCaseReport"][];
+            /** Reports Total */
+            reports_total: number;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** AdminCaseHistoryItem */
+        AdminCaseHistoryItem: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Action */
+            action: string;
+            actor: components["schemas"]["ModerationPersonRef"] | null;
+            /** Actor Role */
+            actor_role: string;
+            /** Reason */
+            reason: string | null;
+            /** Before */
+            before: {
+                [key: string]: unknown;
+            } | null;
+            /** After */
+            after: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** AdminCaseListItem */
+        AdminCaseListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            case_type: components["schemas"]["CaseType"];
+            source: components["schemas"]["CaseSource"];
+            severity: components["schemas"]["SeverityLevel"];
+            priority: components["schemas"]["CasePriority"];
+            status: components["schemas"]["CaseStatus"];
+            subject: components["schemas"]["ModerationSubjectRef"];
+            /** Report Count */
+            report_count: number;
+            /** Categories */
+            categories: components["schemas"]["ReportCategory"][];
+            /** Sla Due At */
+            sla_due_at: string | null;
+            /** Sla State */
+            sla_state: ("ok" | "at_risk" | "breached") | null;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            resolution_action: components["schemas"]["ResolutionAction"] | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminCasePage */
+        AdminCasePage: {
+            /** Items */
+            items: components["schemas"]["AdminCaseListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** AdminCaseReport */
+        AdminCaseReport: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            category: components["schemas"]["ReportCategory"];
+            severity: components["schemas"]["SeverityLevel"];
+            status: components["schemas"]["CaseStatus"];
+            /** Description */
+            description: string;
+            reporter: components["schemas"]["AdminReporter"] | null;
+            /** Dismiss Reason */
+            dismiss_reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+        };
+        /**
+         * AdminCaseSubject
+         * @description Live state of the subject (it may have changed since the case opened).
+         */
+        AdminCaseSubject: {
+            type: components["schemas"]["ModerationTarget"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+            /** Exists */
+            exists: boolean;
+            /** Status */
+            status: string | null;
+            /** Preview */
+            preview: string | null;
+            /** Org Id */
+            org_id: string | null;
+            /** Org Name */
+            org_name: string | null;
+        };
+        /** AdminEvidence */
+        AdminEvidence: {
+            /** File Id */
+            file_id: string | null;
+            /** File Name */
+            file_name: string | null;
+            /** Mime Type */
+            mime_type: string | null;
+            /** Byte Size */
+            byte_size: number | null;
+            /** Uploaded At */
+            uploaded_at: string | null;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "available" | "not_ready" | "deleted";
+        };
         /** AdminLoginRequest */
         AdminLoginRequest: {
             /**
@@ -7230,6 +7812,33 @@ export interface components {
             challenge_token: string;
             /** Code */
             code: string;
+        };
+        /** AdminModerationSummary */
+        AdminModerationSummary: {
+            /** Active Cases */
+            active_cases: number;
+            /** By Status */
+            by_status: {
+                [key: string]: number;
+            };
+            /** By Severity */
+            by_severity: {
+                [key: string]: number;
+            };
+            /** Sla Breached */
+            sla_breached: number;
+            /** Sla At Risk */
+            sla_at_risk: number;
+            /** Unassigned */
+            unassigned: number;
+            /** Open Reports */
+            open_reports: number;
+            /** Reports Last 24H */
+            reports_last_24h: number;
+            /** Resolved Last 7 Days */
+            resolved_last_7_days: number;
+            /** Avg Resolution Hours 7D */
+            avg_resolution_hours_7d: number | null;
         };
         /** AdminOrgDetail */
         AdminOrgDetail: {
@@ -7372,6 +7981,105 @@ export interface components {
         AdminReasonRequest: {
             /** Reason */
             reason: string;
+        };
+        /**
+         * AdminReportCounts
+         * @description Registry-wide totals, independent of the list filters.
+         *
+         *     ``actioned``: resolved with the case decided as warned, removed or
+         *     suspended. ``dismissed``: dismissed on its own, or resolved with the case
+         *     dismissed.
+         */
+        AdminReportCounts: {
+            /** Total */
+            total: number;
+            /** Open */
+            open: number;
+            /** Actioned */
+            actioned: number;
+            /** Dismissed */
+            dismissed: number;
+        };
+        /** AdminReportDetail */
+        AdminReportDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            target: components["schemas"]["ModerationSubjectRef"];
+            category: components["schemas"]["ReportCategory"];
+            severity: components["schemas"]["SeverityLevel"];
+            status: components["schemas"]["CaseStatus"];
+            /** Description */
+            description: string;
+            reporter: components["schemas"]["AdminReporter"] | null;
+            /** Case Id */
+            case_id: string | null;
+            case_status: components["schemas"]["CaseStatus"] | null;
+            case_resolution_action: components["schemas"]["ResolutionAction"] | null;
+            /** Dismiss Reason */
+            dismiss_reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+            case: components["schemas"]["AdminCaseListItem"] | null;
+        };
+        /** AdminReportListItem */
+        AdminReportListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            target: components["schemas"]["ModerationSubjectRef"];
+            category: components["schemas"]["ReportCategory"];
+            severity: components["schemas"]["SeverityLevel"];
+            status: components["schemas"]["CaseStatus"];
+            /** Description */
+            description: string;
+            reporter: components["schemas"]["AdminReporter"] | null;
+            /** Case Id */
+            case_id: string | null;
+            case_status: components["schemas"]["CaseStatus"] | null;
+            case_resolution_action: components["schemas"]["ResolutionAction"] | null;
+            /** Dismiss Reason */
+            dismiss_reason: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+        };
+        /** AdminReportPage */
+        AdminReportPage: {
+            /** Items */
+            items: components["schemas"]["AdminReportListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminReportCounts"];
+        };
+        /** AdminReporter */
+        AdminReporter: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Email */
+            email: string;
         };
         /** AdminSessionPage */
         AdminSessionPage: {
@@ -7580,6 +8288,8 @@ export interface components {
             sessions: components["schemas"]["AdminUserSession"][];
             /** Data Requests */
             data_requests: components["schemas"]["DeleteRequestRead"][];
+            /** Open Reports */
+            open_reports: number;
         };
         /** AdminUserListItem */
         AdminUserListItem: {
@@ -7726,6 +8436,253 @@ export interface components {
              * @enum {string}
              */
             state: "verified" | "rejected" | "unverified";
+        };
+        /** AdminVerificationCheck */
+        AdminVerificationCheck: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Check Name */
+            check_name: string;
+            /** Requires Document */
+            requires_document: boolean;
+            /** Provider */
+            provider: string | null;
+            result: components["schemas"]["CheckResult"];
+            /** Detail */
+            detail: string | null;
+            evidence: components["schemas"]["AdminEvidence"] | null;
+            checked_by: components["schemas"]["AdminVerificationPersonRef"] | null;
+            /** Checked At */
+            checked_at: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminVerificationDetail */
+        AdminVerificationDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            verification_type: components["schemas"]["VerificationType"];
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "user" | "organization";
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Category */
+            category: ("startup" | "mentor" | "investor" | "employer") | null;
+            /** Applicant Name */
+            applicant_name: string | null;
+            /** Subject Email */
+            subject_email: string | null;
+            /** Region */
+            region: string | null;
+            status: components["schemas"]["VerificationStatus"];
+            risk: components["schemas"]["RiskTier"];
+            /** Checks Total */
+            checks_total: number;
+            /** Checks Passed */
+            checks_passed: number;
+            /** Checks Failed */
+            checks_failed: number;
+            /** Checks Pending */
+            checks_pending: number;
+            /** Sla Due At */
+            sla_due_at: string | null;
+            /** Sla Breached */
+            sla_breached: boolean;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            submitted_by: components["schemas"]["AdminVerificationPersonRef"] | null;
+            reviewed_by: components["schemas"]["AdminVerificationPersonRef"] | null;
+            /** Decision Reason */
+            decision_reason: string | null;
+            /** Applicant Message */
+            applicant_message: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Checks */
+            checks: components["schemas"]["AdminVerificationCheck"][];
+            subject: components["schemas"]["AdminVerificationSubject"];
+            /** History */
+            history: components["schemas"]["AdminVerificationHistoryItem"][];
+        };
+        /** AdminVerificationHistoryItem */
+        AdminVerificationHistoryItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            verification_type: components["schemas"]["VerificationType"];
+            status: components["schemas"]["VerificationStatus"];
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** AdminVerificationListItem */
+        AdminVerificationListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            verification_type: components["schemas"]["VerificationType"];
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "user" | "organization";
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Category */
+            category: ("startup" | "mentor" | "investor" | "employer") | null;
+            /** Applicant Name */
+            applicant_name: string | null;
+            /** Subject Email */
+            subject_email: string | null;
+            /** Region */
+            region: string | null;
+            status: components["schemas"]["VerificationStatus"];
+            risk: components["schemas"]["RiskTier"];
+            /** Checks Total */
+            checks_total: number;
+            /** Checks Passed */
+            checks_passed: number;
+            /** Checks Failed */
+            checks_failed: number;
+            /** Checks Pending */
+            checks_pending: number;
+            /** Sla Due At */
+            sla_due_at: string | null;
+            /** Sla Breached */
+            sla_breached: boolean;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+        };
+        /** AdminVerificationPage */
+        AdminVerificationPage: {
+            /** Items */
+            items: components["schemas"]["AdminVerificationListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** AdminVerificationPersonRef */
+        AdminVerificationPersonRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+        };
+        /** AdminVerificationSubject */
+        AdminVerificationSubject: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "user" | "organization";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Email */
+            email: string | null;
+            /** Roles */
+            roles: string[];
+            /** Org Type */
+            org_type: string | null;
+            /** Status */
+            status: string;
+            /** Current Verification */
+            current_verification: string;
+            /** Verified At */
+            verified_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Deleted */
+            deleted: boolean;
+        };
+        /**
+         * AdminVerificationSummary
+         * @description Head-of-queue numbers (analyst and above).
+         */
+        AdminVerificationSummary: {
+            /** Pending */
+            pending: number;
+            /** Sla Breached */
+            sla_breached: number;
+            /** High Risk Pending */
+            high_risk_pending: number;
+            /** Expiring Within 30 Days */
+            expiring_within_30_days: number;
+            /** Verified */
+            verified: number;
+            /** Approved Last 7 Days */
+            approved_last_7_days: number;
+            /** Rejected Last 7 Days */
+            rejected_last_7_days: number;
+            /** Avg Turnaround Hours 7D */
+            avg_turnaround_hours_7d: number | null;
+            /** Pending By Type */
+            pending_by_type: {
+                [key: string]: number;
+            };
         };
         /**
          * AgreementCadence
@@ -8373,7 +9330,7 @@ export interface components {
          *     so a caller cannot file a login under "money" by mistake.
          * @enum {string}
          */
-        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set";
+        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed";
         /**
          * AuditActorRole
          * @enum {string}
@@ -8681,7 +9638,7 @@ export interface components {
          * AuditTargetType
          * @enum {string}
          */
-        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session";
+        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report";
         /**
          * AvailabilityMode
          * @enum {string}
@@ -9065,10 +10022,78 @@ export interface components {
             application_id?: string | null;
         };
         /**
+         * CaseAssign
+         * @description ``assignee_id`` null = unassign. Support staff may only take or drop
+         *     the case themselves; anything else needs a manager.
+         */
+        CaseAssign: {
+            /** Assignee Id */
+            assignee_id: string | null;
+            /** Reason */
+            reason?: string | null;
+        };
+        /**
+         * CaseCreate
+         * @description Staff-opened case; ``reason`` says why and is kept in the audit log.
+         */
+        CaseCreate: {
+            /** Reason */
+            reason: string;
+            subject_type: components["schemas"]["ModerationTarget"];
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** @default medium */
+            severity?: components["schemas"]["SeverityLevel"];
+        };
+        /**
          * CasePriority
          * @enum {string}
          */
         CasePriority: "low" | "normal" | "high" | "urgent" | "critical";
+        /**
+         * CaseResolve
+         * @description ``dismissed`` / ``warned`` record the decision only. ``suspended``
+         *     (user or organization) and ``removed`` (job: closed; review: hidden)
+         *     change the subject and need a manager.
+         */
+        CaseResolve: {
+            /** Reason */
+            reason: string;
+            action: components["schemas"]["ResolutionAction"];
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * CaseSource
+         * @enum {string}
+         */
+        CaseSource: "user_report" | "automated_flag" | "provider_alert" | "staff";
+        /**
+         * CaseStatus
+         * @enum {string}
+         */
+        CaseStatus: "open" | "triaged" | "in_review" | "awaiting_info" | "resolved" | "escalated" | "closed";
+        /**
+         * CaseType
+         * @enum {string}
+         */
+        CaseType: "user_report" | "content" | "fraud" | "staff";
+        /**
+         * CaseUpdate
+         * @description Change at least one of priority, severity or the triage status.
+         *     A priority change moves the SLA due time (creation + window).
+         */
+        CaseUpdate: {
+            /** Reason */
+            reason: string;
+            priority?: components["schemas"]["CasePriority"] | null;
+            severity?: components["schemas"]["SeverityLevel"] | null;
+            /** Status */
+            status?: ("triaged" | "in_review" | "awaiting_info") | null;
+        };
         /** ChangeEmailRequest */
         ChangeEmailRequest: {
             /** Current Password */
@@ -9086,6 +10111,11 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /**
+         * CheckResult
+         * @enum {string}
+         */
+        CheckResult: "pending" | "passed" | "failed" | "skipped";
         /**
          * CommitmentCreate
          * @description Create a commitment (status starts ``pledged``).
@@ -14312,12 +15342,91 @@ export interface components {
              */
             progress?: number;
         };
+        /** ModerationPersonRef */
+        ModerationPersonRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+        };
+        /** ModerationSubjectRef */
+        ModerationSubjectRef: {
+            type: components["schemas"]["ModerationTarget"];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string | null;
+        };
+        /**
+         * ModerationTarget
+         * @enum {string}
+         */
+        ModerationTarget: "user" | "organization" | "job" | "application" | "post" | "comment" | "message" | "offer" | "document" | "review";
         /** MonthlyCount */
         MonthlyCount: {
             /** Month */
             month: string;
             /** Count */
             count: number;
+        };
+        /** MyVerification */
+        MyVerification: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            verification_type: components["schemas"]["VerificationType"];
+            /**
+             * Subject Kind
+             * @enum {string}
+             */
+            subject_kind: "user" | "organization";
+            status: components["schemas"]["VerificationStatus"];
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /** Reviewed At */
+            reviewed_at: string | null;
+            /** Expires At */
+            expires_at: string | null;
+            /** Applicant Message */
+            applicant_message: string | null;
+            /** Checks */
+            checks: components["schemas"]["MyVerificationCheck"][];
+        };
+        /** MyVerificationCheck */
+        MyVerificationCheck: {
+            /** Check Name */
+            check_name: string;
+            /** Requires Document */
+            requires_document: boolean;
+            result: components["schemas"]["CheckResult"];
+            /** Evidence File Id */
+            evidence_file_id: string | null;
+            /** Evidence State */
+            evidence_state: ("available" | "not_ready" | "deleted") | null;
+        };
+        /** MyVerificationPage */
+        MyVerificationPage: {
+            /** Items */
+            items: components["schemas"]["MyVerification"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Options */
+            options: components["schemas"]["VerificationOption"][];
         };
         /** NDAAcceptance */
         NDAAcceptance: {
@@ -15613,6 +16722,48 @@ export interface components {
             message?: string;
         };
         /**
+         * ReportCategory
+         * @enum {string}
+         */
+        ReportCategory: "spam" | "scam" | "impersonation" | "harassment" | "inappropriate" | "misleading" | "discrimination" | "no_show" | "confidentiality_breach" | "privacy" | "other";
+        /**
+         * ReportCreate
+         * @description File a report. Only ``user``, ``organization``, ``job`` and
+         *     ``review`` targets are accepted today (422 ``TARGET_NOT_SUPPORTED``).
+         */
+        ReportCreate: {
+            target_type: components["schemas"]["ModerationTarget"];
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            category: components["schemas"]["ReportCategory"];
+            /** Description */
+            description: string;
+        };
+        /** ReportReceipt */
+        ReportReceipt: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            target_type: components["schemas"]["ModerationTarget"];
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            category: components["schemas"]["ReportCategory"];
+            status: components["schemas"]["CaseStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
          * RequestStatus
          * @description Lifecycle of an engagement request.
          * @enum {string}
@@ -15633,6 +16784,11 @@ export interface components {
             /** New Password */
             new_password: string;
         };
+        /**
+         * ResolutionAction
+         * @enum {string}
+         */
+        ResolutionAction: "dismissed" | "warned" | "removed" | "suspended";
         /** RespondPut */
         RespondPut: {
             /**
@@ -15968,6 +17124,11 @@ export interface components {
          * @enum {string}
          */
         ReviewState: "unverified" | "pending" | "verified" | "rejected" | "expired";
+        /**
+         * RiskTier
+         * @enum {string}
+         */
+        RiskTier: "low" | "medium" | "high" | "critical";
         /** RoomPut */
         RoomPut: {
             /**
@@ -16581,6 +17742,11 @@ export interface components {
          * @enum {string}
          */
         SessionStatus: "proposed" | "scheduled" | "confirmed" | "completed" | "cancelled" | "no_show";
+        /**
+         * SeverityLevel
+         * @enum {string}
+         */
+        SeverityLevel: "info" | "low" | "medium" | "high" | "critical";
         /** ShortlistCreate */
         ShortlistCreate: {
             /** Name */
@@ -18207,6 +19373,86 @@ export interface components {
             /** Context */
             ctx?: Record<string, never>;
         };
+        /** VerificationCheckUpdate */
+        VerificationCheckUpdate: {
+            /** Reason */
+            reason: string;
+            result: components["schemas"]["CheckResult"];
+            /** Detail */
+            detail?: string | null;
+        };
+        /**
+         * VerificationCreate
+         * @description Submit a request for the signed-in user or for an organization.
+         */
+        VerificationCreate: {
+            verification_type: components["schemas"]["VerificationType"];
+            /** Documents */
+            documents?: components["schemas"]["VerificationDocument"][];
+        };
+        /**
+         * VerificationDecision
+         * @description Approve: ``reason`` is the internal note, never shown to the applicant.
+         */
+        VerificationDecision: {
+            /** Reason */
+            reason: string;
+        };
+        /** VerificationDocument */
+        VerificationDocument: {
+            /** Check Name */
+            check_name: string;
+            /**
+             * File Id
+             * Format: uuid
+             */
+            file_id: string;
+        };
+        /**
+         * VerificationOption
+         * @description One verification type the subject is eligible for.
+         */
+        VerificationOption: {
+            verification_type: components["schemas"]["VerificationType"];
+            /** Can Submit */
+            can_submit: boolean;
+            /** Blocked Reason */
+            blocked_reason: ("PENDING" | "VERIFIED" | "ROLE") | null;
+            /** Renewal Opens At */
+            renewal_opens_at: string | null;
+            /** Checks */
+            checks: components["schemas"]["VerificationRequirement"][];
+            /** Accepted File Kinds */
+            accepted_file_kinds: string[];
+        };
+        /**
+         * VerificationRejection
+         * @description Reject or revoke. ``applicant_message`` is what the applicant sees
+         *     (for example what to fix before sending again); ``reason`` stays internal.
+         */
+        VerificationRejection: {
+            /** Reason */
+            reason: string;
+            /** Applicant Message */
+            applicant_message?: string | null;
+        };
+        /** VerificationRequirement */
+        VerificationRequirement: {
+            /** Check Name */
+            check_name: string;
+            /** Requires Document */
+            requires_document: boolean;
+        };
+        /**
+         * VerificationStatus
+         * @enum {string}
+         */
+        VerificationStatus: "pending" | "verified" | "rejected" | "expired" | "revoked";
+        /**
+         * VerificationType
+         * @enum {string}
+         */
+        VerificationType: "identity" | "company" | "founder" | "investor" | "kyc" | "mentor" | "dpiit";
         /** VerifyEmailRequest */
         VerifyEmailRequest: {
             /**
@@ -24429,6 +25675,1530 @@ export interface operations {
                 };
             };
             /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_verifications_api_v1_admin_verifications_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["VerificationStatus"] | null;
+                verification_type?: components["schemas"]["VerificationType"] | null;
+                subject_kind?: ("user" | "organization") | null;
+                category?: ("startup" | "mentor" | "investor" | "employer") | null;
+                risk?: components["schemas"]["RiskTier"] | null;
+                q?: string | null;
+                sla_breached?: boolean | null;
+                expiring_within_days?: number | null;
+                sort?: "submitted_desc" | "sla_asc" | "expires_asc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVerificationPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    verifications_summary_api_v1_admin_verifications_summary_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVerificationSummary"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_verification_api_v1_admin_verifications__verification_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVerificationDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verification (or check) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    check_evidence_api_v1_admin_verifications__verification_id__checks__check_id__evidence_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                verification_id: string;
+                check_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FileDownloadRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verification (or check) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description FILE_NOT_READY */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_check_api_v1_admin_verifications__verification_id__checks__check_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                verification_id: string;
+                check_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationCheckUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVerificationDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verification (or check) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or CHECKS_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    approve_api_v1_admin_verifications__verification_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVerificationDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verification (or check) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or CHECKS_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reject_api_v1_admin_verifications__verification_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationRejection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVerificationDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verification (or check) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or CHECKS_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    revoke_api_v1_admin_verifications__verification_id__revoke_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                verification_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationRejection"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminVerificationDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Verification (or check) not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or CHECKS_INCOMPLETE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_my_verifications_api_v1_users_me_verifications_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyVerificationPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_my_verification_api_v1_users_me_verifications_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyVerification"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VERIFICATION_PENDING or ALREADY_VERIFIED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type not available, or a document is missing or not usable */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_org_verifications_api_v1_organizations__org_id__verifications_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyVerificationPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organization not found, or you are not an active member */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    submit_org_verification_api_v1_organizations__org_id__verifications_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                org_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VerificationCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyVerification"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Members and viewers cannot submit */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Organization not found, or you are not an active member */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VERIFICATION_PENDING or ALREADY_VERIFIED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Type not available, or a document is missing or not usable */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many requests */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    moderation_summary_api_v1_admin_moderation_summary_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminModerationSummary"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_cases_api_v1_admin_moderation_cases_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CaseStatus"] | null;
+                active_only?: boolean;
+                severity?: components["schemas"]["SeverityLevel"] | null;
+                priority?: components["schemas"]["CasePriority"] | null;
+                case_type?: components["schemas"]["CaseType"] | null;
+                source?: components["schemas"]["CaseSource"] | null;
+                subject_type?: components["schemas"]["ModerationTarget"] | null;
+                assigned?: ("me" | "unassigned") | null;
+                assignee_id?: string | null;
+                sla?: ("ok" | "at_risk" | "breached") | null;
+                q?: string | null;
+                sort?: "created_desc" | "sla_asc" | "severity_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCasePage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_case_api_v1_admin_moderation_cases_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCaseDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Subject not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description CASE_EXISTS or SELF_ACTION */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TARGET_NOT_SUPPORTED or validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_case_api_v1_admin_moderation_cases__case_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCaseDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Case not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_case_api_v1_admin_moderation_cases__case_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCaseDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Case not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or UNSUPPORTED_ACTION (or ADMIN_ACCOUNT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    assign_case_api_v1_admin_moderation_cases__case_id__assign_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseAssign"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCaseDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Case not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or UNSUPPORTED_ACTION (or ADMIN_ACCOUNT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    escalate_case_api_v1_admin_moderation_cases__case_id__escalate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCaseDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Case not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or UNSUPPORTED_ACTION (or ADMIN_ACCOUNT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    resolve_case_api_v1_admin_moderation_cases__case_id__resolve_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                case_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CaseResolve"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminCaseDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Case not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION, INVALID_STATE or UNSUPPORTED_ACTION (or ADMIN_ACCOUNT) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_reports_api_v1_admin_reports_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["CaseStatus"] | null;
+                category?: components["schemas"]["ReportCategory"] | null;
+                severity?: components["schemas"]["SeverityLevel"] | null;
+                target_type?: components["schemas"]["ModerationTarget"] | null;
+                case_id?: string | null;
+                q?: string | null;
+                sort?: "created_desc" | "severity_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_report_api_v1_admin_reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Report not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    dismiss_report_api_v1_admin_reports__report_id__dismiss_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminReportDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Report not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    submit_report_api_v1_reports_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportReceipt"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Target not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_REPORT or DUPLICATE_REPORT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TARGET_NOT_SUPPORTED or validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many reports */
             429: {
                 headers: {
                     [name: string]: unknown;
