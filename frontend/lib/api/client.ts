@@ -1225,7 +1225,36 @@ async function uploadPrivateFile(path: string, kind: FileKind, file: File, signa
     throw new ApiError(0, { code: "STORAGE_UPLOAD_FAILED", message: "Could not upload to private storage. Check your connection and bucket CORS, then select the file again." });
   }
   if (!response.ok) throw new ApiError(response.status, { code: "STORAGE_UPLOAD_FAILED", message: "Private storage rejected the upload. Select the file again to get a fresh upload URL." });
-  return api.files.confirm(reservation.file.id, signal);
+  let current = await api.files.confirm(reservation.file.id, signal);
+  const deadline = Date.now() + 10_000;
+  while (current.upload_status !== "ready" || current.scan_status !== "clean") {
+    if (
+      current.upload_status === "rejected" ||
+      current.upload_status === "expired" ||
+      current.scan_status === "infected" ||
+      current.scan_status === "failed"
+    ) {
+      throw new ApiError(422, {
+        code: "FILE_REJECTED",
+        message: "The uploaded file failed validation or security scanning. Please select another file.",
+      });
+    }
+    if (Date.now() >= deadline) {
+      throw new ApiError(408, {
+        code: "FILE_PROCESSING_TIMEOUT",
+        message: "The file is still being scanned. Please try submitting again in a moment.",
+      });
+    }
+    await new Promise<void>((resolve, reject) => {
+      const timer = setTimeout(resolve, 250);
+      signal?.addEventListener("abort", () => {
+        clearTimeout(timer);
+        reject(signal.reason ?? new DOMException("Aborted", "AbortError"));
+      }, { once: true });
+    });
+    current = await api.files.get(reservation.file.id, signal);
+  }
+  return current;
 }
 
 // Step 7b/7c: request and response contracts come from generated OpenAPI.

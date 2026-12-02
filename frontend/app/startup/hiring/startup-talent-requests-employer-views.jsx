@@ -9,11 +9,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, Bookmark, CheckCircle2, LockKeyhole, ShieldCheck, X } from 'lucide-react';
+import { ArrowRight, Bookmark, CheckCircle2, Clock, LockKeyhole, ShieldCheck, X } from 'lucide-react';
 import { Btn, Card } from '../../../components';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
 import { useCareerSearch } from '@/components/career-data';
+import { RequestVerificationModal, fmtDay } from '@/app/employer/trust/verification';
+import { typeLabel } from '@/app/admin/verifications/format';
 import {
   EmptyState,
   ErrorState,
@@ -995,6 +997,8 @@ export function StartupEmployerPageView({ org, myRole, pageHead, notify, onOrgUp
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
   const [publicPage, setPublicPage] = useState({ state: 'idle', data: null, error: '' });
+  const [verifPage, setVerifPage] = useState(null);
+  const [requestOption, setRequestOption] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -1005,11 +1009,15 @@ export function StartupEmployerPageView({ org, myRole, pageHead, notify, onOrgUp
         .list(org.id, { status: 'open', limit: 1 }, controller.signal)
         .then((p) => p.total)
         .catch(() => null),
+      api.verifications
+        .listOrganization(org.id, { limit: 20 }, controller.signal)
+        .catch(() => null),
     ])
-      .then(([sp, count]) => {
+      .then(([sp, count, vp]) => {
         if (controller.signal.aborted) return;
         setProfile(sp);
         setOpenJobCount(count);
+        setVerifPage(vp);
         setForm({ tagline: sp.tagline || '', summary: org.summary || '', mission: sp.mission || '' });
         setState('ready');
       })
@@ -1135,31 +1143,82 @@ export function StartupEmployerPageView({ org, myRole, pageHead, notify, onOrgUp
         </div>
       )}
 
-      {!verified && (
-        <div className="mb-5 rounded-xl border border-[#E7D4B0] bg-[#FFF8E8] p-4">
-          <h2 className="flex items-center gap-2 text-sm font-semibold">
-            <ShieldCheck size={18} className="text-[#9A7A45]" />Employer verification · Not started
-          </h2>
-          <p className="mt-2 text-xs leading-5 text-[#4A5568]">
-            Verified employers get a badge on their company page and job posts. Verification requests open with the
-            trust &amp; verification console (Step 15d); until then this page shows your current details.
-          </p>
-          <div className="mt-4 grid gap-2 sm:grid-cols-3">
-            {[
-              ['Business registration', profile?.legal_entity || 'Not provided in startup profile'],
-              ['Official email domain', 'Needs verification'],
-              ['Company website', org.website || 'Not provided'],
-            ].map(([a, b]) => (
-              <p key={a} className="rounded-lg bg-white p-3 text-xs">
-                <CheckCircle2 className="mr-1 inline text-[#9A7A45]" size={14} />{a}
-                <small className="mt-1 block break-words text-[#4A5568]">{b}</small>
-              </p>
-            ))}
+      {!verified && (() => {
+        const verifItems = verifPage?.items || [];
+        const verifOptions = verifPage?.options || [];
+        const pendingReq = verifItems.find((v) => v.status === 'pending');
+        const latestRejected = !pendingReq ? verifItems.find((v) => v.status === 'rejected' || v.status === 'revoked') : null;
+        const submittable = verifOptions.filter((o) => o.can_submit);
+        const roleBlocked = verifOptions.some((o) => o.blocked_reason === 'ROLE');
+        return (
+          <div className="mb-5 rounded-xl border border-[#E7D4B0] bg-[#FFF8E8] p-4">
+            <h2 className="flex items-center gap-2 text-sm font-semibold">
+              {pendingReq ? (
+                <Clock size={18} className="text-amber-600" />
+              ) : (
+                <ShieldCheck size={18} className="text-[#9A7A45]" />
+              )}
+              Employer verification · {pendingReq ? 'Under review' : latestRejected ? 'Not approved' : 'Not started'}
+            </h2>
+            <p className="mt-2 text-xs leading-5 text-[#4A5568]">
+              {pendingReq
+                ? `Your ${typeLabel(pendingReq.verification_type)} verification request was submitted on ${fmtDay(pendingReq.submitted_at)} and is being reviewed by the Forma trust team.`
+                : latestRejected?.applicant_message
+                  ? `Previous review note: ${latestRejected.applicant_message}`
+                  : 'Verified employers get a badge on their company page and job posts. Submit your startup documents to request verification.'}
+            </p>
+            <div className="mt-4 grid gap-2 sm:grid-cols-3">
+              {[
+                ['Business registration', profile?.legal_entity || 'Not provided in startup profile'],
+                ['Official email domain', 'Needs verification'],
+                ['Company website', org.website || 'Not provided'],
+              ].map(([a, b]) => (
+                <p key={a} className="rounded-lg bg-white p-3 text-xs">
+                  <CheckCircle2 className="mr-1 inline text-[#9A7A45]" size={14} />{a}
+                  <small className="mt-1 block break-words text-[#4A5568]">{b}</small>
+                </p>
+              ))}
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              {submittable.map((opt) => (
+                <Btn key={opt.verification_type} onClick={() => setRequestOption(opt)}>
+                  <ShieldCheck size={15} /> Request {typeLabel(opt.verification_type)} verification
+                </Btn>
+              ))}
+              {submittable.length === 0 && !pendingReq && (
+                <Btn
+                  disabled
+                  title={
+                    roleBlocked || !canEdit
+                      ? 'Only organization owners and admins can request verification.'
+                      : 'Verification status is currently unavailable.'
+                  }
+                >
+                  <ShieldCheck size={15} /> Submit for verification
+                </Btn>
+              )}
+              <Link
+                href={`/employer/trust?org_id=${org.id}&tab=verification`}
+                className="text-xs font-medium text-[#9A7A45] hover:underline ml-1"
+              >
+                View trust &amp; verification details →
+              </Link>
+            </div>
           </div>
-          <Btn disabled title="Verification requests open in Step 15d.">
-            <ShieldCheck size={15} /> Submit for verification
-          </Btn>
-        </div>
+        );
+      })()}
+
+      {requestOption && (
+        <RequestVerificationModal
+          org={org}
+          option={requestOption}
+          onClose={() => setRequestOption(null)}
+          onSubmitted={() => {
+            setRequestOption(null);
+            setReloadKey((k) => k + 1);
+            notify?.('Verification request submitted. We will e-mail you when the review is done.');
+          }}
+        />
       )}
 
       {state === 'loading' ? (

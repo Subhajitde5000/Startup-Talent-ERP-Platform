@@ -23,7 +23,9 @@ export const fmtDay = (value) =>
 export const fmtMonth = (value) =>
   value ? new Date(value).toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', month: 'short', year: 'numeric' }) : '—';
 
-/** The signed-in user's active employer organization plus its verification requests. */
+const VERIFIABLE_ORG_TYPES = new Set(['employer', 'startup', 'agency']);
+
+/** The signed-in user's active employer or startup organization plus its verification requests. */
 export function useEmployerVerification(selectedOrgId) {
   const { user, loading: authLoading } = useAuth();
   const [state, setState] = useState({ loading: true, error: '', orgs: [], page: null });
@@ -36,8 +38,12 @@ export function useEmployerVerification(selectedOrgId) {
     setState((s) => ({ ...s, loading: true, error: '' }));
     (async () => {
       const all = await api.organizations.mine(controller.signal);
-      const orgs = all.filter((o) => o.type === 'employer' && o.status === 'active');
-      const org = orgs.find((o) => o.id === selectedOrgId) || orgs[0] || null;
+      const orgs = all.filter((o) => VERIFIABLE_ORG_TYPES.has(o.type) && o.status === 'active');
+      const org =
+        orgs.find((o) => o.id === selectedOrgId) ||
+        orgs.find((o) => o.type === 'employer') ||
+        orgs[0] ||
+        null;
       const page = org ? await api.verifications.listOrganization(org.id, { limit: 50 }, controller.signal) : null;
       return { orgs, org, page };
     })()
@@ -98,7 +104,7 @@ export function VerificationTab({ v, onRequest }) {
   if (!v.org) {
     return (
       <p className="rounded-xl border border-dashed border-[#E5E1D8] bg-white p-4 text-[#4A5568]">
-        You do not belong to an active employer organization, so there is nothing to verify yet.
+        You do not belong to an active employer or startup organization, so there is nothing to verify yet.
       </p>
     );
   }
