@@ -213,6 +213,75 @@ export type AlertStatus = components["schemas"]["AlertStatus"];
 export type AdminAlertItem = components["schemas"]["AdminAlertItem"];
 export type AdminAlertPage = components["schemas"]["AdminAlertPage"];
 export type AlertUpdate = components["schemas"]["AlertUpdate"];
+// Step 15h: help articles, ticket categories, support tickets and replies.
+export type HelpArticleStatus = components["schemas"]["HelpArticleStatus"];
+export type HelpArticleListItem = components["schemas"]["HelpArticleListItem"];
+export type HelpArticlePage = components["schemas"]["HelpArticlePage"];
+export type HelpArticleRead = components["schemas"]["HelpArticleRead"];
+export type AdminHelpArticleListItem = components["schemas"]["AdminHelpArticleListItem"];
+export type AdminHelpArticlePage = components["schemas"]["AdminHelpArticlePage"];
+export type AdminHelpArticleCounts = components["schemas"]["AdminHelpArticleCounts"];
+export type AdminHelpArticleDetail = components["schemas"]["AdminHelpArticleDetail"];
+export type HelpArticleCreate = components["schemas"]["HelpArticleCreate"];
+export type HelpArticleUpdate = components["schemas"]["HelpArticleUpdate"];
+export type TicketStatus = components["schemas"]["TicketStatus"];
+export type TicketPriority = components["schemas"]["TicketPriority"];
+export type TicketSlaState = components["schemas"]["TicketSlaState"];
+export type TicketCategoryRef = components["schemas"]["TicketCategoryRef"];
+export type TicketCategoryList = components["schemas"]["TicketCategoryList"];
+export type TicketCreate = components["schemas"]["TicketCreate"];
+export type TicketReply = components["schemas"]["TicketReply"];
+export type MyTicketListItem = components["schemas"]["MyTicketListItem"];
+export type MyTicketPage = components["schemas"]["MyTicketPage"];
+export type MyTicketDetail = components["schemas"]["MyTicketDetail"];
+export type MyTicketMessage = components["schemas"]["MyTicketMessage"];
+export type AdminTicketListItem = components["schemas"]["AdminTicketListItem"];
+export type AdminTicketPage = components["schemas"]["AdminTicketPage"];
+export type AdminTicketCounts = components["schemas"]["AdminTicketCounts"];
+export type AdminTicketDetail = components["schemas"]["AdminTicketDetail"];
+export type AdminTicketMessage = components["schemas"]["AdminTicketMessage"];
+export type StaffTicketMessage = components["schemas"]["StaffTicketMessage"];
+export type TicketUpdate = components["schemas"]["TicketUpdate"];
+// Step 15i: data-rights and authority requests, consent notices and decisions.
+export type DataRequestType = components["schemas"]["DataRequestType"];
+export type DataRequestStatus = components["schemas"]["DataRequestStatus"];
+export type AdminDataRequestListItem = components["schemas"]["AdminDataRequestListItem"];
+export type AdminDataRequestPage = components["schemas"]["AdminDataRequestPage"];
+export type AdminDataRequestCounts = components["schemas"]["AdminDataRequestCounts"];
+export type AdminDataRequestDetail = components["schemas"]["AdminDataRequestDetail"];
+export type DataRequestCreate = components["schemas"]["DataRequestCreate"];
+export type DataRequestUpdate = components["schemas"]["DataRequestUpdate"];
+export type DataRequestClose = components["schemas"]["DataRequestClose"];
+export type ConsentStatus = components["schemas"]["ConsentStatus"];
+export type AdminConsentRecordItem = components["schemas"]["AdminConsentRecordItem"];
+export type AdminConsentRecordPage = components["schemas"]["AdminConsentRecordPage"];
+export type AdminConsentRecordDetail = components["schemas"]["AdminConsentRecordDetail"];
+export type ConsentRecordCreate = components["schemas"]["ConsentRecordCreate"];
+export type ConsentRecordUpdate = components["schemas"]["ConsentRecordUpdate"];
+export type MyConsentItem = components["schemas"]["MyConsentItem"];
+export type MyConsentList = components["schemas"]["MyConsentList"];
+export type ConsentDecision = components["schemas"]["ConsentDecision"];
+// Step 15j: compliance registers (processing records, vendors, DPIAs).
+export type LegalBasis = components["schemas"]["LegalBasis"];
+export type ComplianceRiskTier = components["schemas"]["RiskTier"];
+export type ProcessingStatus = components["schemas"]["ProcessingStatus"];
+export type ProcessingRecordRead = components["schemas"]["ProcessingRecordRead"];
+export type ProcessingRecordPage = components["schemas"]["ProcessingRecordPage"];
+export type ProcessingRecordDetail = components["schemas"]["ProcessingRecordDetail"];
+export type ProcessingRecordCreate = components["schemas"]["ProcessingRecordCreate"];
+export type ProcessingRecordUpdate = components["schemas"]["ProcessingRecordUpdate"];
+export type VendorStatus = components["schemas"]["VendorStatus"];
+export type VendorRead = components["schemas"]["VendorRead"];
+export type VendorPage = components["schemas"]["VendorPage"];
+export type VendorDetail = components["schemas"]["VendorDetail"];
+export type VendorCreate = components["schemas"]["VendorCreate"];
+export type VendorUpdate = components["schemas"]["VendorUpdate"];
+export type DpiaStatus = components["schemas"]["DpiaStatus"];
+export type DpiaRead = components["schemas"]["DpiaRead"];
+export type DpiaPage = components["schemas"]["DpiaPage"];
+export type DpiaDetail = components["schemas"]["DpiaDetail"];
+export type DpiaCreate = components["schemas"]["DpiaCreate"];
+export type DpiaUpdate = components["schemas"]["DpiaUpdate"];
 
 /** Query for GET /admin/users. */
 export interface AdminUserQuery {
@@ -356,6 +425,102 @@ export interface AdminAlertQuery {
   severity?: ModerationSeverity;
   alert_type?: AlertType;
   user_id?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /help/articles (Step 15h; public, published only). */
+export interface HelpArticleQuery {
+  q?: string;
+  topic?: string;
+  audience?: components["schemas"]["UserRole"];
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /support/tickets (Step 15h; my own tickets). */
+export interface MyTicketQuery {
+  status?: TicketStatus;
+  open_only?: boolean;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/support/tickets (Step 15h). */
+export interface AdminTicketQuery {
+  status?: TicketStatus;
+  open_only?: boolean;
+  priority?: TicketPriority;
+  category_id?: string;
+  sla?: TicketSlaState;
+  assigned?: "me" | "unassigned";
+  requester_id?: string;
+  q?: string;
+  sort?: "sla_asc" | "created_desc" | "updated_desc" | "priority_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/help/articles (Step 15h). */
+export interface AdminHelpArticleQuery {
+  status?: HelpArticleStatus;
+  internal?: boolean;
+  audience?: components["schemas"]["UserRole"];
+  topic?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/data-requests (Step 15i). */
+export interface AdminDataRequestQuery {
+  status?: DataRequestStatus;
+  open_only?: boolean;
+  overdue?: boolean;
+  request_type?: DataRequestType;
+  kind?: "rights" | "authority";
+  assigned?: "me" | "unassigned";
+  data_subject_id?: string;
+  q?: string;
+  sort?: "due_asc" | "received_desc" | "priority_desc";
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/consents (Step 15i). */
+export interface AdminConsentQuery {
+  status?: ConsentStatus;
+  key?: string;
+  language?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/compliance/processing-records (Step 15j). */
+export interface ProcessingRecordQuery {
+  status?: ProcessingStatus;
+  legal_basis?: LegalBasis;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/compliance/vendors (Step 15j). */
+export interface VendorQuery {
+  status?: VendorStatus;
+  risk_tier?: ComplianceRiskTier;
+  terms_state?: "none" | "current" | "expiring" | "expired";
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/compliance/dpias (Step 15j). */
+export interface DpiaQuery {
+  status?: DpiaStatus;
+  risk_level?: ComplianceRiskTier;
+  review_overdue?: boolean;
+  q?: string;
   limit?: number;
   offset?: number;
 }
@@ -1960,6 +2125,37 @@ export const api = {
   /** Step 15f: appeal a decision once (409 NOT_APPEALABLE / APPEAL_WINDOW_CLOSED / APPEAL_EXISTS). */
   appeals: {
     create: (body: AppealCreate) => apiRequest<MyAppeal>("/appeals", { method: "POST", body }),
+  },
+  /**
+   * Step 15h: the public help centre. Published articles only (internal staff
+   * runbooks are 404 here); readable without signing in.
+   */
+  help: {
+    list: (query: HelpArticleQuery = {}, signal?: AbortSignal) =>
+      apiRequest<HelpArticlePage>("/help/articles", { query: { ...query }, signal, auth: false }),
+    get: (slug: string, signal?: AbortSignal) =>
+      apiRequest<HelpArticleRead>(`/help/articles/${encodeURIComponent(slug)}`, { signal, auth: false }),
+  },
+  /**
+   * Step 15h: my support tickets. Only my own tickets are visible (another
+   * user's ticket is 404); staff replies carry no staff name and internal notes
+   * never appear. Replying to a closed ticket is 409 INVALID_STATE.
+   */
+  support: {
+    categories: (signal?: AbortSignal) => apiRequest<TicketCategoryList>("/support/categories", { signal }),
+    list: (query: MyTicketQuery = {}, signal?: AbortSignal) =>
+      apiRequest<MyTicketPage>("/support/tickets", { query: { ...query }, signal }),
+    get: (id: string, signal?: AbortSignal) => apiRequest<MyTicketDetail>(`/support/tickets/${id}`, { signal }),
+    create: (body: TicketCreate) => apiRequest<MyTicketDetail>("/support/tickets", { method: "POST", body }),
+    reply: (id: string, body: TicketReply) =>
+      apiRequest<MyTicketDetail>(`/support/tickets/${id}/messages`, { method: "POST", body }),
+  },
+  /** Step 15i: current consent notices with my latest decision; deciding appends a new row. */
+  consents: {
+    list: (query: { language?: string } = {}, signal?: AbortSignal) =>
+      apiRequest<MyConsentList>("/consents", { query: { ...query }, signal }),
+    decide: (id: string, body: ConsentDecision) =>
+      apiRequest<MyConsentItem>(`/consents/${id}`, { method: "POST", body }),
   },
   organizations: {
     /** Orgs where I am an active member (with my_role). */
@@ -4516,6 +4712,140 @@ export const api = {
 
       update: (id: string, body: AlertUpdate) =>
         adminRequest<AdminAlertItem>(`/admin/security-alerts/${id}`, { method: "PATCH", body }),
+    },
+
+    /**
+     * Step 15h: support tickets (support+ works the queue, replies, notes,
+     * changes status / priority / category and takes or releases; manager+
+     * assigns to someone else). Field changes need a `reason`.
+     */
+    support: {
+      categories: (signal?: AbortSignal) =>
+        adminRequest<TicketCategoryList>("/admin/support/categories", { signal }),
+
+      list: (query: AdminTicketQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminTicketPage>("/admin/support/tickets", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminTicketDetail>(`/admin/support/tickets/${id}`, { signal }),
+
+      /** 404 when no unassigned ticket is waiting on staff. */
+      claimNext: () =>
+        adminRequest<AdminTicketDetail>("/admin/support/tickets/claim-next", { method: "POST" }),
+
+      update: (id: string, body: TicketUpdate) =>
+        adminRequest<AdminTicketDetail>(`/admin/support/tickets/${id}`, { method: "PATCH", body }),
+
+      /** `internal: true` is a staff-only note; otherwise the requester sees it. */
+      message: (id: string, body: StaffTicketMessage) =>
+        adminRequest<AdminTicketDetail>(`/admin/support/tickets/${id}/messages`, {
+          method: "POST",
+          body,
+        }),
+    },
+
+    /** Step 15h: help articles and internal runbooks (analyst+ reads; manager+ writes). */
+    help: {
+      list: (query: AdminHelpArticleQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminHelpArticlePage>("/admin/help/articles", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminHelpArticleDetail>(`/admin/help/articles/${id}`, { signal }),
+
+      create: (body: HelpArticleCreate) =>
+        adminRequest<AdminHelpArticleDetail>("/admin/help/articles", { method: "POST", body }),
+
+      update: (id: string, body: HelpArticleUpdate) =>
+        adminRequest<AdminHelpArticleDetail>(`/admin/help/articles/${id}`, { method: "PATCH", body }),
+    },
+
+    /**
+     * Step 15i: data-rights and authority requests (support+ reads, records and
+     * works them; manager+ assigns others, handles authority requests and closes).
+     * Closing records the decision only — nothing is exported or erased.
+     */
+    dataRequests: {
+      list: (query: AdminDataRequestQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminDataRequestPage>("/admin/data-requests", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminDataRequestDetail>(`/admin/data-requests/${id}`, { signal }),
+
+      create: (body: DataRequestCreate) =>
+        adminRequest<AdminDataRequestDetail>("/admin/data-requests", { method: "POST", body }),
+
+      update: (id: string, body: DataRequestUpdate) =>
+        adminRequest<AdminDataRequestDetail>(`/admin/data-requests/${id}`, { method: "PATCH", body }),
+
+      close: (id: string, body: DataRequestClose) =>
+        adminRequest<AdminDataRequestDetail>(`/admin/data-requests/${id}/close`, {
+          method: "POST",
+          body,
+        }),
+    },
+
+    /** Step 15i: versioned consent notices (analyst+ reads; manager+ drafts and publishes). */
+    consents: {
+      list: (query: AdminConsentQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AdminConsentRecordPage>("/admin/consents", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<AdminConsentRecordDetail>(`/admin/consents/${id}`, { signal }),
+
+      create: (body: ConsentRecordCreate) =>
+        adminRequest<AdminConsentRecordDetail>("/admin/consents", { method: "POST", body }),
+
+      update: (id: string, body: ConsentRecordUpdate) =>
+        adminRequest<AdminConsentRecordDetail>(`/admin/consents/${id}`, { method: "PATCH", body }),
+    },
+
+    /** Step 15j: compliance registers (analyst+ reads; manager+ writes; no deletes). */
+    compliance: {
+      listProcessing: (query: ProcessingRecordQuery = {}, signal?: AbortSignal) =>
+        adminRequest<ProcessingRecordPage>("/admin/compliance/processing-records", {
+          query: { ...query },
+          signal,
+        }),
+
+      getProcessing: (id: string, signal?: AbortSignal) =>
+        adminRequest<ProcessingRecordDetail>(`/admin/compliance/processing-records/${id}`, { signal }),
+
+      createProcessing: (body: ProcessingRecordCreate) =>
+        adminRequest<ProcessingRecordDetail>("/admin/compliance/processing-records", {
+          method: "POST",
+          body,
+        }),
+
+      updateProcessing: (id: string, body: ProcessingRecordUpdate) =>
+        adminRequest<ProcessingRecordDetail>(`/admin/compliance/processing-records/${id}`, {
+          method: "PATCH",
+          body,
+        }),
+
+      listVendors: (query: VendorQuery = {}, signal?: AbortSignal) =>
+        adminRequest<VendorPage>("/admin/compliance/vendors", { query: { ...query }, signal }),
+
+      getVendor: (id: string, signal?: AbortSignal) =>
+        adminRequest<VendorDetail>(`/admin/compliance/vendors/${id}`, { signal }),
+
+      createVendor: (body: VendorCreate) =>
+        adminRequest<VendorDetail>("/admin/compliance/vendors", { method: "POST", body }),
+
+      updateVendor: (id: string, body: VendorUpdate) =>
+        adminRequest<VendorDetail>(`/admin/compliance/vendors/${id}`, { method: "PATCH", body }),
+
+      listDpias: (query: DpiaQuery = {}, signal?: AbortSignal) =>
+        adminRequest<DpiaPage>("/admin/compliance/dpias", { query: { ...query }, signal }),
+
+      getDpia: (id: string, signal?: AbortSignal) =>
+        adminRequest<DpiaDetail>(`/admin/compliance/dpias/${id}`, { signal }),
+
+      createDpia: (body: DpiaCreate) =>
+        adminRequest<DpiaDetail>("/admin/compliance/dpias", { method: "POST", body }),
+
+      /** The author cannot decide their own DPIA (409 SELF_ACTION). */
+      updateDpia: (id: string, body: DpiaUpdate) =>
+        adminRequest<DpiaDetail>(`/admin/compliance/dpias/${id}`, { method: "PATCH", body }),
     },
 
     /** Step 15c organizations: reads support+, writes manager+ (reason required). */
