@@ -441,16 +441,16 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 - [x] B: /admin/policies, /admin/fraud wired, plus the alerts parts of /admin/audit; demo data removed, sample policies, rules, blocklists and detections in the dev seed. Rule hit counts, precision and fraud KPIs without a source are not shown; the fraud tab of /admin/moderation is live. Sidebar badges and the profile alerts tile stay on demo data
 
 ### 15h Support and help centre
-- [ ] A: Help articles, ticket categories, tickets and replies; user-facing ticket creation
-- [ ] B: /admin/support, /admin/support/[ticketId], /admin/help, /help wired; demo data removed
+- [x] A: Help articles (public and internal runbooks), ticket categories (bootstrap script), tickets and replies with first-response SLA and claim-next; user-facing ticket creation. No attachments or notifications. See `backend/SUPPORT_HELP.md`
+- [x] B: /admin/support, /admin/support/[ticketId], /admin/help, /help (with /help/tickets and /help/tickets/[ticketId]) wired; demo data removed, sample articles and tickets in the dev seed. Added `GET /admin/support/categories` and `counts.by_topic` on the admin article list. CSAT is not shown (not built), macros only fill the reply box, `help-data.js` keeps only the static topic list and quick links. /help sits in the job seeker shell, so only job seekers can open it. Sidebar badges stay on demo data
 
 ### 15i Data requests and consent
-- [ ] A: Access, correction and erasure requests with deadlines; consent records
-- [ ] B: /admin/data-requests, /admin/data-requests/[id] wired; demo data removed
+- [x] A: Rights and authority data requests with deadlines, record inventory and close; consent notices (versioned) and user consent decisions (append-only). Closing records the decision only; nothing is exported or erased. See `backend/DATA_REQUESTS_CONSENT.md`
+- [x] B: /admin/data-requests, /admin/data-requests/[id] wired; demo data removed, sample rights and authority requests in the dev seed. References are `DSR-` plus the first 8 characters of the id. "Close as fulfilled / rejected" (manager) replaces the export sign-off; export, receipt and hash panels are gone (nothing is exported)
 
 ### 15j Compliance records
-- [ ] A: Records of processing, vendors, DPIA assessments
-- [ ] B: /admin/compliance (records tabs), /admin/compliance/[id] wired; demo data removed
+- [x] A: Records of processing, vendors (terms expiry), DPIA assessments (decided by a manager other than the author). No reminders. See `backend/COMPLIANCE_RECORDS.md`
+- [x] B: /admin/compliance processing records, vendors, DPIAs and consent notices tabs, and /admin/compliance/[id]?kind=processing|vendor|dpia wired; their demo rows removed and moved to the dev seed. The summary strip is hidden until 15k; the overview, retention, incidents, legal holds, policies, reports and calendar tabs and the area dossier (links without `kind`) stay on demo data for 15k
 
 ### 15k Compliance operations
 - [ ] A: Incidents, legal holds, trainings, calendar, compliance reports

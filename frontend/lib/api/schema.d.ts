@@ -2290,6 +2290,543 @@ export interface paths {
         patch: operations["update_alert_api_v1_admin_security_alerts__alert_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/support/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active ticket categories (support and above)
+         * @description The same active list requesters choose from, for the queue filter and re-categorising.
+         */
+        get: operations["list_categories_api_v1_admin_support_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Support tickets (support and above)
+         * @description Filters combine with AND. `open_only` hides resolved and closed tickets. `sla` uses the computed first-response state. `q` matches the subject, the ticket number or the requester's email. `counts` are queue-wide.
+         */
+        get: operations["list_tickets_api_v1_admin_support_tickets_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/support/tickets/claim-next": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Take the next unassigned ticket (support and above)
+         * @description Assigns you the unassigned ticket waiting on staff (new, open or escalated) with the earliest SLA target. 404 when none is waiting.
+         */
+        post: operations["claim_next_api_v1_admin_support_tickets_claim_next_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/support/tickets/{ticket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One ticket with the full thread and history (support and above)
+         * @description Includes internal notes and staff names (never shown to the requester).
+         */
+        get: operations["get_ticket_api_v1_admin_support_tickets__ticket_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change status, priority, category or assignee (support and above)
+         * @description `assignee_id`: support staff may take an unassigned ticket or release their own; anything else needs a manager (403). `closed` is final. A priority change before the first reply moves the SLA target.
+         */
+        patch: operations["update_ticket_api_v1_admin_support_tickets__ticket_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/support/tickets/{ticket_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply to the requester or add an internal note (support and above)
+         * @description `internal: true` adds a staff-only note. The first reply sets the first response time and moves a new ticket to open.
+         */
+        post: operations["add_message_api_v1_admin_support_tickets__ticket_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/help/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every help article and runbook (analyst and above)
+         * @description `internal=true` keeps staff runbooks (audience `admin`), `internal=false` the user-facing articles. `q` matches the title or summary. `counts` are library-wide.
+         */
+        get: operations["list_articles_api_v1_admin_help_articles_get"];
+        put?: never;
+        /**
+         * Write a help article or runbook (manager and above)
+         * @description `audience: admin` makes it an internal runbook, never served publicly. A published article needs a body. 409 `SLUG_TAKEN`.
+         */
+        post: operations["create_article_api_v1_admin_help_articles_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/help/articles/{article_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One help article (analyst and above) */
+        get: operations["get_article_api_v1_admin_help_articles__article_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit, publish or archive a help article (manager and above) */
+        patch: operations["update_article_api_v1_admin_help_articles__article_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/support/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Ticket categories */
+        get: operations["list_categories_api_v1_support_categories_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My support tickets
+         * @description Newest activity first. `open_only` hides resolved and closed tickets.
+         */
+        get: operations["list_my_tickets_api_v1_support_tickets_get"];
+        put?: never;
+        /**
+         * Raise a support ticket
+         * @description `subject` 3-200 characters, `body` (the first message) 1-5000. `category_id` must be an active category and `organization_id` an organization you are an active member of (422 otherwise). 409 `TICKET_LIMIT` when you already have too many unresolved tickets.
+         */
+        post: operations["create_ticket_api_v1_support_tickets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support/tickets/{ticket_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One of my tickets with its conversation */
+        get: operations["get_my_ticket_api_v1_support_tickets__ticket_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/support/tickets/{ticket_id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reply on my ticket
+         * @description A reply on a ticket waiting for you or already resolved reopens it. 409 `INVALID_STATE` on a closed ticket.
+         */
+        post: operations["reply_my_ticket_api_v1_support_tickets__ticket_id__messages_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/help/articles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Published help articles
+         * @description `q` matches the title or summary. `audience` keeps articles for that role plus those for everyone. The body is only in the single-article response.
+         */
+        get: operations["list_articles_api_v1_help_articles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/help/articles/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One published help article */
+        get: operations["get_article_api_v1_help_articles__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/data-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Data requests (support and above)
+         * @description Filters combine with AND. `open_only` keeps received, verifying and in-progress requests; `overdue` keeps open ones past their deadline. `kind` is `rights` (from the person) or `authority` (police, regulator, court). `q` matches the subject label, the linked account's email, the authority, or an exact id. `counts` are queue-wide.
+         */
+        get: operations["list_data_requests_api_v1_admin_data_requests_get"];
+        put?: never;
+        /**
+         * Record a data request (support and above; authority requests manager)
+         * @description For a request received outside the product. Rights requests are due `DATA_REQUEST_DUE_DAYS` after receipt (server-set; sending `due_at` is a 422). Authority requests (`law_enforcement`, `regulatory_inquiry`, `legal_process`) need a manager, `authority` and the `due_at` from the notice. Unknown `data_subject_id` is 422.
+         */
+        post: operations["create_data_request_api_v1_admin_data_requests_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/data-requests/{request_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One data request with record inventory and history (support and above)
+         * @description `inventory` counts what the platform holds about the linked account, by area (null when no account is linked). `history` is every audited change, newest first.
+         */
+        get: operations["get_data_request_api_v1_admin_data_requests__request_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Work a data request (support and above)
+         * @description Status moves between received, verifying and in_progress (close with `/close`). Moving to in_progress snapshots `records_identified`. `assignee_id` takes or releases it yourself; assigning someone else, taking over a colleague's request or changing `due_at` needs a manager (403). Closed requests are final (409).
+         */
+        patch: operations["update_data_request_api_v1_admin_data_requests__request_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/data-requests/{request_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a data request (manager and above)
+         * @description `outcome` is fulfilled, rejected or expired; rejected and expired need a `note`. Records the decision and snapshots `records_identified`; nothing is exported or erased here.
+         */
+        post: operations["close_data_request_api_v1_admin_data_requests__request_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Consent notices (analyst and above)
+         * @description Every version, grouped by key and language, newest first. `stats` come from each user's latest decision on that version.
+         */
+        get: operations["list_consents_api_v1_admin_consents_get"];
+        put?: never;
+        /**
+         * Draft a consent notice version (manager and above)
+         * @description Starts as a draft. 409 `VERSION_EXISTS` when the key already has that version in that language.
+         */
+        post: operations["create_consent_api_v1_admin_consents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/consents/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One consent notice version (analyst and above) */
+        get: operations["get_consent_api_v1_admin_consents__record_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit, publish, retire or mark audited (manager and above)
+         * @description Only drafts can be edited. `status: active` publishes (needs a body) and retires the active version with the same key and language. `mark_audited: true` stamps `last_audited_at` (active only). Retired is final.
+         */
+        patch: operations["update_consent_api_v1_admin_consents__record_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/consents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Active consent notices and my decisions
+         * @description `decision` is null when you have not decided on that exact version yet.
+         */
+        get: operations["list_my_consents_api_v1_consents_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/consents/{consent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept or withdraw a consent
+         * @description Only an active notice can be decided (404 otherwise). Repeating your current decision changes nothing. Rate limited (429).
+         */
+        post: operations["decide_consent_api_v1_consents__consent_id__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/compliance/processing-records": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Processing records (analyst and above)
+         * @description `q` matches activity, purpose, recipients or an exact id. `counts` are by status.
+         */
+        get: operations["list_processing_records_api_v1_admin_compliance_processing_records_get"];
+        put?: never;
+        /** Add a processing record (manager and above) */
+        post: operations["create_processing_record_api_v1_admin_compliance_processing_records_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/compliance/processing-records/{record_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One processing record with history (analyst and above) */
+        get: operations["get_processing_record_api_v1_admin_compliance_processing_records__record_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit or retire a processing record (manager and above) */
+        patch: operations["update_processing_record_api_v1_admin_compliance_processing_records__record_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/compliance/vendors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Vendors (analyst and above)
+         * @description `terms_state`: expiring = terms end within 30 days. `q` matches vendor, service, region or an exact id. Counts of expiring / expired terms and high risk leave out terminated vendors.
+         */
+        get: operations["list_vendors_api_v1_admin_compliance_vendors_get"];
+        put?: never;
+        /** Add a vendor (manager and above) */
+        post: operations["create_vendor_api_v1_admin_compliance_vendors_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/compliance/vendors/{vendor_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One vendor with history (analyst and above) */
+        get: operations["get_vendor_api_v1_admin_compliance_vendors__vendor_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit or terminate a vendor (manager and above) */
+        patch: operations["update_vendor_api_v1_admin_compliance_vendors__vendor_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/compliance/dpias": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * DPIAs (analyst and above)
+         * @description `review_overdue` keeps decided assessments whose next review date has passed. `q` matches the system name or an exact id. Newest change first.
+         */
+        get: operations["list_dpias_api_v1_admin_compliance_dpias_get"];
+        put?: never;
+        /**
+         * Write a DPIA (manager and above)
+         * @description Status draft or in_review. You are recorded as the author. `reviewer_id` must be active support staff or above (422 otherwise).
+         */
+        post: operations["create_dpia_api_v1_admin_compliance_dpias_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/compliance/dpias/{dpia_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One DPIA with history (analyst and above) */
+        get: operations["get_dpia_api_v1_admin_compliance_dpias__dpia_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit, send to review, decide or reopen a DPIA (manager and above)
+         * @description Decide by setting `status` to approved, approved_with_conditions (needs `conditions`) or rejected: only from in_review, never by the author (409 `SELF_ACTION`); approving needs a `residual_risk`. The decider becomes the reviewer. A decided DPIA only takes `reviewer_id` / `next_review_on`, or `status: in_review` to reopen it.
+         */
+        patch: operations["update_dpia_api_v1_admin_compliance_dpias__dpia_id__patch"];
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -8306,6 +8843,226 @@ export interface components {
             /** Org Name */
             org_name: string | null;
         };
+        /** AdminConsentRecordDetail */
+        AdminConsentRecordDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Language */
+            language: string;
+            status: components["schemas"]["ConsentStatus"];
+            /** Published At */
+            published_at: string | null;
+            /** Last Audited At */
+            last_audited_at: string | null;
+            stats: components["schemas"]["ConsentStats"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Body */
+            body: string | null;
+        };
+        /** AdminConsentRecordItem */
+        AdminConsentRecordItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Language */
+            language: string;
+            status: components["schemas"]["ConsentStatus"];
+            /** Published At */
+            published_at: string | null;
+            /** Last Audited At */
+            last_audited_at: string | null;
+            stats: components["schemas"]["ConsentStats"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminConsentRecordPage */
+        AdminConsentRecordPage: {
+            /** Items */
+            items: components["schemas"]["AdminConsentRecordItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /**
+         * AdminDataRequestCounts
+         * @description Queue-wide totals (not affected by the list filters).
+         */
+        AdminDataRequestCounts: {
+            /** Open */
+            open: number;
+            /** Overdue */
+            overdue: number;
+            /** Due Within 7 Days */
+            due_within_7_days: number;
+            /** Authority Open */
+            authority_open: number;
+            /** Unassigned */
+            unassigned: number;
+            /** Closed Last 30 Days */
+            closed_last_30_days: number;
+        };
+        /** AdminDataRequestDetail */
+        AdminDataRequestDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            request_type: components["schemas"]["DataRequestType"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rights" | "authority";
+            /** Authority */
+            authority: string | null;
+            data_subject: components["schemas"]["DataSubjectRef"] | null;
+            /** Data Subject Label */
+            data_subject_label: string | null;
+            /**
+             * Scope Preview
+             * @description Scope, at most 300 characters.
+             */
+            scope_preview: string | null;
+            status: components["schemas"]["DataRequestStatus"];
+            priority: components["schemas"]["CasePriority"];
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Overdue */
+            overdue: boolean;
+            /**
+             * Days Left
+             * @description Whole days to the deadline; null once closed.
+             */
+            days_left: number | null;
+            /** Fulfilled At */
+            fulfilled_at: string | null;
+            /** Records Identified */
+            records_identified: number;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Scope */
+            scope: string | null;
+            /** Rejection Reason */
+            rejection_reason: string | null;
+            inventory: components["schemas"]["RecordInventory"] | null;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** AdminDataRequestListItem */
+        AdminDataRequestListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            request_type: components["schemas"]["DataRequestType"];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "rights" | "authority";
+            /** Authority */
+            authority: string | null;
+            data_subject: components["schemas"]["DataSubjectRef"] | null;
+            /** Data Subject Label */
+            data_subject_label: string | null;
+            /**
+             * Scope Preview
+             * @description Scope, at most 300 characters.
+             */
+            scope_preview: string | null;
+            status: components["schemas"]["DataRequestStatus"];
+            priority: components["schemas"]["CasePriority"];
+            /**
+             * Received At
+             * Format: date-time
+             */
+            received_at: string;
+            /**
+             * Due At
+             * Format: date-time
+             */
+            due_at: string;
+            /** Overdue */
+            overdue: boolean;
+            /**
+             * Days Left
+             * @description Whole days to the deadline; null once closed.
+             */
+            days_left: number | null;
+            /** Fulfilled At */
+            fulfilled_at: string | null;
+            /** Records Identified */
+            records_identified: number;
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminDataRequestPage */
+        AdminDataRequestPage: {
+            /** Items */
+            items: components["schemas"]["AdminDataRequestListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminDataRequestCounts"];
+        };
         /**
          * AdminDetectionCounts
          * @description Registry-wide totals (not affected by the list filters).
@@ -8518,6 +9275,105 @@ export interface components {
              * @enum {string}
              */
             state: "available" | "not_ready" | "deleted";
+        };
+        /**
+         * AdminHelpArticleCounts
+         * @description Library-wide totals (not affected by the list filters).
+         */
+        AdminHelpArticleCounts: {
+            /** Total */
+            total: number;
+            /** Published */
+            published: number;
+            /** Draft */
+            draft: number;
+            /** Archived */
+            archived: number;
+            /** Internal */
+            internal: number;
+            /**
+             * By Topic
+             * @description Articles per topic, archived ones excluded; articles without a topic are not counted.
+             */
+            by_topic?: {
+                [key: string]: number;
+            };
+        };
+        /** AdminHelpArticleDetail */
+        AdminHelpArticleDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic: string | null;
+            audience: components["schemas"]["UserRole"] | null;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            status: components["schemas"]["HelpArticleStatus"];
+            /** Internal */
+            internal: boolean;
+            updated_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Body */
+            body: string | null;
+        };
+        /** AdminHelpArticleListItem */
+        AdminHelpArticleListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic: string | null;
+            audience: components["schemas"]["UserRole"] | null;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            status: components["schemas"]["HelpArticleStatus"];
+            /** Internal */
+            internal: boolean;
+            updated_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AdminHelpArticlePage */
+        AdminHelpArticlePage: {
+            /** Items */
+            items: components["schemas"]["AdminHelpArticleListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminHelpArticleCounts"];
         };
         /** AdminLoginRequest */
         AdminLoginRequest: {
@@ -9040,6 +9896,148 @@ export interface components {
             ip_allowlist?: string[] | null;
             /** Session Ttl Min */
             session_ttl_min?: number | null;
+        };
+        /**
+         * AdminTicketCounts
+         * @description Queue-wide totals (not affected by the list filters). ``open`` is
+         *     every unresolved ticket; ``avg_first_response_hours_30d`` covers tickets
+         *     created in the last 30 days that got a first reply (null when none).
+         */
+        AdminTicketCounts: {
+            /** Open */
+            open: number;
+            /** New */
+            new: number;
+            /** Pending */
+            pending: number;
+            /** On Hold */
+            on_hold: number;
+            /** Escalated */
+            escalated: number;
+            /** Unassigned */
+            unassigned: number;
+            /** Mine */
+            mine: number;
+            /** Sla Breached */
+            sla_breached: number;
+            /** Resolved Last 7 Days */
+            resolved_last_7_days: number;
+            /** Avg First Response Hours 30D */
+            avg_first_response_hours_30d: number | null;
+        };
+        /** AdminTicketDetail */
+        AdminTicketDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ticket Number */
+            ticket_number: string;
+            /** Channel */
+            channel: string;
+            /** Subject */
+            subject: string;
+            requester: components["schemas"]["TicketRequester"];
+            category: components["schemas"]["TicketCategoryRef"] | null;
+            priority: components["schemas"]["TicketPriority"];
+            status: components["schemas"]["TicketStatus"];
+            sla: components["schemas"]["TicketSla"];
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * First Message
+             * @description First requester message, <= 200.
+             */
+            first_message: string | null;
+            /** First Response At */
+            first_response_at: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Messages */
+            messages: components["schemas"]["AdminTicketMessage"][];
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** AdminTicketListItem */
+        AdminTicketListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ticket Number */
+            ticket_number: string;
+            /** Channel */
+            channel: string;
+            /** Subject */
+            subject: string;
+            requester: components["schemas"]["TicketRequester"];
+            category: components["schemas"]["TicketCategoryRef"] | null;
+            priority: components["schemas"]["TicketPriority"];
+            status: components["schemas"]["TicketStatus"];
+            sla: components["schemas"]["TicketSla"];
+            assigned_to: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * First Message
+             * @description First requester message, <= 200.
+             */
+            first_message: string | null;
+            /** First Response At */
+            first_response_at: string | null;
+            /** Resolved At */
+            resolved_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** AdminTicketMessage */
+        AdminTicketMessage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** From Staff */
+            from_staff: boolean;
+            /** Internal */
+            internal: boolean;
+            author: components["schemas"]["ModerationPersonRef"] | null;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** AdminTicketPage */
+        AdminTicketPage: {
+            /** Items */
+            items: components["schemas"]["AdminTicketListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AdminTicketCounts"];
         };
         /**
          * AdminTokenResponse
@@ -10224,7 +11222,7 @@ export interface components {
          *     so a caller cannot file a login under "money" by mistake.
          * @enum {string}
          */
-        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed" | "moderation.appeal.recorded" | "moderation.appeal.assigned" | "moderation.appeal.decided" | "dispute.opened" | "dispute.updated" | "dispute.resolved" | "policy.created" | "policy.updated" | "policy.rule.created" | "policy.rule.updated" | "policy.blocklist.created" | "policy.blocklist.updated" | "fraud.detection.reviewed" | "security.alert.updated";
+        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed" | "moderation.appeal.recorded" | "moderation.appeal.assigned" | "moderation.appeal.decided" | "dispute.opened" | "dispute.updated" | "dispute.resolved" | "policy.created" | "policy.updated" | "policy.rule.created" | "policy.rule.updated" | "policy.blocklist.created" | "policy.blocklist.updated" | "fraud.detection.reviewed" | "security.alert.updated" | "support.ticket.updated" | "support.ticket.replied" | "help.article.created" | "help.article.updated" | "data_request.created" | "data_request.updated" | "data_request.closed" | "consent.record.created" | "consent.record.updated" | "compliance.processing_record.created" | "compliance.processing_record.updated" | "compliance.vendor.created" | "compliance.vendor.updated" | "compliance.dpia.created" | "compliance.dpia.updated" | "compliance.dpia.decided";
         /**
          * AuditActorRole
          * @enum {string}
@@ -10532,7 +11530,7 @@ export interface components {
          * AuditTargetType
          * @enum {string}
          */
-        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report" | "moderation_appeal" | "dispute" | "trust_policy" | "policy_rule" | "policy_blocklist" | "fraud_detection" | "security_alert";
+        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report" | "moderation_appeal" | "dispute" | "trust_policy" | "policy_rule" | "policy_blocklist" | "fraud_detection" | "security_alert" | "support_ticket" | "help_article" | "data_request" | "consent_record" | "processing_record" | "compliance_vendor" | "dpia";
         /**
          * AvailabilityMode
          * @enum {string}
@@ -11456,6 +12454,77 @@ export interface components {
          * @enum {string}
          */
         Confidence: "high" | "medium" | "low";
+        /** ConsentDecision */
+        ConsentDecision: {
+            /** Accepted */
+            accepted: boolean;
+        };
+        /**
+         * ConsentRecordCreate
+         * @description A new draft version. Publish it with ``PATCH {status: active}``.
+         */
+        ConsentRecordCreate: {
+            /** Reason */
+            reason: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /**
+             * Language
+             * @default en
+             */
+            language?: string;
+            /** Body */
+            body?: string | null;
+        };
+        /**
+         * ConsentRecordUpdate
+         * @description Edit a draft, publish it (``status: active``; retires the active
+         *     version with the same key and language), retire a version, or record
+         *     an audit (``mark_audited: true``, active notices only). An active or
+         *     retired notice's text never changes.
+         */
+        ConsentRecordUpdate: {
+            /** Reason */
+            reason: string;
+            /** Key */
+            key?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Version */
+            version?: string | null;
+            /** Language */
+            language?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Status */
+            status?: ("active" | "retired") | null;
+            /** Mark Audited */
+            mark_audited?: true | null;
+        };
+        /**
+         * ConsentStats
+         * @description From each user's latest decision on this version. ``opt_in_rate`` is
+         *     a percentage (2 decimals), null when nobody decided yet.
+         */
+        ConsentStats: {
+            /** Accepted */
+            accepted: number;
+            /** Withdrawn */
+            withdrawn: number;
+            /** Decided */
+            decided: number;
+            /** Opt In Rate */
+            opt_in_rate: string | null;
+        };
+        /**
+         * ConsentStatus
+         * @enum {string}
+         */
+        ConsentStatus: "draft" | "active" | "retired";
         /** CriterionCreate */
         CriterionCreate: {
             /** Name */
@@ -11713,6 +12782,49 @@ export interface components {
             role: components["schemas"]["OrgRole"];
         };
         /**
+         * DataRequestClose
+         * @description Close with an outcome (manager). ``note`` is required for
+         *     ``rejected`` / ``expired`` (why) and kept on the request.
+         */
+        DataRequestClose: {
+            /** Reason */
+            reason: string;
+            /**
+             * Outcome
+             * @enum {string}
+             */
+            outcome: "fulfilled" | "rejected" | "expired";
+            /** Note */
+            note?: string | null;
+        };
+        /**
+         * DataRequestCreate
+         * @description Record a request received outside the product (email, letter,
+         *     notice). A data subject is a linked account (``data_subject_id``), a
+         *     free-text label (who or what it is about), or both.
+         *
+         *     Rights requests are due ``DATA_REQUEST_DUE_DAYS`` after receipt (set by
+         *     the server). Authority requests (manager only) need ``authority`` and
+         *     the ``due_at`` from the notice.
+         */
+        DataRequestCreate: {
+            /** Reason */
+            reason: string;
+            request_type: components["schemas"]["DataRequestType"];
+            /** Authority */
+            authority?: string | null;
+            /** Data Subject Id */
+            data_subject_id?: string | null;
+            /** Data Subject Label */
+            data_subject_label?: string | null;
+            /** Scope */
+            scope?: string | null;
+            /** @default normal */
+            priority?: components["schemas"]["CasePriority"];
+            /** Due At */
+            due_at?: string | null;
+        };
+        /**
          * DataRequestStatus
          * @enum {string}
          */
@@ -11721,7 +12833,49 @@ export interface components {
          * DataRequestType
          * @enum {string}
          */
-        DataRequestType: "access" | "erasure" | "rectification" | "portability" | "restriction" | "objection";
+        DataRequestType: "access" | "erasure" | "rectification" | "portability" | "restriction" | "objection" | "law_enforcement" | "regulatory_inquiry" | "legal_process";
+        /**
+         * DataRequestUpdate
+         * @description Change one or more fields. ``assignee_id: null`` releases it.
+         *     Support staff may take or release a request themselves and work it;
+         *     changing ``due_at`` or assigning someone else needs a manager.
+         */
+        DataRequestUpdate: {
+            /** Reason */
+            reason: string;
+            /** Status */
+            status?: ("received" | "verifying" | "in_progress") | null;
+            priority?: components["schemas"]["CasePriority"] | null;
+            /** Authority */
+            authority?: string | null;
+            /** Data Subject Id */
+            data_subject_id?: string | null;
+            /** Data Subject Label */
+            data_subject_label?: string | null;
+            /** Scope */
+            scope?: string | null;
+            /** Due At */
+            due_at?: string | null;
+            /** Assignee Id */
+            assignee_id?: string | null;
+        };
+        /**
+         * DataSubjectRef
+         * @description The linked account; names are null when it is gone.
+         */
+        DataSubjectRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string | null;
+            /** Email */
+            email: string | null;
+            /** Deleted */
+            deleted: boolean;
+        };
         /**
          * DeleteRequestRead
          * @description A self-service data (erasure) request as seen by its owner.
@@ -12252,6 +13406,162 @@ export interface components {
              * @enum {string}
              */
             visibility?: "private" | "approved_investors" | "public";
+        };
+        /** DpiaCounts */
+        DpiaCounts: {
+            /** Draft */
+            draft: number;
+            /** In Review */
+            in_review: number;
+            /** Approved */
+            approved: number;
+            /** Approved With Conditions */
+            approved_with_conditions: number;
+            /** Rejected */
+            rejected: number;
+            /** Review Overdue */
+            review_overdue: number;
+        };
+        /**
+         * DpiaCreate
+         * @description You are recorded as the author and cannot decide it yourself.
+         */
+        DpiaCreate: {
+            /** Reason */
+            reason: string;
+            /** System Name */
+            system_name: string;
+            /** Summary */
+            summary?: string | null;
+            /** @default medium */
+            risk_level?: components["schemas"]["RiskTier"];
+            residual_risk?: components["schemas"]["RiskTier"] | null;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
+            /** Next Review On */
+            next_review_on?: string | null;
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status?: "draft" | "in_review";
+        };
+        /** DpiaDetail */
+        DpiaDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** System Name */
+            system_name: string;
+            risk_level: components["schemas"]["RiskTier"];
+            residual_risk: components["schemas"]["RiskTier"] | null;
+            status: components["schemas"]["DpiaStatus"];
+            reviewer: components["schemas"]["ModerationPersonRef"] | null;
+            created_by: components["schemas"]["ModerationPersonRef"] | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Next Review On */
+            next_review_on: string | null;
+            /**
+             * Review Overdue
+             * @description Decided and next_review_on is in the past.
+             */
+            review_overdue: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Summary */
+            summary: string | null;
+            /** Conditions */
+            conditions: string | null;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** DpiaPage */
+        DpiaPage: {
+            /** Items */
+            items: components["schemas"]["DpiaRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["DpiaCounts"];
+        };
+        /** DpiaRead */
+        DpiaRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** System Name */
+            system_name: string;
+            risk_level: components["schemas"]["RiskTier"];
+            residual_risk: components["schemas"]["RiskTier"] | null;
+            status: components["schemas"]["DpiaStatus"];
+            reviewer: components["schemas"]["ModerationPersonRef"] | null;
+            created_by: components["schemas"]["ModerationPersonRef"] | null;
+            /** Decided At */
+            decided_at: string | null;
+            /** Next Review On */
+            next_review_on: string | null;
+            /**
+             * Review Overdue
+             * @description Decided and next_review_on is in the past.
+             */
+            review_overdue: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * DpiaStatus
+         * @enum {string}
+         */
+        DpiaStatus: "draft" | "in_review" | "approved" | "approved_with_conditions" | "rejected";
+        /**
+         * DpiaUpdate
+         * @description Edit an open assessment, send it to review (``in_review``), decide it
+         *     (``approved`` / ``approved_with_conditions`` / ``rejected``; not your
+         *     own; conditions required for the conditional outcome), or reopen a
+         *     decided one (``in_review``; only ``reviewer_id`` and
+         *     ``next_review_on`` change on a decided assessment otherwise).
+         */
+        DpiaUpdate: {
+            /** Reason */
+            reason: string;
+            /** System Name */
+            system_name?: string | null;
+            /** Summary */
+            summary?: string | null;
+            risk_level?: components["schemas"]["RiskTier"] | null;
+            residual_risk?: components["schemas"]["RiskTier"] | null;
+            /** Reviewer Id */
+            reviewer_id?: string | null;
+            /** Next Review On */
+            next_review_on?: string | null;
+            status?: components["schemas"]["DpiaStatus"] | null;
+            /** Conditions */
+            conditions?: string | null;
         };
         /** EarningPage */
         EarningPage: {
@@ -12942,6 +14252,116 @@ export interface components {
         HTTPValidationError: {
             /** Detail */
             detail?: components["schemas"]["ValidationError"][];
+        };
+        /**
+         * HelpArticleCreate
+         * @description ``audience``: a role, ``admin`` for an internal staff runbook, or null
+         *     for everyone. A published article needs a body.
+         */
+        HelpArticleCreate: {
+            /** Reason */
+            reason: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic?: string | null;
+            audience?: components["schemas"]["UserRole"] | null;
+            /** Summary */
+            summary?: string | null;
+            /** Body */
+            body?: string | null;
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status?: "draft" | "published";
+        };
+        /** HelpArticleListItem */
+        HelpArticleListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic: string | null;
+            audience: components["schemas"]["UserRole"] | null;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** HelpArticlePage */
+        HelpArticlePage: {
+            /** Items */
+            items: components["schemas"]["HelpArticleListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** HelpArticleRead */
+        HelpArticleRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Title */
+            title: string;
+            /** Topic */
+            topic: string | null;
+            audience: components["schemas"]["UserRole"] | null;
+            /** Summary */
+            summary: string | null;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Body */
+            body: string | null;
+        };
+        /**
+         * HelpArticleStatus
+         * @enum {string}
+         */
+        HelpArticleStatus: "draft" | "published" | "archived";
+        /**
+         * HelpArticleUpdate
+         * @description Change one or more fields; null clears ``topic``, ``audience``,
+         *     ``summary`` and ``body`` (not a published article's body).
+         */
+        HelpArticleUpdate: {
+            /** Reason */
+            reason: string;
+            /** Slug */
+            slug?: string | null;
+            /** Title */
+            title?: string | null;
+            /** Topic */
+            topic?: string | null;
+            audience?: components["schemas"]["UserRole"] | null;
+            /** Summary */
+            summary?: string | null;
+            /** Body */
+            body?: string | null;
+            /** Status */
+            status?: ("draft" | "published" | "archived") | null;
         };
         /**
          * HireCreate
@@ -15201,6 +16621,13 @@ export interface components {
          * @enum {string}
          */
         JobVisibility: "public" | "platform_members" | "link_only";
+        /**
+         * LegalBasis
+         * @description Lawful grounds for processing. Mapped to the DPDP Act 2023 in
+         *     COMPLIANCE_RECORDS.md (consent and "certain legitimate uses").
+         * @enum {string}
+         */
+        LegalBasis: "consent" | "contract" | "legal_obligation" | "legitimate_interest" | "vital_interest" | "public_task";
         /** LoginRequest */
         LoginRequest: {
             /**
@@ -16588,6 +18015,46 @@ export interface components {
             /** Decision Note */
             decision_note: string | null;
         };
+        /** MyConsentDecision */
+        MyConsentDecision: {
+            /** Accepted */
+            accepted: boolean;
+            /**
+             * Decided At
+             * Format: date-time
+             */
+            decided_at: string;
+        };
+        /**
+         * MyConsentItem
+         * @description An active notice and my latest decision on this exact version
+         *     (``decision: null`` = not decided yet, e.g. after a new version).
+         */
+        MyConsentItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Title */
+            title: string;
+            /** Version */
+            version: string;
+            /** Language */
+            language: string;
+            /** Body */
+            body: string | null;
+            /** Published At */
+            published_at: string | null;
+            decision: components["schemas"]["MyConsentDecision"] | null;
+        };
+        /** MyConsentList */
+        MyConsentList: {
+            /** Items */
+            items: components["schemas"]["MyConsentItem"][];
+        };
         /**
          * MyDecision
          * @description A resolved moderation decision about me, my review or my organization.
@@ -16630,6 +18097,89 @@ export interface components {
             offset: number;
             /** Active Disputes */
             active_disputes?: number | null;
+        };
+        /** MyTicketDetail */
+        MyTicketDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ticket Number */
+            ticket_number: string;
+            /** Subject */
+            subject: string;
+            category: components["schemas"]["TicketCategoryRef"] | null;
+            status: components["schemas"]["TicketStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Organization Id */
+            organization_id: string | null;
+            /** Messages */
+            messages: components["schemas"]["MyTicketMessage"][];
+        };
+        /** MyTicketListItem */
+        MyTicketListItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Ticket Number */
+            ticket_number: string;
+            /** Subject */
+            subject: string;
+            category: components["schemas"]["TicketCategoryRef"] | null;
+            status: components["schemas"]["TicketStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * MyTicketMessage
+         * @description ``from_staff`` replies carry no author (staff identities stay private).
+         */
+        MyTicketMessage: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** From Staff */
+            from_staff: boolean;
+            /** Body */
+            body: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** MyTicketPage */
+        MyTicketPage: {
+            /** Items */
+            items: components["schemas"]["MyTicketListItem"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
         };
         /** MyVerification */
         MyVerification: {
@@ -18027,6 +19577,137 @@ export interface components {
             /** Ai Notice */
             ai_notice?: string | null;
         };
+        /** ProcessingCounts */
+        ProcessingCounts: {
+            /** Active */
+            active: number;
+            /** Under Review */
+            under_review: number;
+            /** Retired */
+            retired: number;
+        };
+        /** ProcessingRecordCreate */
+        ProcessingRecordCreate: {
+            /** Reason */
+            reason: string;
+            /** Activity */
+            activity: string;
+            /** Purpose */
+            purpose?: string | null;
+            legal_basis: components["schemas"]["LegalBasis"];
+            /** Subject Types */
+            subject_types?: string | null;
+            /** Recipients */
+            recipients?: string | null;
+            /** Retention */
+            retention?: string | null;
+            /** Region */
+            region?: string | null;
+            /** @default active */
+            status?: components["schemas"]["ProcessingStatus"];
+        };
+        /** ProcessingRecordDetail */
+        ProcessingRecordDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Activity */
+            activity: string;
+            /** Purpose */
+            purpose: string | null;
+            legal_basis: components["schemas"]["LegalBasis"];
+            /** Subject Types */
+            subject_types: string | null;
+            /** Recipients */
+            recipients: string | null;
+            /** Retention */
+            retention: string | null;
+            /** Region */
+            region: string | null;
+            status: components["schemas"]["ProcessingStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** ProcessingRecordPage */
+        ProcessingRecordPage: {
+            /** Items */
+            items: components["schemas"]["ProcessingRecordRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["ProcessingCounts"];
+        };
+        /** ProcessingRecordRead */
+        ProcessingRecordRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Activity */
+            activity: string;
+            /** Purpose */
+            purpose: string | null;
+            legal_basis: components["schemas"]["LegalBasis"];
+            /** Subject Types */
+            subject_types: string | null;
+            /** Recipients */
+            recipients: string | null;
+            /** Retention */
+            retention: string | null;
+            /** Region */
+            region: string | null;
+            status: components["schemas"]["ProcessingStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** ProcessingRecordUpdate */
+        ProcessingRecordUpdate: {
+            /** Reason */
+            reason: string;
+            /** Activity */
+            activity?: string | null;
+            /** Purpose */
+            purpose?: string | null;
+            legal_basis?: components["schemas"]["LegalBasis"] | null;
+            /** Subject Types */
+            subject_types?: string | null;
+            /** Recipients */
+            recipients?: string | null;
+            /** Retention */
+            retention?: string | null;
+            /** Region */
+            region?: string | null;
+            status?: components["schemas"]["ProcessingStatus"] | null;
+        };
+        /**
+         * ProcessingStatus
+         * @enum {string}
+         */
+        ProcessingStatus: "active" | "under_review" | "retired";
         /** ProfileSnapshot */
         ProfileSnapshot: {
             contact: components["schemas"]["ApplicationContact"];
@@ -18167,6 +19848,26 @@ export interface components {
             evidence?: string | null;
             /** Notes */
             notes?: string | null;
+        };
+        /** RecordArea */
+        RecordArea: {
+            /** Area */
+            area: string;
+            /** Label */
+            label: string;
+            /** Count */
+            count: number;
+        };
+        /**
+         * RecordInventory
+         * @description Live counts of what the platform holds about the linked account
+         *     (plan I4). ``total`` is what ``records_identified`` snapshots.
+         */
+        RecordInventory: {
+            /** Areas */
+            areas: components["schemas"]["RecordArea"][];
+            /** Total */
+            total: number;
         };
         /** RecoveryCodesRegenerateRequest */
         RecoveryCodesRegenerateRequest: {
@@ -19542,6 +21243,21 @@ export interface components {
             period_end: string;
         };
         /**
+         * StaffTicketMessage
+         * @description A reply to the requester, or an internal note (``internal: true``)
+         *     that only staff ever see. Audited without a reason: the message is the
+         *     record (the audit row keeps its id and length, not its text).
+         */
+        StaffTicketMessage: {
+            /** Body */
+            body: string;
+            /**
+             * Internal
+             * @default false
+             */
+            internal?: boolean;
+        };
+        /**
          * StageChange
          * @description Body of a stage change. ``note`` is optional context for history.
          */
@@ -20735,6 +22451,101 @@ export interface components {
          * @enum {string}
          */
         ThreatType: "synthetic_identity" | "account_takeover" | "credential_stuffing" | "forged_document" | "payment_fraud" | "fake_funding" | "scam_job" | "referral_abuse" | "location_spoofing" | "other";
+        /** TicketCategoryList */
+        TicketCategoryList: {
+            /** Items */
+            items: components["schemas"]["TicketCategoryRef"][];
+        };
+        /** TicketCategoryRef */
+        TicketCategoryRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+        };
+        /**
+         * TicketCreate
+         * @description Raise a ticket. ``organization_id`` (optional) must be an
+         *     organization you are an active member of; ``category_id`` an active
+         *     category. Priority starts at ``normal``; staff triage it.
+         */
+        TicketCreate: {
+            /** Subject */
+            subject: string;
+            /** Body */
+            body: string;
+            /** Category Id */
+            category_id?: string | null;
+            /** Organization Id */
+            organization_id?: string | null;
+        };
+        /**
+         * TicketPriority
+         * @enum {string}
+         */
+        TicketPriority: "low" | "normal" | "high" | "urgent";
+        /** TicketReply */
+        TicketReply: {
+            /** Body */
+            body: string;
+        };
+        /**
+         * TicketRequester
+         * @description ``id`` / names are null when the account is gone.
+         */
+        TicketRequester: {
+            /** Id */
+            id: string | null;
+            /** Display Name */
+            display_name: string | null;
+            /** Email */
+            email: string | null;
+            role: components["schemas"]["UserRole"] | null;
+            /** Verified */
+            verified: boolean;
+            /** Organization Id */
+            organization_id: string | null;
+            /** Organization Name */
+            organization_name: string | null;
+        };
+        /** TicketSla */
+        TicketSla: {
+            state: components["schemas"]["TicketSlaState"] | null;
+            /** Target At */
+            target_at: string | null;
+        };
+        /**
+         * TicketSlaState
+         * @enum {string}
+         */
+        TicketSlaState: "on_track" | "at_risk" | "breached" | "met" | "paused";
+        /**
+         * TicketStatus
+         * @enum {string}
+         */
+        TicketStatus: "new" | "open" | "pending" | "on_hold" | "escalated" | "resolved" | "closed";
+        /**
+         * TicketUpdate
+         * @description Change one or more fields. ``assignee_id: null`` releases the ticket;
+         *     support staff may only take or release it themselves. ``closed`` is
+         *     final. ``category_id: null`` clears the category.
+         */
+        TicketUpdate: {
+            /** Reason */
+            reason: string;
+            /** Status */
+            status?: ("open" | "pending" | "on_hold" | "escalated" | "resolved" | "closed") | null;
+            priority?: components["schemas"]["TicketPriority"] | null;
+            /** Category Id */
+            category_id?: string | null;
+            /** Assignee Id */
+            assignee_id?: string | null;
+        };
         /** TokenResponse */
         TokenResponse: {
             /** Access Token */
@@ -20967,6 +22778,151 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VendorCounts */
+        VendorCounts: {
+            /** Active */
+            active: number;
+            /** Review Due */
+            review_due: number;
+            /** Terminated */
+            terminated: number;
+            /** Terms Expiring */
+            terms_expiring: number;
+            /** Terms Expired */
+            terms_expired: number;
+            /**
+             * High Risk
+             * @description Not terminated, risk tier high or critical.
+             */
+            high_risk: number;
+        };
+        /** VendorCreate */
+        VendorCreate: {
+            /** Reason */
+            reason: string;
+            /** Vendor */
+            vendor: string;
+            /** Service */
+            service?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Terms */
+            terms?: string | null;
+            /** Terms Expires On */
+            terms_expires_on?: string | null;
+            /** @default low */
+            risk_tier?: components["schemas"]["RiskTier"];
+            /** @default active */
+            status?: components["schemas"]["VendorStatus"];
+        };
+        /** VendorDetail */
+        VendorDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Vendor */
+            vendor: string;
+            /** Service */
+            service: string | null;
+            /** Region */
+            region: string | null;
+            /** Terms */
+            terms: string | null;
+            /** Terms Expires On */
+            terms_expires_on: string | null;
+            /**
+             * Terms State
+             * @description none (no date), current, expiring (within the warning window), expired.
+             * @enum {string}
+             */
+            terms_state: "none" | "current" | "expiring" | "expired";
+            risk_tier: components["schemas"]["RiskTier"];
+            status: components["schemas"]["VendorStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** VendorPage */
+        VendorPage: {
+            /** Items */
+            items: components["schemas"]["VendorRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["VendorCounts"];
+        };
+        /** VendorRead */
+        VendorRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Vendor */
+            vendor: string;
+            /** Service */
+            service: string | null;
+            /** Region */
+            region: string | null;
+            /** Terms */
+            terms: string | null;
+            /** Terms Expires On */
+            terms_expires_on: string | null;
+            /**
+             * Terms State
+             * @description none (no date), current, expiring (within the warning window), expired.
+             * @enum {string}
+             */
+            terms_state: "none" | "current" | "expiring" | "expired";
+            risk_tier: components["schemas"]["RiskTier"];
+            status: components["schemas"]["VendorStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * VendorStatus
+         * @enum {string}
+         */
+        VendorStatus: "active" | "review_due" | "terminated";
+        /** VendorUpdate */
+        VendorUpdate: {
+            /** Reason */
+            reason: string;
+            /** Vendor */
+            vendor?: string | null;
+            /** Service */
+            service?: string | null;
+            /** Region */
+            region?: string | null;
+            /** Terms */
+            terms?: string | null;
+            /** Terms Expires On */
+            terms_expires_on?: string | null;
+            risk_tier?: components["schemas"]["RiskTier"] | null;
+            status?: components["schemas"]["VendorStatus"] | null;
         };
         /** VerificationCheckUpdate */
         VerificationCheckUpdate: {
@@ -30629,6 +32585,2353 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AdminAlertItem"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_categories_api_v1_admin_support_categories_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketCategoryList"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_tickets_api_v1_admin_support_tickets_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["TicketStatus"] | null;
+                open_only?: boolean;
+                priority?: components["schemas"]["TicketPriority"] | null;
+                category_id?: string | null;
+                sla?: components["schemas"]["TicketSlaState"] | null;
+                assigned?: ("me" | "unassigned") | null;
+                requester_id?: string | null;
+                q?: string | null;
+                sort?: "sla_asc" | "created_desc" | "updated_desc" | "priority_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTicketPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claim_next_api_v1_admin_support_tickets_claim_next_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTicketDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No unassigned tickets are waiting */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_ticket_api_v1_admin_support_tickets__ticket_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTicketDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_ticket_api_v1_admin_support_tickets__ticket_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTicketDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION (you raised it) or INVALID_STATE (closed, no change) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_message_api_v1_admin_support_tickets__ticket_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StaffTicketMessage"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminTicketDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION (you raised it) or INVALID_STATE (closed, no change) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_articles_api_v1_admin_help_articles_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["HelpArticleStatus"] | null;
+                internal?: boolean | null;
+                audience?: components["schemas"]["UserRole"] | null;
+                topic?: string | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHelpArticlePage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_article_api_v1_admin_help_articles_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpArticleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHelpArticleDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SLUG_TAKEN */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_article_api_v1_admin_help_articles__article_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHelpArticleDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Article not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_article_api_v1_admin_help_articles__article_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                article_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HelpArticleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminHelpArticleDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Article not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SLUG_TAKEN or INVALID_STATE (nothing would change) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_categories_api_v1_support_categories_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TicketCategoryList"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_my_tickets_api_v1_support_tickets_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["TicketStatus"] | null;
+                open_only?: boolean;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTicketPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_ticket_api_v1_support_tickets_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTicketDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description TICKET_LIMIT */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many tickets */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_my_ticket_api_v1_support_tickets__ticket_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTicketDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reply_my_ticket_api_v1_support_tickets__ticket_id__messages_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                ticket_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TicketReply"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyTicketDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Ticket not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (closed) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many replies */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_articles_api_v1_help_articles_get: {
+        parameters: {
+            query?: {
+                q?: string | null;
+                topic?: string | null;
+                audience?: components["schemas"]["UserRole"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpArticlePage"];
+                };
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_article_api_v1_help_articles__slug__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HelpArticleRead"];
+                };
+            };
+            /** @description Not found, not published or internal */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_data_requests_api_v1_admin_data_requests_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["DataRequestStatus"] | null;
+                open_only?: boolean;
+                overdue?: boolean;
+                request_type?: components["schemas"]["DataRequestType"] | null;
+                kind?: ("rights" | "authority") | null;
+                assigned?: ("me" | "unassigned") | null;
+                data_subject_id?: string | null;
+                q?: string | null;
+                sort?: "due_asc" | "received_desc" | "priority_desc";
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDataRequestPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_data_request_api_v1_admin_data_requests_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataRequestCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDataRequestDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION (the request is about you) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_data_request_api_v1_admin_data_requests__request_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDataRequestDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_data_request_api_v1_admin_data_requests__request_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataRequestUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDataRequestDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    close_data_request_api_v1_admin_data_requests__request_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DataRequestClose"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDataRequestDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Request not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description SELF_ACTION or INVALID_STATE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_consents_api_v1_admin_consents_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ConsentStatus"] | null;
+                key?: string | null;
+                language?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConsentRecordPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_consent_api_v1_admin_consents_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentRecordCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConsentRecordDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description VERSION_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Bad */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_consent_api_v1_admin_consents__record_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConsentRecordDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_consent_api_v1_admin_consents__record_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentRecordUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminConsentRecordDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notice not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE or VERSION_EXISTS */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_my_consents_api_v1_consents_get: {
+        parameters: {
+            query?: {
+                language?: string | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyConsentList"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_consent_api_v1_consents__consent_id__post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                consent_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ConsentDecision"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyConsentItem"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Notice not found or not active */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Too many changes */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_processing_records_api_v1_admin_compliance_processing_records_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["ProcessingStatus"] | null;
+                legal_basis?: components["schemas"]["LegalBasis"] | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRecordPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_processing_record_api_v1_admin_compliance_processing_records_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingRecordCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRecordDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_processing_record_api_v1_admin_compliance_processing_records__record_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRecordDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_processing_record_api_v1_admin_compliance_processing_records__record_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                record_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProcessingRecordUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProcessingRecordDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing changed / not allowed in this state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_vendors_api_v1_admin_compliance_vendors_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["VendorStatus"] | null;
+                risk_tier?: components["schemas"]["RiskTier"] | null;
+                terms_state?: ("none" | "current" | "expiring" | "expired") | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_vendor_api_v1_admin_compliance_vendors_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_vendor_api_v1_admin_compliance_vendors__vendor_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_vendor_api_v1_admin_compliance_vendors__vendor_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                vendor_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["VendorUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["VendorDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing changed / not allowed in this state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_dpias_api_v1_admin_compliance_dpias_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["DpiaStatus"] | null;
+                risk_level?: components["schemas"]["RiskTier"] | null;
+                review_overdue?: boolean;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DpiaPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_dpia_api_v1_admin_compliance_dpias_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DpiaCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DpiaDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_dpia_api_v1_admin_compliance_dpias__dpia_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dpia_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DpiaDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_dpia_api_v1_admin_compliance_dpias__dpia_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                dpia_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DpiaUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DpiaDetail"];
                 };
             };
             /** @description Not an admin token, or the admin session has ended */

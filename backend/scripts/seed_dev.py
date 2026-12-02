@@ -4483,6 +4483,383 @@ async def seed_step15g(db) -> tuple[int, int, int, int]:
     return policies_added, rules_added, blocklists_added, detections_added
 
 
+# Step 15h phase B: /admin/support, /admin/help and /help used to hardcode
+# tickets and runbook titles (support-data.js, help-data.js). These rows give
+# the live pages the same kind of content. Topic slugs match the six topic
+# cards in frontend/app/admin/help/help-data.js.
+# (slug, title, topic, audience, status, summary, body)
+STEP15H_ARTICLES = [
+    ("admin-console-getting-started", "Admin console: getting started", "getting-started", "admin", "published",
+     "Sign-in, MFA, admin levels and where each queue lives.",
+     "Every admin signs in with a password and an authenticator app. Your level (analyst, support, "
+     "manager, super admin) decides what you can change; every change asks for a reason that is "
+     "written to the audit log.\n\nStart with the support queue, then the moderation queue."),
+    ("payment-webhook-latency-runbook", "Payment webhook latency runbook", "runbooks", "admin", "published",
+     "What to check when payment confirmations arrive late.",
+     "1. Check the payment provider status page.\n2. Compare the last webhook time with the provider "
+     "dashboard.\n3. If payments are confirmed there but not here, open an incident and tell support "
+     "to use the 'payment pending' reply."),
+    ("moderation-queue-triage", "Moderation queue triage", "moderation", "admin", "published",
+     "Order of work for the moderation queue and when to escalate.",
+     "Work urgent cases first, then the oldest. Escalate anything involving threats, minors or money "
+     "requests from employers to a manager straight away."),
+    ("startup-kyc-checklist", "Startup entity KYC checklist", "verification", "admin", "published",
+     "Documents to check before approving a startup's verification.",
+     "Check the incorporation certificate, the company PAN and the director's ID. Names must match the "
+     "registry entry. Ask for a clearer copy instead of guessing."),
+    ("escrow-payout-authorisation", "Escrow payout batch authorisation checklist", "money", "admin", "draft",
+     "Two-person check before releasing a payout batch.",
+     "Draft: payouts are not built yet. This checklist will cover the two-person approval."),
+    ("dpdp-data-access-protocol", "DPDP data access protocol", "compliance", "admin", "published",
+     "How to handle a data principal's access or erasure request.",
+     "Confirm the requester's identity, record the request in Data requests, and close it with an "
+     "outcome before the due date. Authority requests go to a manager."),
+    ("create-your-profile", "Create your job seeker profile", "getting-started", "jobseeker", "published",
+     "Add your headline, skills and experience so employers can find you.",
+     "Open Profile from the menu. Add a headline, at least five skills and your recent roles. A "
+     "complete profile shows up higher in employer searches."),
+    ("verify-your-account", "Verify your account", "verification", "jobseeker", "published",
+     "Why verification matters and how to get the badge.",
+     "Verified profiles get more replies from employers. Go to Settings, then Verification, and "
+     "follow the steps. Reviews usually take one to two working days."),
+    ("report-a-suspicious-job", "Report a suspicious job post", "moderation", "jobseeker", "published",
+     "Never pay to apply. Here is how to report a job that asks for money.",
+     "Real employers never ask for a fee or deposit. Open the job, choose Report and pick 'Asks for "
+     "money'. Our team reviews every report."),
+    ("your-data-rights", "Your data rights", "compliance", None, "published",
+     "Download or delete your data, and change your consent choices.",
+     "You can ask for a copy of your data or ask us to delete your account from Settings. You can "
+     "also withdraw optional consents at any time; this does not affect your account."),
+]
+
+# (number, subject, requester, role, channel, category key, priority, status,
+#  hours ago, assignee, messages[(author, internal, body, minutes after creation)])
+# author None = the requester; an email = that staff member.
+STEP15H_TICKETS = [
+    ("TCK-2026-D00001", "Payment failed twice but the amount was debited", "employer@forma.dev", "employer",
+     "in_app", "category_payments_billing", "high", "open", 3, None,
+     [(None, False, "I tried to pay for a job posting and the payment failed twice, but my bank shows "
+       "the amount was debited both times. Can you help?", 0)]),
+    ("TCK-2026-D00002", "Can't sign in after changing my phone number", "jobseeker@forma.dev", "jobseeker",
+     "email", "category_startup_account", "urgent", "new", 9, None,
+     [(None, False, "I changed my phone number yesterday and now I cannot sign in. The code goes to my "
+       "old number.", 0)]),
+    ("TCK-2026-D00003", "Verification still pending after uploading documents", "founder@forma.dev", "startup",
+     "in_app", "category_verification", "normal", "pending", 30, "admin-support@forma.dev",
+     [(None, False, "I uploaded our incorporation documents two days ago but verification still shows "
+       "pending.", 0),
+      ("admin-support@forma.dev", False, "Thanks. The certificate image is blurred; could you upload a "
+       "clearer scan from Settings, then Verification?", 95),
+      ("admin-support@forma.dev", True, "Checked the file: unreadable registration number.", 97)]),
+    ("TCK-2026-D00004", "Job post asking for an upfront equipment deposit", "jobseeker@forma.dev", "jobseeker",
+     "in_app", "category_safety_scams", "urgent", "escalated", 20, "admin-manager@forma.dev",
+     [(None, False, "This job asks candidates to pay a registration fee before starting. I think it is "
+       "a scam.", 0),
+      ("admin-support@forma.dev", True, "Escalated to trust and safety; the poster has two other reports.", 30),
+      ("admin-support@forma.dev", False, "Thank you for reporting this. Our safety team is reviewing the "
+       "post now. Please do not pay anything.", 35)]),
+    ("TCK-2026-D00005", "How do I share our pitch deck with one investor only?", "founder@forma.dev", "startup",
+     "chat", "category_product_help", "low", "open", 50, "admin-support@forma.dev",
+     [(None, False, "We want one investor to see our deck before the rest. Is that possible?", 0)]),
+    ("TCK-2026-D00006", "Mentor session payout missing for October", "mentor@forma.dev", "mentor",
+     "email", "category_payments_billing", "normal", "on_hold", 72, "admin-support@forma.dev",
+     [(None, False, "My October session payout has not arrived.", 0),
+      ("admin-support@forma.dev", False, "We have asked the finance team and will update you here.", 240),
+      ("admin-support@forma.dev", True, "Waiting on finance; payouts are manual until Step 13.", 241)]),
+    ("TCK-2026-D00007", "Please delete my old resume", "jobseeker@forma.dev", "jobseeker",
+     "in_app", "category_privacy_data_rights", "normal", "resolved", 120, "admin-support@forma.dev",
+     [(None, False, "I uploaded the wrong resume. Can you remove it?", 0),
+      ("admin-support@forma.dev", False, "You can delete it yourself from Resumes; I have removed this "
+       "one for you.", 180)]),
+    ("TCK-2026-D00008", "Investor dashboard shows the wrong currency", "investor@forma.dev", "investor",
+     "social", "category_product_help", "low", "closed", 240, "admin-support@forma.dev",
+     [(None, False, "My dashboard shows amounts in USD instead of INR.", 0),
+      ("admin-support@forma.dev", False, "Fixed: your display currency is now INR.", 300)]),
+]
+
+
+async def seed_step15h(db) -> tuple[int, int]:
+    """Idempotent: articles only while ``help_articles`` is empty, tickets only
+    while no ``TCK-2026-D…`` demo ticket exists. Also makes sure the support
+    categories exist (same vocabulary as the bootstrap script)."""
+    from app.models.support import (
+        HelpArticle,
+        SupportTicket,
+        SupportTicketCategory,
+        SupportTicketMessage,
+    )
+    from app.services.support_service import DEFAULT_CATEGORIES, sla_windows
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Support and help samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    existing = set((await db.execute(select(SupportTicketCategory.key))).scalars())
+    for key, label in DEFAULT_CATEGORIES:
+        if key not in existing:
+            db.add(SupportTicketCategory(key=key, label=label, is_active=True))
+    await db.flush()
+    categories = {c.key: c.id for c in (await db.execute(select(SupportTicketCategory))).scalars()}
+
+    articles_added = tickets_added = 0
+    if not (await db.execute(select(HelpArticle.id).limit(1))).first():
+        editor = await user_by("admin-manager@forma.dev")
+        for i, (slug, title, topic, audience, status, summary, body) in enumerate(STEP15H_ARTICLES):
+            stamp = now - timedelta(days=i + 1)
+            db.add(HelpArticle(
+                slug=slug, title=title, topic=topic, audience=audience, status=status,
+                summary=summary, body=body, updated_by=editor.id if editor else None,
+                created_at=stamp, updated_at=stamp,
+            ))
+            articles_added += 1
+
+    demo = select(SupportTicket.id).where(SupportTicket.ticket_number.like("TCK-2026-D%")).limit(1)
+    if not (await db.execute(demo)).first():
+        windows = sla_windows()
+        for (number, subject, requester, role, channel, category, priority, status, hours,
+             assignee, messages) in STEP15H_TICKETS:
+            user = await user_by(requester)
+            if user is None:
+                continue
+            created = now - timedelta(hours=hours)
+            staff = await user_by(assignee) if assignee else None
+            ticket = SupportTicket(
+                ticket_number=number, requester_id=user.id, requester_role=role, channel=channel,
+                subject=subject, category_id=categories.get(category), priority=priority,
+                status=status, assigned_to=staff.id if staff else None,
+                sla_target_at=created + windows[priority], created_at=created, updated_at=created,
+            )
+            db.add(ticket)
+            await db.flush()
+            for author, internal, body, minutes in messages:
+                at = created + timedelta(minutes=minutes)
+                author_user = await user_by(author) if author else user
+                db.add(SupportTicketMessage(
+                    ticket_id=ticket.id, author_id=author_user.id if author_user else None,
+                    from_staff=author is not None, is_internal=internal, body=body, created_at=at,
+                ))
+                if author is not None and not internal and ticket.first_response_at is None:
+                    ticket.first_response_at = at
+                ticket.updated_at = at
+            if status in ("resolved", "closed"):
+                ticket.resolved_at = ticket.updated_at
+            tickets_added += 1
+    await db.commit()
+    return articles_added, tickets_added
+
+
+# Step 15i phase B: /admin/data-requests and the consent tab on
+# /admin/compliance used to hardcode rows (requests-data.js and
+# compliance-data.js). Due dates are relative to today so the overdue and
+# due-soon numbers stay meaningful.
+# (type, authority, subject email, subject label, scope, status, priority,
+#  received days ago, due days after receipt, records, assignee, rejection reason)
+STEP15I_REQUESTS = [
+    ("erasure", None, "jobseeker@forma.dev", None,
+     "Complete account deletion including application history.",
+     "in_progress", "high", 9, 30, 18, "admin-support@forma.dev", None),
+    ("law_enforcement", "Cyber Crime Police Station (Bengaluru)", None,
+     "Suspected fraudulent job poster",
+     "IP connection logs and transaction IDs for one employer account.",
+     "verifying", "urgent", 5, 7, 42, "admin-manager@forma.dev", None),
+    ("regulatory_inquiry", "Data Protection Board of India", None, "Vendor registry",
+     "Sub-processor cross-border data transfer logs.",
+     "received", "high", 2, 14, 0, None, None),
+    ("legal_process", "Commercial Court / Legal Counsel", None, "Escrow dispute evidence bundle",
+     "Dispute messages and milestone acceptance records.",
+     "in_progress", "normal", 15, 14, 15, "admin-manager@forma.dev", None),
+    ("portability", None, "talent-ananya@forma.dev", None,
+     "Export of interview practice recordings and scores.",
+     "received", "normal", 1, 30, 0, None, None),
+    ("access", None, "mentor@forma.dev", None, "Copy of all personal data held.",
+     "fulfilled", "normal", 25, 30, 64, "admin-support@forma.dev", None),
+    ("rectification", None, "employer@forma.dev", None,
+     "Change the company name on past job posts.",
+     "rejected", "low", 20, 30, 0, "admin-support@forma.dev",
+     "Past job posts are kept as published; the requester can edit the company profile instead."),
+]
+
+# (key, title, version, language, status, published days ago, audited days ago)
+STEP15I_CONSENTS = [
+    ("privacy_notice", "Privacy notice and terms", "v2.3", "en", "retired", 200, 120),
+    ("privacy_notice", "Privacy notice and terms", "v2.4", "en", "active", 45, 44),
+    ("privacy_notice", "गोपनीयता सूचना और शर्तें", "v2.4", "hi", "active", 45, 44),
+    ("ai_interview_recording", "AI mock interview audio and video recording", "v1.8", "en", "active", 40, 39),
+    ("pitch_deck_investor_sharing", "Pitch deck sharing with investors", "v3.0", "en", "active", 26, 26),
+    ("marketing_communications", "Marketing emails and newsletter", "v1.2", "en", "active", 31, 31),
+    ("marketing_communications", "Marketing emails and newsletter", "v1.3", "en", "draft", None, None),
+]
+# Users whose decisions give the active English notices real opt-in numbers;
+# False = declined or withdrew.
+STEP15I_DECISIONS = {
+    "privacy_notice": [True] * 8,
+    "ai_interview_recording": [True, True, True, True, True, False, True],
+    "pitch_deck_investor_sharing": [True, True, True],
+    "marketing_communications": [True, False, True, False, False, True],
+}
+STEP15I_DECIDERS = [
+    "jobseeker@forma.dev", "founder@forma.dev", "employer@forma.dev", "mentor@forma.dev",
+    "investor@forma.dev", "talent-ananya@forma.dev", "talent-rohan@forma.dev", "talent-kabir@forma.dev",
+]
+
+
+async def seed_step15i(db) -> tuple[int, int, int]:
+    """Idempotent: data requests only while the demo authority request is
+    absent (users' own delete requests may already exist), consents only
+    while ``consent_records`` is empty."""
+    from app.models.consent import ConsentRecord, UserConsent
+    from app.models.profile import DataRequest
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Data request and consent samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    requests_added = consents_added = decisions_added = 0
+    marker = select(DataRequest.id).where(DataRequest.authority == "Data Protection Board of India").limit(1)
+    if not (await db.execute(marker)).first():
+        for (rtype, authority, email, label, scope, status, priority, received_ago, due_days,
+             records, assignee, rejection) in STEP15I_REQUESTS:
+            subject = await user_by(email) if email else None
+            staff = await user_by(assignee) if assignee else None
+            received = now - timedelta(days=received_ago)
+            row = DataRequest(
+                request_type=rtype, authority=authority,
+                data_subject_id=subject.id if subject else None,
+                data_subject_label=label if subject is None else None,
+                scope=scope, status=status, priority=priority, records_identified=records,
+                received_at=received, due_at=received + timedelta(days=due_days),
+                assigned_to=staff.id if staff else None, rejection_reason=rejection,
+                created_at=received, updated_at=received,
+            )
+            if status in ("fulfilled", "rejected"):
+                row.fulfilled_at = received + timedelta(days=12)
+                row.updated_at = row.fulfilled_at
+            db.add(row)
+            requests_added += 1
+
+    if not (await db.execute(select(ConsentRecord.id).limit(1))).first():
+        active_en: dict[str, ConsentRecord] = {}
+        for key, title, version, language, status, published_ago, audited_ago in STEP15I_CONSENTS:
+            row = ConsentRecord(
+                key=key, title=title, version=version, language=language, status=status,
+                body=f"{title} ({version}). Synthetic development notice text.",
+                published_at=now - timedelta(days=published_ago) if published_ago is not None else None,
+                last_audited_at=now - timedelta(days=audited_ago) if audited_ago is not None else None,
+            )
+            db.add(row)
+            consents_added += 1
+            if status == "active" and language == "en":
+                active_en[key] = row
+        await db.flush()
+        for key, choices in STEP15I_DECISIONS.items():
+            for email, accepted in zip(STEP15I_DECIDERS, choices, strict=False):
+                user = await user_by(email)
+                if user is None or key not in active_en:
+                    continue
+                at = now - timedelta(days=3 + decisions_added % 20)
+                db.add(UserConsent(
+                    user_id=user.id, consent_id=active_en[key].id, accepted=accepted,
+                    ip="203.0.113.10", user_agent="seed_dev.py", accepted_at=at, created_at=at,
+                ))
+                decisions_added += 1
+    await db.commit()
+    return requests_added, consents_added, decisions_added
+
+
+# Step 15j phase B: the register tabs on /admin/compliance used to hardcode
+# rows (compliance-data.js). Same records, in the API's vocabulary.
+# (activity, purpose, legal basis, subjects, recipients, retention, region, status)
+STEP15J_PROCESSING = [
+    ("Verification of investors", "KYC / AML and securities review", "legal_obligation", "Investors",
+     "Compliance, security", "5 years", "India", "active"),
+    ("Interview practice scoring", "AI interview trainer feedback", "consent", "Candidates",
+     "AI provider, product", "24 months", "India", "active"),
+    ("Mentor payouts", "Mentor honorarium disbursement", "contract", "Mentors",
+     "Finance, payments provider", "7 years", "India", "active"),
+    ("Job application handling", "Employer hiring workflow", "contract", "Candidates", "Employers",
+     "36 months", "India", "active"),
+    ("Support tickets", "User support and dispute resolution", "legitimate_interest", "All users",
+     "Support", "24 months", "India", "active"),
+    ("Analytics", "Aggregate platform metrics", "legitimate_interest", "All users (pseudonymous)",
+     "Analysts", "12 months", "India", "under_review"),
+]
+# (vendor, service, region, terms, terms expire in days, risk tier, status)
+STEP15J_VENDORS = [
+    ("Payments provider", "Payment processing", "India", "Data processing agreement v3", 300, "high", "active"),
+    ("KYC and screening", "Identity verification", "India", "Data processing agreement v2", 210, "high", "active"),
+    ("AI provider", "Interview trainer model", "EU", "Standard contractual clauses", 30, "medium", "review_due"),
+    ("Email and SMS", "Transactional messaging", "India", "Data processing agreement v1", 400, "low", "active"),
+]
+# (system, summary, risk, residual, status, conditions, decided days ago, next review in days)
+STEP15J_DPIAS = [
+    ("Candidate AI readiness scoring model", "Scores interview practice answers to suggest improvements.",
+     "high", "low", "approved", None, 60, 17),
+    ("Automated KYC liveness check", "Compares a selfie video with the uploaded ID document.",
+     "critical", "medium", "approved_with_conditions",
+     "Keep liveness videos for at most 30 days; human review for every rejection.", 90, -2),
+    ("Escrow dispute evidence assistant", "Summarises dispute messages for the reviewing admin.",
+     "medium", "low", "approved", None, 20, 43),
+    ("Employer fraud signal model", "Flags job posts that ask candidates for money.",
+     "high", None, "in_review", None, None, None),
+]
+
+
+async def seed_step15j(db) -> tuple[int, int, int]:
+    """Idempotent: each register is filled only while it is empty."""
+    from app.models.compliance import ComplianceVendor, DataProcessingRecord, DpiaAssessment
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Compliance register samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+    today = now.date()
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    processing_added = vendors_added = dpias_added = 0
+    if not (await db.execute(select(DataProcessingRecord.id).limit(1))).first():
+        for activity, purpose, basis, subjects, recipients, retention, region, status in STEP15J_PROCESSING:
+            db.add(DataProcessingRecord(
+                activity=activity, purpose=purpose, legal_basis=basis, subject_types=subjects,
+                recipients=recipients, retention=retention, region=region, status=status,
+            ))
+            processing_added += 1
+    if not (await db.execute(select(ComplianceVendor.id).limit(1))).first():
+        for vendor, service, region, terms, expires_in, tier, status in STEP15J_VENDORS:
+            db.add(ComplianceVendor(
+                vendor=vendor, service=service, region=region, terms=terms,
+                terms_expires_on=today + timedelta(days=expires_in), risk_tier=tier, status=status,
+            ))
+            vendors_added += 1
+    if not (await db.execute(select(DpiaAssessment.id).limit(1))).first():
+        author = await user_by("admin-analyst@forma.dev")
+        reviewer = await user_by("admin-manager@forma.dev")
+        for system, summary, risk, residual, status, conditions, decided_ago, review_in in STEP15J_DPIAS:
+            db.add(DpiaAssessment(
+                system_name=system, summary=summary, risk_level=risk, residual_risk=residual,
+                status=status, conditions=conditions,
+                created_by=author.id if author else None,
+                reviewer_id=reviewer.id if reviewer else None,
+                decided_at=now - timedelta(days=decided_ago) if decided_ago is not None else None,
+                next_review_on=today + timedelta(days=review_in) if review_in is not None else None,
+            ))
+            dpias_added += 1
+    await db.commit()
+    return processing_added, vendors_added, dpias_added
+
+
 # Step 15b phase B: the /admin/audit demo page used to hardcode audit rows and
 # export requests (audit-data.js). Those used actions the backend does not
 # have (refund, break-glass, feature flag), so the seed writes real events
@@ -6627,6 +7004,15 @@ async def seed() -> None:
         (policies_15g_added, rules_15g_added, blocklists_15g_added,
          detections_15g_added) = await seed_step15g(db)
 
+        # Step 15h: help articles, support categories and demo tickets.
+        articles_15h_added, tickets_15h_added = await seed_step15h(db)
+
+        # Step 15i: data subject / authority requests and consent notices.
+        requests_15i_added, consents_15i_added, decisions_15i_added = await seed_step15i(db)
+
+        # Step 15j: processing records, vendors and DPIAs.
+        processing_15j_added, vendors_15j_added, dpias_15j_added = await seed_step15j(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -6646,6 +7032,11 @@ async def seed() -> None:
     print(f"  + appeals / disputes (15f): {appeals_15f_added} / {disputes_15f_added}")
     print(f"  + policies / rules / blocklists / fraud detections (15g): {policies_15g_added} / "
           f"{rules_15g_added} / {blocklists_15g_added} / {detections_15g_added}")
+    print(f"  + help articles / support tickets (15h): {articles_15h_added} / {tickets_15h_added}")
+    print(f"  + data requests / consent notices / consent decisions (15i): {requests_15i_added} / "
+          f"{consents_15i_added} / {decisions_15i_added}")
+    print(f"  + processing records / vendors / DPIAs (15j): {processing_15j_added} / "
+          f"{vendors_15j_added} / {dpias_15j_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

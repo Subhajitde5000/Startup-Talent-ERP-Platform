@@ -139,6 +139,16 @@ class AuditTargetType(enum.StrEnum):
     policy_blocklist = "policy_blocklist"
     fraud_detection = "fraud_detection"
     security_alert = "security_alert"
+    # Step 15h
+    support_ticket = "support_ticket"
+    help_article = "help_article"
+    # Step 15i
+    data_request = "data_request"
+    consent_record = "consent_record"
+    # Step 15j
+    processing_record = "processing_record"
+    compliance_vendor = "compliance_vendor"
+    dpia = "dpia"
 
 
 class AuditAction(enum.StrEnum):
@@ -216,6 +226,27 @@ class AuditAction(enum.StrEnum):
     policy_blocklist_updated = "policy.blocklist.updated"
     fraud_detection_reviewed = "fraud.detection.reviewed"
     security_alert_updated = "security.alert.updated"
+    # Step 15h: support work and help articles. A ticket or reply from the
+    # requester is the record itself and is not audited (like 15e reports).
+    support_ticket_updated = "support.ticket.updated"
+    support_ticket_replied = "support.ticket.replied"
+    help_article_created = "help.article.created"
+    help_article_updated = "help.article.updated"
+    # Step 15i: data requests and consent notices. A user's own consent
+    # decision is kept in user_consents (append-only), not audited.
+    data_request_created = "data_request.created"
+    data_request_updated = "data_request.updated"
+    data_request_closed = "data_request.closed"
+    consent_record_created = "consent.record.created"
+    consent_record_updated = "consent.record.updated"
+    # Step 15j: compliance registers.
+    processing_record_created = "compliance.processing_record.created"
+    processing_record_updated = "compliance.processing_record.updated"
+    compliance_vendor_created = "compliance.vendor.created"
+    compliance_vendor_updated = "compliance.vendor.updated"
+    dpia_created = "compliance.dpia.created"
+    dpia_updated = "compliance.dpia.updated"
+    dpia_decided = "compliance.dpia.decided"
 
 
 class IntegrityStatus(enum.StrEnum):
