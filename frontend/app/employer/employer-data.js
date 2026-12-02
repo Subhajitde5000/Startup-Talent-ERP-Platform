@@ -323,12 +323,6 @@ export const reportsFlags = [
   },
 ];
 
-export const appealsList = [
-  { id: "ap-1", decision: "Job pause (Software Engineer)", date: "5 Oct 2026", status: "Decision made", outcome: "Partly overturned" },
-  { id: "ap-2", decision: "Verification decision", date: "20 Sep 2026", status: "In review", outcome: "-" },
-  { id: "ap-3", decision: "Report outcome (Asks for fees)", date: "12 Sep 2026", status: "Submitted", outcome: "-" },
-];
-
 export const postingRules = [
   {
     title: "Verification",

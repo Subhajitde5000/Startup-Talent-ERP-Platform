@@ -53,6 +53,13 @@ Errors use the usual `{error: {code, message, details}}` shape. New codes: `INVA
 | Moderation queue totals (Step 15e, see `MODERATION.md`) | ✓ | ✓ | ✓ | ✓ |
 | Moderation cases and user reports (with reporter); open, update, self-assign, escalate; dismiss a report; resolve as dismissed or warned (15e) | | ✓ | ✓ | ✓ |
 | Resolve as removed or suspended, assign cases to others, change or resolve escalated cases (15e) | | | ✓ | ✓ |
+| Appeals: read, record one received outside the product, self-assign (Step 15f, see `APPEALS_DISPUTES.md`) | | ✓ | ✓ | ✓ |
+| Disputes: record, read, update, self-assign (15f) | | ✓ | ✓ | ✓ |
+| Decide appeals (not your own decision), resolve disputes, assign either to others (15f) | | | ✓ | ✓ |
+| Trust policies, rules and blocklists: read, test text with `evaluate` (Step 15g, see `TRUST_POLICIES.md`) | | ✓ | ✓ | ✓ |
+| Create and edit policies, rules and blocklists (15g) | | | ✓ | ✓ |
+| Fraud detections: read and review; security alerts: read (15g) | | ✓ | ✓ | ✓ |
+| Acknowledge, resolve or dismiss security alerts (15g) | | | ✓ | ✓ |
 
 Guards: nobody can change their own level, revoke themselves or reset their own MFA in the console (409 `SELF_ACTION`). The last active super_admin can never be demoted or revoked (409 `LAST_SUPER_ADMIN`). Editing your own IP allow-list must keep your current IP inside it (422). A `user_id` that is not an admin member gets 404.
 

@@ -433,12 +433,12 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 - [x] B: /admin/moderation, /admin/moderation/[caseId], /admin/reports wired; demo data removed, sample cases and reports in the dev seed. Appeals Pending and Auto-Mitigation show "—" and the appeals/disputes/fraud tabs show empty states until 15f/15g; the employer-trust "Report an Issue" modal and the sidebar badges stay on demo data
 
 ### 15f Appeals and disputes
-- [ ] A: User appeals of moderation decisions, disputes between parties
-- [ ] B: /admin/appeals, /admin/disputes, appeal part of /employer/trust wired; demo data removed
+- [x] A: User appeals of moderation decisions, disputes between parties. Disputes are recorded by admin staff only, and no money moves (no escrow). See `backend/APPEALS_DISPUTES.md`
+- [x] B: /admin/appeals, /admin/disputes, appeal part of /employer/trust wired; demo data removed, sample appeals and disputes in the dev seed. /employer/trust shows real decisions, the appeal form and the active-disputes count; the appeal SLA shows "—" and the old escrow figures are gone (no escrow). The appeals/disputes parts of /admin/moderation are live; the report modal and the other /employer/trust cards stay on demo data
 
 ### 15g Trust policies and fraud
-- [ ] A: Policies, rules, blocklists, fraud detections, security alerts
-- [ ] B: /admin/policies, /admin/fraud wired; demo data removed
+- [x] A: Policies, rules, blocklists, fraud detections, security alerts. Only keyword and blocklist rules run, through the admin `evaluate` test; nothing is enforced yet. Fraud detections have a review queue but no detector yet; security alerts come from refresh-token reuse. See `backend/TRUST_POLICIES.md`
+- [x] B: /admin/policies, /admin/fraud wired, plus the alerts parts of /admin/audit; demo data removed, sample policies, rules, blocklists and detections in the dev seed. Rule hit counts, precision and fraud KPIs without a source are not shown; the fraud tab of /admin/moderation is live. Sidebar badges and the profile alerts tile stay on demo data
 
 ### 15h Support and help centre
 - [ ] A: Help articles, ticket categories, tickets and replies; user-facing ticket creation

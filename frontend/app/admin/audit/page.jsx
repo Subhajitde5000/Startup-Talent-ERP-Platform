@@ -30,6 +30,8 @@ import {
 import { EmptyBlock, ErrorBlock, FieldError, LoadingBlock } from '@/components/async-state';
 import { api } from '@/lib/api/client';
 import { useAdminAuth } from '@/lib/auth-context';
+import ReasonDialog from '../users/reason-dialog';
+import { ALERT_STATUS_LABEL, ALERT_TYPE_LABEL } from '../moderation/format';
 import { auditTabs, rangeFilters } from './audit-data';
 
 // Mirror the backend enums (AuditCategory / AuditOutcome in the OpenAPI schema).
@@ -121,8 +123,9 @@ export default function AdminAuditPage({ initialTab = 'explorer' }) {
 }
 
 function AdminAuditView({ initialTab }) {
-  const { hasLevel } = useAdminAuth();
+  const { hasLevel, hasPermission } = useAdminAuth();
   const isSuperAdmin = hasLevel('super_admin');
+  const canManageAlerts = hasPermission('security_alerts.manage');
 
   const [activeTab, setActiveTab] = useState(initialTab);
   const [activeRange, setActiveRange] = useState('24-hours');
@@ -158,6 +161,13 @@ function AdminAuditView({ initialTab }) {
   const [decision, setDecision] = useState(null);
   const [downloadingId, setDownloadingId] = useState('');
   const [toastMessage, setToastMessage] = useState('');
+
+  // Step 15g: security alerts (the Alerts tab and the Active Anomalies card).
+  const [alerts, setAlerts] = useState(null);
+  const [alertsError, setAlertsError] = useState('');
+  const [alertsOffset, setAlertsOffset] = useState(0);
+  const [alertsActiveOnly, setAlertsActiveOnly] = useState(true);
+  const [alertAction, setAlertAction] = useState(null); // { alert, status }
 
   // admin-ui's toast() only notifies listeners; show them here (same style
   // as /admin/profile) so every action gets visible feedback.
@@ -200,6 +210,27 @@ function AdminAuditView({ initialTab }) {
   }, [activeTab, rangeKey, categoryFilter, outcomeFilter, debouncedQuery, actorId, targetId]);
 
   const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
+  // Security alerts: counts are global, so one call feeds the card and the tab.
+  useEffect(() => {
+    const ctrl = new AbortController();
+    setAlertsError('');
+    api.admin.securityAlerts
+      .list({ active_only: alertsActiveOnly || undefined, limit: PAGE_SIZE, offset: alertsOffset }, ctrl.signal)
+      .then(setAlerts)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setAlertsError(err?.message || 'Could not load security alerts.');
+      });
+    return () => ctrl.abort();
+  }, [alertsActiveOnly, alertsOffset, reloadKey]);
+
+  const submitAlertAction = async ({ reason }) => {
+    const { alert, status } = alertAction;
+    await api.admin.securityAlerts.update(alert.id, { status, reason });
+    toast(`Alert ${ALERT_STATUS_LABEL[status].toLowerCase()}: ${alert.summary}`);
+    setAlertAction(null);
+    reload();
+  };
 
   // KPIs
   useEffect(() => {
@@ -395,8 +426,19 @@ function AdminAuditView({ initialTab }) {
           sub={summary ? `${fmtCount(summary.denied_24h)} denied ${summary.denied_24h === 1 ? 'request' : 'requests'} in 24h` : 'Admin, verification & config changes'}
           status={summary ? 'live' : null}
         />
-        {/* Security alerts and anomaly rules arrive with Step 15g. */}
-        <MetricCard label="Active Anomalies" value="—" sub="Not tracked yet (alerts arrive later)" status={null} />
+        {/* Step 15g: open + acknowledged security alerts. */}
+        <MetricCard
+          label="Active Anomalies"
+          value={alerts ? fmtCount(alerts.counts.open + alerts.counts.acknowledged) : alertsError ? '—' : '…'}
+          sub={
+            alerts
+              ? `${fmtCount(alerts.counts.open)} open · ${fmtCount(alerts.counts.critical_active)} critical`
+              : alertsError
+                ? 'Could not load security alerts'
+                : 'Security alerts'
+          }
+          status={alerts ? (alerts.counts.critical_active ? 'critical' : 'live') : null}
+        />
         <MetricCard
           label="Integrity Verification"
           value={summary ? integrityValue(latest) : '…'}
@@ -608,15 +650,124 @@ function AdminAuditView({ initialTab }) {
         </div>
       )}
 
-      {/* Alerts Tab: security alerts and anomaly rules are a later step. */}
+      {/* Alerts Tab (Step 15g): security alerts raised by the platform, e.g. a reused refresh token. */}
       {activeTab === 'alerts' && (
-        <Card title="Anomaly Detection Alerts" titleIcon={AlertTriangle}>
-          <EmptyState
-            icon={AlertTriangle}
-            title="No alerts to show yet"
-            subtitle="Anomaly detection rules and security alerts are not built yet. They will appear here when that step ships."
-          />
+        <Card
+          title="Anomaly Detection Alerts"
+          titleIcon={AlertTriangle}
+          action={
+            <label className="inline-flex items-center gap-1.5 text-xs text-[#4A5568]">
+              <input
+                type="checkbox"
+                checked={alertsActiveOnly}
+                onChange={(e) => {
+                  setAlertsActiveOnly(e.target.checked);
+                  setAlertsOffset(0);
+                }}
+              />
+              Active only
+            </label>
+          }
+        >
+          {alertsError ? (
+            <ErrorBlock title="Could not load security alerts" message={alertsError} onRetry={reload} />
+          ) : !alerts ? (
+            <LoadingBlock label="Loading security alerts…" rows={2} />
+          ) : alerts.items.length === 0 ? (
+            <EmptyState
+              icon={AlertTriangle}
+              title={alertsActiveOnly ? 'No active security alerts' : 'No security alerts yet'}
+              subtitle="Alerts are raised automatically, for example when a signed-out refresh token is used again."
+            />
+          ) : (
+            <>
+              <ResponsiveTable>
+                <table className="w-full text-left text-xs border-collapse">
+                  <thead>
+                    <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
+                      {['Alert', 'Severity', 'Account', 'IP', 'Seen', 'Status', ''].map((h) => (
+                        <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {alerts.items.map((a) => {
+                      const active = a.status === 'open' || a.status === 'acknowledged';
+                      return (
+                        <tr key={a.id} className="border-b border-[#E5E1D8]/60 last:border-0 align-top">
+                          <td className="p-3 max-w-xs">
+                            <p className="font-semibold text-[#0F1B2D]">{a.summary}</p>
+                            <p className="text-[11px] text-[#718096]">
+                              {ALERT_TYPE_LABEL[a.alert_type] || a.alert_type}
+                              {a.occurrences > 1 ? ` · ${fmtCount(a.occurrences)} times` : ''}
+                            </p>
+                            {a.detail && <p className="text-[11px] text-[#4A5568] mt-0.5">{a.detail}</p>}
+                          </td>
+                          <td className="p-3 whitespace-nowrap"><StatChip status={a.severity} /></td>
+                          <td className="p-3 text-[#4A5568] max-w-[12rem] truncate" title={a.user?.email || undefined}>
+                            {a.user ? a.user.display_name || a.user.email : '—'}
+                          </td>
+                          <td className="p-3 font-mono text-[11px] text-[#4A5568] whitespace-nowrap">{a.ip || '—'}</td>
+                          <td className="p-3 text-[#718096] whitespace-nowrap" title={`First ${fmtDateTime(a.created_at)}`}>
+                            {fmtDateTime(a.last_seen_at)}
+                          </td>
+                          <td className="p-3 whitespace-nowrap">
+                            <span className="font-medium text-[#0F1B2D]">{ALERT_STATUS_LABEL[a.status] || a.status}</span>
+                            {a.resolved_by && (
+                              <span className="block text-[11px] text-[#718096]">by {a.resolved_by.display_name}</span>
+                            )}
+                          </td>
+                          <td className="p-3 whitespace-nowrap">
+                            {active && canManageAlerts && (
+                              <div className="flex gap-1.5">
+                                {a.status === 'open' && (
+                                  <Btn small secondary onClick={() => setAlertAction({ alert: a, status: 'acknowledged' })}>
+                                    Acknowledge
+                                  </Btn>
+                                )}
+                                <Btn small onClick={() => setAlertAction({ alert: a, status: 'resolved' })}>Resolve</Btn>
+                                <Btn small secondary onClick={() => setAlertAction({ alert: a, status: 'false_positive' })}>
+                                  Dismiss
+                                </Btn>
+                              </div>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </ResponsiveTable>
+              <Pager
+                offset={alertsOffset}
+                limit={alerts.limit}
+                total={alerts.total}
+                noun="alerts"
+                onChange={setAlertsOffset}
+              />
+            </>
+          )}
         </Card>
+      )}
+
+      {alertAction && (
+        <ReasonDialog
+          title={
+            alertAction.status === 'acknowledged'
+              ? 'Acknowledge alert'
+              : alertAction.status === 'resolved'
+                ? 'Resolve alert'
+                : 'Dismiss as false positive'
+          }
+          description={`${alertAction.alert.summary}. ${
+            alertAction.status === 'acknowledged'
+              ? 'The alert stays active while you look into it.'
+              : 'The alert is closed; the reason is kept with it and in the audit log.'
+          }`}
+          confirmLabel={ALERT_STATUS_LABEL[alertAction.status]}
+          onSubmit={submitAlertAction}
+          onClose={() => setAlertAction(null)}
+        />
       )}
 
       {/* Export Requests Tab */}

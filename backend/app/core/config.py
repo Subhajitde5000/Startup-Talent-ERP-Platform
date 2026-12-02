@@ -124,6 +124,14 @@ class Settings(BaseSettings):
     # Step 15e reports (see MODERATION.md).
     REPORT_SUBMIT_LIMIT: int = Field(default=10, ge=1)
     REPORT_SUBMIT_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    # Step 15f appeals (see APPEALS_DISPUTES.md): appeals per user per window,
+    # and how long after a decision it can still be appealed.
+    APPEAL_SUBMIT_LIMIT: int = Field(default=5, ge=1)
+    APPEAL_SUBMIT_WINDOW_SECONDS: int = Field(default=86400, ge=1)
+    APPEAL_WINDOW_DAYS: int = Field(default=30, ge=1)
+    # Step 15g: POST /admin/policies/evaluate per admin per window.
+    POLICY_EVALUATE_LIMIT: int = Field(default=30, ge=1)
+    POLICY_EVALUATE_WINDOW_SECONDS: int = Field(default=60, ge=1)
 
     # Proxies whose X-Forwarded-For / X-Forwarded-Host we believe (IPs or
     # CIDRs). Anyone else's forwarded headers are ignored, so a client cannot

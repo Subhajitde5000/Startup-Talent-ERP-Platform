@@ -10,7 +10,7 @@ import {
   StageChip,
   EmployerSafetyStrip as SafetyStrip,
 } from '@/components';
-// Demo data for the parts of this page owned by later steps (15e/15f/15g).
+// Demo data for the parts of this page not wired yet (trust events feed).
 import { recentTrustEvents } from '@/app/employer/employer-data';
 import {
   RequestVerificationModal,
@@ -19,6 +19,7 @@ import {
   fmtMonth,
   useEmployerVerification,
 } from './verification';
+import { AppealModal, DecisionsList, useModerationDecisions } from './decisions';
 import {
   AlertTriangle,
   BadgeCheck,
@@ -57,9 +58,9 @@ function TrustContent() {
         ? 'Verification under review'
         : 'Not yet verified';
 
-  // Appeal modal state
-  const [showAppealModal, setShowAppealModal] = useState(false);
-  const [appealReason, setAppealReason] = useState('');
+  // Step 15f: moderation decisions about this organization and the appeal of one.
+  const decisions = useModerationDecisions(verification.loading ? null : verification.org);
+  const [appealDecision, setAppealDecision] = useState(null);
 
   // Report problem modal state
   const [showReportModal, setShowReportModal] = useState(false);
@@ -78,13 +79,6 @@ function TrustContent() {
   const showToast = (msg) => {
     setToastMessage(msg);
     setTimeout(() => setToastMessage(null), 3500);
-  };
-
-  const handleSendAppeal = (e) => {
-    e.preventDefault();
-    setShowAppealModal(false);
-    showToast('Appeal submitted to Platform Trust & Safety board for 24h review.');
-    setAppealReason('');
   };
 
   const handleReportProblem = (e) => {
@@ -128,56 +122,16 @@ function TrustContent() {
       )}
 
       {/* Appeal Modal */}
-      {showAppealModal && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="appeal-modal-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-        >
-          <div className="w-full max-w-lg rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-2xl">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E5E1D8]">
-              <h3 id="appeal-modal-title" className="text-base font-semibold text-[#0F1B2D]">
-                Submit Compliance Appeal
-              </h3>
-              <button
-                type="button"
-                onClick={() => setShowAppealModal(false)}
-                className="text-[#4A5568] hover:text-[#0F1B2D]"
-                aria-label="Close dialog"
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <form onSubmit={handleSendAppeal} className="mt-4 space-y-4">
-              <p className="text-xs text-[#4A5568]">
-                If a job listing was flagged in error, submit clarifying documentation for manual re-assessment.
-              </p>
-              <div>
-                <label htmlFor="appeal-text" className="block text-xs font-medium text-[#0F1B2D] mb-1">
-                  Appeal Explanation & Context
-                </label>
-                <textarea
-                  id="appeal-text"
-                  rows={4}
-                  required
-                  value={appealReason}
-                  onChange={(e) => setAppealReason(e.target.value)}
-                  placeholder="Explain why the compensation breakdown meets Northstar transparent pay standards..."
-                  className="w-full rounded-lg border border-[#E5E1D8] p-2.5 text-xs text-[#0F1B2D] focus:border-[#B8955A] focus:outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-2">
-                <EmployerBtn variant="secondary" size="sm" onClick={() => setShowAppealModal(false)}>
-                  Cancel
-                </EmployerBtn>
-                <EmployerBtn type="submit" variant="primary" size="sm">
-                  Submit Appeal
-                </EmployerBtn>
-              </div>
-            </form>
-          </div>
-        </div>
+      {appealDecision && (
+        <AppealModal
+          decision={appealDecision}
+          onClose={() => setAppealDecision(null)}
+          onSubmitted={() => {
+            setAppealDecision(null);
+            decisions.reload();
+            showToast('Appeal submitted. A different trust team member will review it.');
+          }}
+        />
       )}
 
       {/* Report Problem Modal */}
@@ -343,7 +297,9 @@ function TrustContent() {
                       </div>
                       <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-center">
                         <span className="text-[#4A5568] block">Active Disputes</span>
-                        <span className="font-bold text-base text-emerald-700">0</span>
+                        <span className={`font-bold text-base ${decisions.activeDisputes ? 'text-amber-700' : decisions.activeDisputes === 0 ? 'text-emerald-700' : 'text-[#0F1B2D]'}`}>
+                          {decisions.activeDisputes ?? '—'}
+                        </span>
                       </div>
                       <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-center">
                         <span className="text-[#4A5568] block">Verification Renewal</span>
@@ -401,27 +357,14 @@ function TrustContent() {
               <EmployerCard title="Job Postings Flag History">
                 <div className="space-y-4 text-xs">
                   <p className="text-[#4A5568]">
-                    Any candidate reports regarding compensation ambiguity or role descriptions appear here.
+                    Trust team decisions about your organization and its job listings appear here. Owners and admins can appeal each decision once, within 30 days.
                   </p>
-                  <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-4 space-y-3">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-2">
-                        <ShieldAlert size={16} className="text-amber-600" />
-                        <span className="font-semibold text-[#0F1B2D]">Job Flag: Clarified Variable Pay Component</span>
-                      </div>
-                      <span className="text-emerald-700 font-medium">Resolved Oct 5</span>
-                    </div>
-                    <p className="text-[#4A5568]">
-                      Candidate queried fixed vs performance split for Senior Designer role. Job description was updated with explicit variable milestones and approved by Platform Safety.
-                    </p>
-                    <EmployerBtn
-                      variant="secondary"
-                      size="sm"
-                      onClick={() => setShowAppealModal(true)}
-                    >
-                      File Clarification / Appeal
-                    </EmployerBtn>
-                  </div>
+                  <DecisionsList
+                    org={verification.org}
+                    orgLoading={verification.loading}
+                    decisions={decisions}
+                    onAppeal={setAppealDecision}
+                  />
                 </div>
               </EmployerCard>
             )}
@@ -485,7 +428,7 @@ function TrustContent() {
                 </div>
                 <div className="flex justify-between items-center py-1 border-t border-[#E5E1D8]">
                   <span className="text-[#4A5568]">Dispute Resolution SLA:</span>
-                  <span className="font-bold text-[#806236]">&lt; 24 Hours</span>
+                  <span className="font-bold text-[#806236]">—</span>
                 </div>
               </div>
             </EmployerCard>

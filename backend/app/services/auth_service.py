@@ -40,6 +40,8 @@ from app.models.auth import (
     LoginAttempt,
     PasswordResetToken,
 )
+from app.models.fraud import AlertType
+from app.models.moderation import SeverityLevel
 from app.models.user import AccountStatus, ReviewState, User, UserRoleRow
 from app.schemas.auth import (
     SELF_REGISTER_ROLES,
@@ -56,7 +58,7 @@ from app.schemas.auth import (
     TokenResponse,
     VerifyEmailRequest,
 )
-from app.services import email_service
+from app.services import email_service, security_alert_service
 from app.services.rate_limiter import rate_limiter
 
 logger = logging.getLogger("forma.auth")
@@ -347,7 +349,21 @@ async def refresh(
         raise invalid_token("Invalid refresh token.")
     if session.revoked_at is not None:
         # Reuse of a revoked token: revoke the whole chain.
+        suspicious = session.revoked_reason in ("rotated", "reuse_detected")
         await _revoke_chain(db, session)
+        if suspicious:
+            # Step 15g: a rotated token came back (stolen or replayed). A token
+            # revoked by sign-out or expiry is not an alert.
+            await security_alert_service.raise_alert(
+                db,
+                AlertType.refresh_token_reuse,
+                severity=SeverityLevel.high,
+                summary="A rotated refresh token was used again; all sessions in the chain "
+                "were revoked.",
+                user_id=session.user_id,
+                ip=ip,
+                detail=f"Session {session.id}",
+            )
         await db.commit()
         raise token_reused()
     if _aware(session.expires_at) < _now():  # type: ignore[operator]

@@ -34,6 +34,11 @@ What is audited today:
 | `verification.evidence_viewed` (Step 15d) | sensitive_access |
 | `moderation.case.opened`, `moderation.case.updated`, `moderation.case.assigned`, `moderation.case.escalated`, `moderation.case.resolved` (Step 15e; `case_id` is set) | moderation |
 | `moderation.report.dismissed` (Step 15e; target `user_report`, `case_id` is set) | moderation |
+| `moderation.appeal.recorded`, `moderation.appeal.assigned`, `moderation.appeal.decided` (Step 15f; target `moderation_appeal`, `case_id` is the appealed case) | moderation |
+| `dispute.opened`, `dispute.updated`, `dispute.resolved` (Step 15f; target `dispute`) | moderation |
+| `policy.created`, `policy.updated`, `policy.rule.created`, `policy.rule.updated`, `policy.blocklist.created`, `policy.blocklist.updated` (Step 15g) | configuration |
+| `fraud.detection.reviewed` (Step 15g; `case_id` set when a fraud case was opened or joined) | moderation |
+| `security.alert.updated` (Step 15g; raising an alert is a system record and is not audited) | security |
 
 Not audited:
 

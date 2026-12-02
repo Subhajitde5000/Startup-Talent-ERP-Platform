@@ -131,3 +131,115 @@ export function actionsFor(subjectType) {
   out.push({ value: 'dismissed', label: 'Dismiss Report (no violation)', manager: false });
   return out;
 }
+
+/* ------------------------------------------------------------------------
+ * Step 15f / 15g: appeals, disputes, fraud detections, security alerts.
+ * Labels only; every value comes from the API.
+ * --------------------------------------------------------------------- */
+
+export const appealRef = (id) => (id ? `APL-${String(id).slice(0, 8).toUpperCase()}` : '—');
+export const disputeRef = (id) => (id ? `DSP-${String(id).slice(0, 8).toUpperCase()}` : '—');
+export const fraudRef = (id) => (id ? `FRD-${String(id).slice(0, 8).toUpperCase()}` : '—');
+export const alertRef = (id) => (id ? `ALR-${String(id).slice(0, 8).toUpperCase()}` : '—');
+export const policyRef = (id) => (id ? `POL-${String(id).slice(0, 8).toUpperCase()}` : '—');
+export const ruleRef = (id) => (id ? `RUL-${String(id).slice(0, 8).toUpperCase()}` : '—');
+
+/** Appeal state shown in the console: submitted / in review / overturned / upheld. */
+export function appealState(appeal) {
+  if (!appeal) return 'submitted';
+  if (appeal.status === 'resolved') return appeal.outcome === 'overturned' ? 'overturned' : 'upheld';
+  return appeal.status === 'in_review' ? 'in_review' : 'submitted';
+}
+export const APPEAL_STATE_LABEL = {
+  submitted: 'Submitted',
+  in_review: 'In Review',
+  overturned: 'Overturned (Reinstated)',
+  upheld: 'Upheld (Rejected)',
+};
+
+export const DISPUTE_STATUS_LABEL = {
+  open: 'Open',
+  in_review: 'In Mediation',
+  awaiting_info: 'Awaiting Info',
+  resolved: 'Resolved',
+};
+export const DISPUTE_OUTCOME_LABEL = {
+  claimant_favoured: 'Claimant favoured',
+  respondent_favoured: 'Respondent favoured',
+  split: 'Split decision',
+  withdrawn: 'Withdrawn',
+};
+export const DISPUTE_CONTEXT_LABEL = {
+  offer: 'Job offer',
+  hire: 'Hire',
+  mentorship: 'Mentorship',
+  deliverable: 'Mentorship deliverable',
+};
+
+/** "NexusAI Corp" for a dispute party; deleted parties have no name. */
+export const partyName = (party) => (party ? party.name || 'Deleted party' : '—');
+
+/** "₹85,000" / "$1,200.50"; amounts arrive as decimal strings. */
+export function fmtMoney(amount, currency = 'INR') {
+  if (amount === null || amount === undefined || amount === '') return '—';
+  const n = Number(amount);
+  if (!Number.isFinite(n)) return String(amount);
+  try {
+    return n.toLocaleString('en-IN', { style: 'currency', currency, maximumFractionDigits: 2 });
+  } catch {
+    return `${currency} ${n.toLocaleString('en-IN')}`;
+  }
+}
+
+export const THREAT_LABEL = {
+  synthetic_identity: 'Synthetic Identity Ring',
+  account_takeover: 'Account Takeover',
+  credential_stuffing: 'Credential Stuffing',
+  forged_document: 'Forged Document',
+  payment_fraud: 'Payment Fraud',
+  fake_funding: 'Fake Funding Claim',
+  scam_job: 'Scam Job Listing',
+  referral_abuse: 'Referral Abuse',
+  location_spoofing: 'Location Spoofing',
+  other: 'Other',
+};
+export const threatLabel = (t) => THREAT_LABEL[t] || (t ? String(t).replace(/_/g, ' ') : '—');
+
+/** policy_action values (automated actions and policy enforcement). */
+export const POLICY_ACTION_LABEL = {
+  allow: 'Allow',
+  flag: 'Flag for review',
+  hide: 'Hide',
+  remove: 'Remove',
+  restrict: 'Restrict',
+  suspend: 'Suspend',
+  escalate: 'Escalate',
+};
+export const policyActionLabel = (a) => POLICY_ACTION_LABEL[a] || (a ? String(a).replace(/_/g, ' ') : '—');
+
+/** Fraud detection state: open / in review / confirmed / false positive. */
+export function detectionState(d) {
+  if (!d) return 'open';
+  if (d.status === 'resolved') return d.outcome === 'confirmed' ? 'confirmed' : 'false_positive';
+  return d.status;
+}
+export const DETECTION_STATE_LABEL = {
+  open: 'Open',
+  in_review: 'In Review',
+  confirmed: 'Confirmed',
+  false_positive: 'False positive',
+};
+
+export const ALERT_TYPE_LABEL = {
+  refresh_token_reuse: 'Refresh token reused',
+  admin_refresh_token_reuse: 'Admin refresh token reused',
+  brute_force: 'Brute-force sign-in',
+  impossible_travel: 'Impossible travel',
+  other: 'Other',
+};
+export const ALERT_STATUS_LABEL = {
+  open: 'Open',
+  acknowledged: 'Acknowledged',
+  resolved: 'Resolved',
+  false_positive: 'False positive',
+};
