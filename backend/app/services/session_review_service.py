@@ -130,6 +130,18 @@ async def _recompute(db: AsyncSession, profile: MentorProfile) -> None:
     profile.rating = round(float(avg), 2) if visible else None
 
 
+async def refresh_mentor_rating(db: AsyncSession, mentor_id: uuid.UUID) -> None:
+    """Recompute a mentor's stored rating after a review was hidden outside
+    this module (Step 15e moderation). No-op without a mentor profile."""
+    profile = (
+        await db.execute(
+            select(MentorProfile).where(MentorProfile.user_id == mentor_id).with_for_update()
+        )
+    ).scalar_one_or_none()
+    if profile is not None:
+        await _recompute(db, profile)
+
+
 async def create(
     db: AsyncSession, user: User, session_id: uuid.UUID, body: ReviewCreate
 ) -> ReviewRead:

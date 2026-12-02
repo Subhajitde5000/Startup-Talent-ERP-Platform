@@ -410,7 +410,7 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 ### 14i Step 14 test pass
 - [ ] Click-through done, no leftover demo data on wired pages
 
-## Step 15: Admin console (one sub-step at a time; A = backend, B = frontend wired)
+## Step 15: Admin console (one sub-step at a time; A = backend, B = frontend wired)j
 
 ### 15a Admin accounts and access
 - [x] A: Admin login on the separate admin subdomain policy, MFA, IP allow-list, short sessions, permission levels, first-admin bootstrap command (no public sign-up). See `backend/ADMIN_ACCESS.md`
@@ -425,12 +425,12 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 - [x] B: /admin/users, /admin/users/[userId], /admin/organizations/[orgId] wired (plus the /admin/organizations alias); demo data removed, demo users and organizations in the dev seed. Plan tier and escrow (Step 14) and flagged reports (15e) show "—" until those steps land
 
 ### 15d Verifications
-- [ ] A: Verification requests per user or organization, checks, approve, reject, expiry; user-facing submission
-- [ ] B: /admin/verifications, /admin/verifications/[type]/[id], /admin/verifications/expiring, /employer/trust (submission) wired; demo data removed
+- [x] A: Verification requests per user or organization, checks, approve, reject, expiry; user-facing submission. See `backend/VERIFICATIONS.md`
+- [x] B: /admin/verifications, /admin/verifications/[type]/[id], /admin/verifications/expiring, /employer/trust (submission) wired; demo data removed, sample requests in the dev seed. Auto-screening rate shows "—" (no automated screening) and expiry reminders are disabled (not built); the rest of /employer/trust stays on demo data until 15e/15f/15g
 
 ### 15e Reports and moderation
-- [ ] A: User reports, moderation cases with queue, assignment, SLA and resolution (content scans come from Step 10)
-- [ ] B: /admin/moderation, /admin/moderation/[caseId], /admin/reports wired; demo data removed
+- [x] A: User reports, moderation cases with queue, assignment, SLA and resolution (content scans come from Step 10). See `backend/MODERATION.md`
+- [x] B: /admin/moderation, /admin/moderation/[caseId], /admin/reports wired; demo data removed, sample cases and reports in the dev seed. Appeals Pending and Auto-Mitigation show "—" and the appeals/disputes/fraud tabs show empty states until 15f/15g; the employer-trust "Report an Issue" modal and the sidebar badges stay on demo data
 
 ### 15f Appeals and disputes
 - [ ] A: User appeals of moderation decisions, disputes between parties

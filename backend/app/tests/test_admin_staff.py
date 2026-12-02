@@ -128,12 +128,27 @@ async def test_me_shows_level_permissions_and_current_session(
         if "admin.staff.read" in by_key:
             assert by_key["admin.staff.read"]["can_write"] is False
             assert by_key["admin.staff.read"]["minimum_level"] == "manager"
-    assert keys["analyst"] == {"admin.profile.manage_own"}
-    # Step 15c
-    assert keys["support"] == keys["analyst"] | {"users.read", "users.manage"}
+    # Step 15d: queue totals are the one analyst-level verification capability.
+    # Step 15e: moderation queue totals too.
+    assert keys["analyst"] == {
+        "admin.profile.manage_own",
+        "verifications.summary",
+        "moderation.summary",
+    }
+    # Step 15c (+ 15d, 15e)
+    assert keys["support"] == keys["analyst"] | {
+        "users.read",
+        "users.manage",
+        "verifications.read",
+        "verifications.review",
+        "moderation.read",
+        "moderation.triage",
+    }
     assert keys["manager"] == keys["support"] | {
         "users.verify",
         "orgs.manage",
+        "verifications.decide",
+        "moderation.enforce",
         "admin.profile.manage_own",
         "admin.staff.read",
         "readiness.review",

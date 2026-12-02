@@ -115,6 +115,15 @@ class Settings(BaseSettings):
     AUDIT_INTEGRITY_LIMIT: int = Field(default=6, ge=1)
     AUDIT_INTEGRITY_FULL_LIMIT: int = Field(default=2, ge=1)
     AUDIT_INTEGRITY_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    # Step 15d verifications (see VERIFICATIONS.md).
+    VERIFICATION_VALIDITY_DAYS: int = Field(default=365, ge=1, le=1825)
+    VERIFICATION_SLA_HOURS: int = Field(default=48, ge=1, le=720)
+    VERIFICATION_RENEWAL_WINDOW_DAYS: int = Field(default=30, ge=1, le=180)
+    VERIFICATION_SUBMIT_LIMIT: int = Field(default=5, ge=1)
+    VERIFICATION_SUBMIT_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    # Step 15e reports (see MODERATION.md).
+    REPORT_SUBMIT_LIMIT: int = Field(default=10, ge=1)
+    REPORT_SUBMIT_WINDOW_SECONDS: int = Field(default=3600, ge=1)
 
     # Proxies whose X-Forwarded-For / X-Forwarded-Host we believe (IPs or
     # CIDRs). Anyone else's forwarded headers are ignored, so a client cannot

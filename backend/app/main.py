@@ -18,7 +18,9 @@ from app.db.session import engine
 from app.routers import (
     admin,
     admin_audit,
+    admin_moderation,
     admin_users,
+    admin_verifications,
     agreement,
     analytics,
     applicant_pipeline,
@@ -62,6 +64,7 @@ from app.routers import (
     practice,
     public,
     readiness,
+    reports,
     resumes,
     saved_jobs,
     scorecards,
@@ -76,6 +79,7 @@ from app.routers import (
     task_labels,
     tasks,
     users,
+    verifications,
 )
 
 configure_logging()
@@ -151,6 +155,12 @@ def create_app() -> FastAPI:
     app.include_router(admin.router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_audit.router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_users.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_verifications.router, prefix=settings.API_V1_PREFIX)
+    # Step 15d: applicant side of verification requests.
+    app.include_router(verifications.router, prefix=settings.API_V1_PREFIX)
+    # Step 15e: moderation (admin) and user reports.
+    app.include_router(admin_moderation.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(reports.router, prefix=settings.API_V1_PREFIX)
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(skills.router, prefix=settings.API_V1_PREFIX)
     app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)

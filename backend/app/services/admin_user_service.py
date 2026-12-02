@@ -46,6 +46,7 @@ from app.models.admin import AdminMember
 from app.models.audit import AuditAction, AuditTargetType
 from app.models.auth import AuthSession
 from app.models.job import Job
+from app.models.moderation import CaseStatus, ModerationTarget, UserReport
 from app.models.organization import (
     MemberStatus,
     Organization,
@@ -375,8 +376,18 @@ async def _detail(db: AsyncSession, user: User) -> AdminUserDetail:
             .limit(DATA_REQUEST_PREVIEW)
         )
     ).scalars()
+    open_reports = await db.scalar(
+        select(func.count())
+        .select_from(UserReport)
+        .where(
+            UserReport.target_type == ModerationTarget.user,
+            UserReport.target_id == user.id,
+            UserReport.status == CaseStatus.open,
+        )
+    )
     return AdminUserDetail(
         **_list_item(user, roles=roles[user.id], orgs=orgs[user.id], is_admin=user.id in admins),
+        open_reports=int(open_reports or 0),
         handle=user.handle,
         headline=user.headline,
         locale=user.locale,
@@ -435,6 +446,11 @@ async def get_user(db: AsyncSession, user_id: uuid.UUID) -> AdminUserDetail:
 async def _writable_target(db: AsyncSession, ctx: AdminContext, user_id: uuid.UUID) -> User:
     """Rate limit, self/admin/deleted guards, then the locked target row."""
     await write_guard(ctx)
+    return await _guarded_target(db, ctx, user_id)
+
+
+async def _guarded_target(db: AsyncSession, ctx: AdminContext, user_id: uuid.UUID) -> User:
+    """Self/admin/deleted guards, then the locked target row (no rate limit)."""
     if user_id == ctx.user.id:
         raise conflict("You cannot do this to your own account.", code=SELF_ACTION)
     user = await _user_or_404(db, user_id, lock=True)
@@ -497,6 +513,13 @@ async def suspend_user(
     db: AsyncSession, ctx: AdminContext, user_id: uuid.UUID, payload: AdminReasonRequest
 ) -> AdminUserDetail:
     user = await _writable_target(db, ctx, user_id)
+    await _suspend(db, ctx, user, reason=payload.reason, permission=PERM_MANAGE)
+    return await _commit_detail(db, user)
+
+
+async def _suspend(
+    db: AsyncSession, ctx: AdminContext, user: User, *, reason: str, permission: str
+) -> dict[str, Any]:
     if user.status not in (AccountStatus.active, AccountStatus.pending):
         raise conflict(f"Only active accounts can be suspended (now {user.status}).", INVALID_STATE)
     before = user.status
@@ -507,13 +530,24 @@ async def suspend_user(
         ctx,
         AuditAction.user_suspended,
         user,
-        permission=PERM_MANAGE,
-        reason=payload.reason,
+        permission=permission,
+        reason=reason,
         field="status",
         before={"status": before},
         after={"status": AccountStatus.suspended, "sessions_ended": ended},
     )
-    return await _commit_detail(db, user)
+    return {"user_status_before": str(before), "sessions_ended": ended}
+
+
+async def suspend_user_in_transaction(
+    db: AsyncSession, ctx: AdminContext, user_id: uuid.UUID, *, reason: str, permission: str
+) -> dict[str, Any]:
+    """Suspend with the same guards and audit row as ``suspend_user`` but
+    without the rate limit or commit: the caller (15e moderation) already
+    ran ``write_guard`` and commits its own change in the same transaction.
+    Returns what changed, for the caller's records."""
+    user = await _guarded_target(db, ctx, user_id)
+    return await _suspend(db, ctx, user, reason=reason, permission=permission)
 
 
 async def restore_user(
@@ -825,11 +859,7 @@ async def suspend_org(
 ) -> AdminOrgDetail:
     await write_guard(ctx)
     org = await _org(db, org_id, lock=True)
-    if org.status != ORG_ACTIVE:
-        raise conflict(
-            f"Only active organizations can be suspended (now {org.status}).", INVALID_STATE
-        )
-    org.status = ORG_SUSPENDED
+    _suspend_org_row(org)
     return await _audit_org(
         db,
         ctx,
@@ -841,6 +871,37 @@ async def suspend_org(
         before={"status": ORG_ACTIVE},
         after={"status": ORG_SUSPENDED},
     )
+
+
+def _suspend_org_row(org: Organization) -> None:
+    if org.status != ORG_ACTIVE:
+        raise conflict(
+            f"Only active organizations can be suspended (now {org.status}).", INVALID_STATE
+        )
+    org.status = ORG_SUSPENDED
+
+
+async def suspend_org_in_transaction(
+    db: AsyncSession, ctx: AdminContext, org_id: uuid.UUID, *, reason: str, permission: str
+) -> dict[str, Any]:
+    """``suspend_org`` without the rate limit or commit (see
+    ``suspend_user_in_transaction``); writes the same audit row."""
+    org = await _org(db, org_id, lock=True)
+    _suspend_org_row(org)
+    await audit_service.record_admin(
+        db,
+        ctx,
+        AuditAction.org_suspended,
+        permission=permission,
+        target_type=AuditTargetType.organization,
+        target_id=org.id,
+        target_field="status",
+        org_id=org.id,
+        reason=reason,
+        before={"status": ORG_ACTIVE},
+        after={"status": ORG_SUSPENDED},
+    )
+    return {"org_status_before": ORG_ACTIVE}
 
 
 async def restore_org(

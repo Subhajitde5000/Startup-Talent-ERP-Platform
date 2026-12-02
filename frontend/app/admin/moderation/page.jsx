@@ -1,20 +1,13 @@
 'use client';
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   ShieldAlert,
-  Search,
-  Filter,
   RefreshCcw,
-  AlertTriangle,
   CheckCircle2,
-  XCircle,
-  Eye,
   Trash2,
-  Lock,
   ChevronRight,
-  ShieldCheck,
   ArrowRight,
   ExternalLink,
   Flag,
@@ -23,6 +16,7 @@ import {
   Zap,
 } from 'lucide-react';
 import { AdminShell } from '@/components';
+import RoleGuard from '@/components/role-guard';
 import {
   Card,
   Btn,
@@ -33,67 +27,172 @@ import {
   MetricCard,
   toast,
 } from '@/components/admin-ui';
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
+import { api } from '@/lib/api/client';
+import { useAdminAuth } from '@/lib/auth-context';
+import ReasonDialog, { ActionToast } from '../users/reason-dialog';
+import { fmtCount, fmtDateTime } from '../users/format';
 import {
-  moderationTabs,
-  moderationCases,
-  userReportsList,
-  appealsList,
-  disputesList,
-  fraudDetectionsList,
-} from './moderation-data';
+  SOURCE_LABEL,
+  actionsFor,
+  ago,
+  caseRef,
+  categoryLabel,
+  policyText,
+  reportOutcome,
+  reportRef,
+  slaText,
+  statusLabel,
+  subjectText,
+  targetLabel,
+} from './format';
+
+// Counts come from the API; appeals and disputes arrive with Step 15f and
+// fraud detections with Step 15g, so those tabs show no number yet.
+const MODERATION_TABS = [
+  { key: 'queue', label: 'Active Moderation Queue' },
+  { key: 'reports', label: 'User Reports' },
+  { key: 'appeals', label: 'Appeals & Re-reviews' },
+  { key: 'disputes', label: 'Escrow & Platform Disputes' },
+  { key: 'fraud', label: 'Automated Fraud Detections' },
+];
+const PAGE_SIZE = 20;
 
 export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
+  // Analysts see the queue totals; cases and reports are support+.
+  return (
+    <RoleGuard adminLevel="analyst">
+      <AdminTrustSafetyView initialTab={initialTab} />
+    </RoleGuard>
+  );
+}
+
+function AdminTrustSafetyView({ initialTab }) {
+  const { hasPermission } = useAdminAuth();
+  const canRead = hasPermission('moderation.read');
+  const canTriage = hasPermission('moderation.triage');
+  const canEnforce = hasPermission('moderation.enforce');
+
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [offset, setOffset] = useState(0);
+  const [reloadKey, setReloadKey] = useState(0);
   const [selectedItem, setSelectedItem] = useState(null);
-  const [drawerType, setDrawerType] = useState('case'); // 'case' | 'report' | 'appeal' | 'dispute' | 'fraud'
+  const [drawerType, setDrawerType] = useState('case'); // 'case' | 'report'
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [casesList, setCasesList] = useState(moderationCases);
-  const [refreshing, setRefreshing] = useState(false);
+  const [confirming, setConfirming] = useState(null); // resolution action
+
+  const [summary, setSummary] = useState(null);
+  const [summaryError, setSummaryError] = useState('');
+  const [page, setPage] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [reports, setReports] = useState(null);
+  const [reportsError, setReportsError] = useState('');
+
+  const reload = () => setReloadKey((k) => k + 1);
+
+  // Debounce the search box; the API matches the subject name or an exact id.
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setSearchQuery(searchInput.trim());
+      setOffset(0);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [searchInput]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    setSummaryError('');
+    api.admin.moderation
+      .summary(controller.signal)
+      .then(setSummary)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setSummaryError(err?.message || 'Could not load the totals.');
+      });
+    return () => controller.abort();
+  }, [reloadKey]);
+
+  useEffect(() => {
+    if (!canRead) {
+      setLoading(false);
+      return undefined;
+    }
+    const controller = new AbortController();
+    setLoading(true);
+    setError('');
+    api.admin.moderation
+      .listCases(
+        { active_only: true, q: searchQuery || undefined, sort: 'sla_asc', limit: PAGE_SIZE, offset },
+        controller.signal,
+      )
+      .then(setPage)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setError(err?.message || 'Could not load the moderation queue.');
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
+  }, [canRead, searchQuery, offset, reloadKey]);
+
+  // The reports tab shows the 5 newest; the full list is /admin/reports.
+  useEffect(() => {
+    if (!canRead || activeTab !== 'reports') return undefined;
+    const controller = new AbortController();
+    setReportsError('');
+    api.admin.reports
+      .list({ limit: 5 }, controller.signal)
+      .then(setReports)
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setReportsError(err?.message || 'Could not load the reports.');
+      });
+    return () => controller.abort();
+  }, [canRead, activeTab, reloadKey]);
 
   const handleRefresh = useCallback(() => {
-    setRefreshing(true);
-    setTimeout(() => {
-      setRefreshing(false);
-      toast('Moderation queue refreshed');
-    }, 600);
+    setReloadKey((k) => k + 1);
+    toast('Moderation queue refreshed');
   }, []);
 
-  // Filtered queue
-  const filteredCases = useMemo(() => {
-    return casesList.filter((c) => {
-      if (
-        searchQuery &&
-        !c.id.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !c.policy.toLowerCase().includes(searchQuery.toLowerCase()) &&
-        !c.subject.toLowerCase().includes(searchQuery.toLowerCase())
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [casesList, searchQuery]);
+  const casesList = page?.items || [];
+  const total = page?.total ?? 0;
+  const recentReports = reports?.items || [];
+  const reportsTotal = reports?.counts?.total ?? 0;
+  const kpi = (fn) => (summary ? fn(summary) : summaryError ? '—' : '…');
+  const tabs = MODERATION_TABS.map((t) => ({
+    ...t,
+    count: t.key === 'queue' ? summary?.active_cases : t.key === 'reports' ? summary?.open_reports : undefined,
+  }));
 
-  // Last 5 items for the sub-sections
-  const recentReports = useMemo(() => userReportsList.slice(0, 5), []);
-  const recentAppeals = useMemo(() => appealsList.slice(0, 5), []);
-  const recentDisputes = useMemo(() => disputesList.slice(0, 5), []);
-  const recentFraud = useMemo(() => fraudDetectionsList.slice(0, 5), []);
-
-  const handleTakeDown = (caseItem) => {
-    setCasesList(casesList.filter((c) => c.id !== caseItem.id));
-    toast(`Content in ${caseItem.id} taken down and user account limited`);
-    setDrawerOpen(false);
+  const openItem = (item, type) => {
+    setSelectedItem(item);
+    setDrawerType(type);
+    setDrawerOpen(true);
   };
 
-  const handleDismissCase = (caseItem) => {
-    setCasesList(casesList.filter((c) => c.id !== caseItem.id));
-    toast(`Case ${caseItem.id} resolved as benign`);
+  // Escalated cases need a manager for any change (backend rule).
+  const blockedByEscalation = (item) => item?.status === 'escalated' && !canEnforce;
+  const enforceOption = selectedItem && drawerType === 'case' ? actionsFor(selectedItem.subject?.type)[0] : null;
+
+  const submitResolution = async ({ reason }) => {
+    const target = selectedItem;
+    await api.admin.moderation.resolveCase(target.id, { action: confirming, reason });
+    toast(
+      confirming === 'dismissed'
+        ? `Case ${caseRef(target.id)} resolved as benign`
+        : `Case ${caseRef(target.id)} resolved: ${confirming}. Audit record written.`,
+    );
+    setConfirming(null);
     setDrawerOpen(false);
+    setSelectedItem(null);
+    reload();
   };
 
   return (
     <AdminShell active="Moderation" onRefresh={handleRefresh}>
+      <ActionToast />
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6 border-b border-[#E5E1D8] pb-4">
         <div>
@@ -106,37 +205,56 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
           <Btn small secondary icon={RefreshCcw} onClick={handleRefresh} title="Sync queue">
             Sync
           </Btn>
-          <Btn
-            small
-            onClick={() => {
-              if (casesList.length > 0) {
-                setSelectedItem(casesList[0]);
-                setDrawerType('case');
-                setDrawerOpen(true);
-              }
-            }}
-            title="Review next high severity item"
-          >
-            Review Next
-          </Btn>
+          {canRead && (
+            <Btn
+              small
+              disabled={!casesList.length}
+              onClick={() => casesList.length > 0 && openItem(casesList[0], 'case')}
+              title="Review next item (closest SLA first)"
+            >
+              Review Next
+            </Btn>
+          )}
         </div>
       </div>
 
       {/* KPI Overview */}
+      {summaryError && (
+        <div className="mb-4">
+          <ErrorBlock title="Could not load the totals" message={summaryError} onRetry={reload} />
+        </div>
+      )}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4 mb-6">
-        <MetricCard label="Open Moderation Cases" value={casesList.length.toString()} sub="3 critical severity" status="critical" />
-        <MetricCard label="Active Content Reports" value={userReportsList.length.toString()} sub="Across jobs & profiles" status="medium" />
-        <MetricCard label="Appeals Pending" value={appealsList.length.toString()} sub="Second-chance reviews" status="live" />
-        <MetricCard label="Auto-Mitigation Rate" value="94.2%" sub="Immediate hold on scam alerts" status="resolved" />
+        <MetricCard
+          label="Open Moderation Cases"
+          value={kpi((x) => fmtCount(x.active_cases))}
+          sub={summary ? `${fmtCount(summary.by_severity?.critical || 0)} critical severity • ${fmtCount(summary.sla_breached)} breached SLA` : undefined}
+          status={summary?.by_severity?.critical || summary?.sla_breached ? 'critical' : 'live'}
+        />
+        <MetricCard
+          label="Active Content Reports"
+          value={kpi((x) => fmtCount(x.open_reports))}
+          sub={summary ? `${fmtCount(summary.reports_last_24h)} in the last 24 hours` : undefined}
+          status="medium"
+        />
+        <MetricCard label="Appeals Pending" value="—" sub="Available with appeals (Step 15f)" status="unknown" />
+        <MetricCard label="Auto-Mitigation Rate" value="—" sub="Not available: no automated mitigation yet" status="unknown" />
       </div>
 
       {/* Tabs */}
-      <TabBar active={activeTab} onChange={setActiveTab} tabs={moderationTabs} />
+      <TabBar active={activeTab} onChange={setActiveTab} tabs={tabs} />
+
+      {!canRead && (activeTab === 'queue' || activeTab === 'reports') && (
+        <EmptyBlock
+          title="Cases and reports need support level"
+          hint="Your access level can see the queue totals above. Ask a super admin if you need to work the queue."
+        />
+      )}
 
       {/* =========================================================================
           TAB 1: Active Moderation Queue
          ========================================================================= */}
-      {activeTab === 'queue' && (
+      {canRead && activeTab === 'queue' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#E5E1D8] pb-3 mb-2">
             <div>
@@ -144,15 +262,30 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
               <input
                 id="moderation-search-input"
                 type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search case ID, policy, subject…"
+                value={searchInput}
+                onChange={(e) => setSearchInput(e.target.value)}
+                maxLength={100}
+                placeholder="Search subject name or full case / subject ID…"
                 className="h-9 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs w-64 sm:w-80 outline-none"
               />
             </div>
-            <span className="text-xs text-[#718096]">Showing {filteredCases.length} active queue items</span>
+            <span className="text-xs text-[#718096]">Showing {fmtCount(casesList.length)} of {fmtCount(total)} active queue items</span>
           </div>
 
+          {loading && !page ? (
+            <LoadingBlock label="Loading the moderation queue" />
+          ) : error ? (
+            <ErrorBlock title="Could not load the moderation queue" message={error} onRetry={reload} />
+          ) : casesList.length === 0 ? (
+            <EmptyBlock
+              title={searchQuery ? 'No active cases match this search' : 'The moderation queue is empty'}
+              hint={
+                searchQuery
+                  ? 'Search matches the subject name, or a full case or subject id.'
+                  : 'New cases appear here when users report something or staff open a case.'
+              }
+            />
+          ) : (
           <Card title="Violation Queue" titleIcon={ShieldAlert} padded={false}>
             <ResponsiveTable>
               <table className="w-full text-left text-xs border-collapse">
@@ -164,49 +297,62 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredCases.map((c) => (
+                  {casesList.map((c) => {
+                    const sla = slaText(c);
+                    return (
                     <tr
                       key={c.id}
-                      onClick={() => {
-                        setSelectedItem(c);
-                        setDrawerType('case');
-                        setDrawerOpen(true);
-                      }}
+                      onClick={() => openItem(c, 'case')}
                       className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
                     >
-                      <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{c.id}</td>
-                      <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={c.subject}>
-                        {c.subject}
+                      <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap" title={c.id}>{caseRef(c.id)}</td>
+                      <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={subjectText(c.subject)}>
+                        {subjectText(c.subject)}
                       </td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{c.policy}</td>
-                      <td className="p-3 font-mono text-[11px] text-[#A0A7B4] whitespace-nowrap">{c.source}</td>
+                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{policyText(c)}</td>
+                      <td className="p-3 font-mono text-[11px] text-[#A0A7B4] whitespace-nowrap">{SOURCE_LABEL[c.source] || c.source}</td>
                       <td className="p-3 whitespace-nowrap">
                         <StatChip status={c.severity} />
                       </td>
                       <td className="p-3 whitespace-nowrap">
-                        <span className={`font-medium ${c.sla.includes('Breached') ? 'text-rose-700' : 'text-[#4A5568]'}`}>
-                          {c.sla}
+                        <span className={`font-medium ${sla.breached ? 'text-rose-700' : sla.atRisk ? 'text-amber-700' : 'text-[#4A5568]'}`}>
+                          {sla.text}
                         </span>
                       </td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{c.created}</td>
+                      <td className="p-3 text-[#4A5568] whitespace-nowrap">{fmtDateTime(c.created_at)}</td>
                       <td className="p-3 whitespace-nowrap">
                         <span className="text-xs font-medium text-[#B8955A] hover:underline flex items-center gap-1">
                           Review <ChevronRight size={13} />
                         </span>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </ResponsiveTable>
+            <div className="flex items-center justify-between gap-3 border-t border-[#E5E1D8] px-3 py-2.5 text-[11px] text-[#4A5568]">
+              <span>
+                Showing {fmtCount(offset + 1)}–{fmtCount(offset + casesList.length)} of {fmtCount(total)}
+              </span>
+              <div className="flex gap-2">
+                <Btn small secondary disabled={loading || offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}>
+                  Previous
+                </Btn>
+                <Btn small secondary disabled={loading || offset + casesList.length >= total} onClick={() => setOffset(offset + PAGE_SIZE)}>
+                  Next
+                </Btn>
+              </div>
+            </div>
           </Card>
+          )}
         </div>
       )}
 
       {/* =========================================================================
           TAB 2: User Reports (Showing only last 5 + Open Page button)
          ========================================================================= */}
-      {activeTab === 'reports' && (
+      {canRead && activeTab === 'reports' && (
         <div className="space-y-4">
           {/* Header Action Banner */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 p-4 bg-gradient-to-r from-[#FAF8F4] to-amber-50/50 rounded-xl border border-[#E5E1D8]">
@@ -222,7 +368,7 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                   </span>
                 </div>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Showing 5 of {userReportsList.length} total user-reported violations. Full triage tools, search, and resolution history available on the dedicated console.
+                  Showing the {fmtCount(recentReports.length)} newest of {fmtCount(reportsTotal)} user reports. Full triage tools, search, and resolution history available on the dedicated console.
                 </p>
               </div>
             </div>
@@ -238,6 +384,13 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
             </div>
           </div>
 
+          {reportsError ? (
+            <ErrorBlock title="Could not load the reports" message={reportsError} onRetry={reload} />
+          ) : !reports ? (
+            <LoadingBlock label="Loading the latest reports" />
+          ) : recentReports.length === 0 ? (
+            <EmptyBlock title="No user reports yet" hint="Reports appear here when users flag a user, organization, job or review." />
+          ) : (
           <Card title="Latest 5 User Reports" titleIcon={Flag} padded={false}>
             <ResponsiveTable>
               <table className="w-full text-left text-xs border-collapse">
@@ -252,30 +405,26 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                   {recentReports.map((r) => (
                     <tr
                       key={r.id}
-                      onClick={() => {
-                        setSelectedItem(r);
-                        setDrawerType('report');
-                        setDrawerOpen(true);
-                      }}
+                      onClick={() => openItem(r, 'report')}
                       className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
                     >
-                      <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{r.id}</td>
-                      <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={r.subject}>
-                        {r.subject}
+                      <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap" title={r.id}>{reportRef(r.id)}</td>
+                      <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={subjectText(r.target)}>
+                        {subjectText(r.target)}
                       </td>
                       <td className="p-3 text-[#4A5568] whitespace-nowrap">
                         <span className="px-2 py-0.5 rounded bg-[#FAF8F4] border border-[#E5E1D8] text-[11px] font-medium text-[#0F1B2D]">
-                          {r.category}
+                          {categoryLabel(r.category)}
                         </span>
                       </td>
-                      <td className="p-3 font-mono text-[11px] text-[#4A5568] whitespace-nowrap">{r.reporter}</td>
+                      <td className="p-3 font-mono text-[11px] text-[#4A5568] whitespace-nowrap">{r.reporter?.email || 'Deleted account'}</td>
                       <td className="p-3 whitespace-nowrap">
                         <StatChip status={r.severity} />
                       </td>
                       <td className="p-3 whitespace-nowrap">
-                        <span className="capitalize font-medium text-[#4A5568]">{r.status.replace('_', ' ')}</span>
+                        <span className="capitalize font-medium text-[#4A5568]">{reportOutcome(r).replace('_', ' ')}</span>
                       </td>
-                      <td className="p-3 text-[#718096] whitespace-nowrap">{r.created}</td>
+                      <td className="p-3 text-[#718096] whitespace-nowrap">{ago(r.created_at)}</td>
                       <td className="p-3 whitespace-nowrap">
                         <span className="text-xs font-medium text-[#B8955A] hover:underline flex items-center gap-1">
                           Inspect <ChevronRight size={13} />
@@ -288,17 +437,18 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
             </ResponsiveTable>
             <div className="p-3 bg-[#FAF8F4]/60 border-t border-[#E5E1D8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
               <span className="text-[#718096]">
-                Showing 5 most recent incident reports. Total registry contains {userReportsList.length} items.
+                Showing {fmtCount(recentReports.length)} most recent incident reports. Total registry contains {fmtCount(reportsTotal)} items.
               </span>
               <Link
                 href="/admin/reports"
                 className="inline-flex items-center gap-1.5 font-semibold text-[#B8955A] hover:text-[#9A7B44] transition"
               >
-                <span>View All {userReportsList.length} Reports on Reports Console</span>
+                <span>View All {fmtCount(reportsTotal)} Reports on Reports Console</span>
                 <ArrowRight size={13} />
               </Link>
             </div>
           </Card>
+          )}
         </div>
       )}
 
@@ -317,11 +467,11 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-[#0F1B2D]">Account & Credential Appeals</h2>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-blue-100 text-blue-800">
-                    Last 5 Recent
+                    Step 15f
                   </span>
                 </div>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Showing 5 of {appealsList.length} total appeals submitted by restricted founders, mentors, and employers.
+                  Appeals submitted by restricted founders, mentors, and employers. Available with Step 15f.
                 </p>
               </div>
             </div>
@@ -337,71 +487,10 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
             </div>
           </div>
 
-          <Card title="Latest 5 Account Appeals" titleIcon={RotateCcw} padded={false}>
-            <ResponsiveTable>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                    {['Appeal ID', 'User / Organization', 'Original Decision', 'Priority', 'Status', 'Assigned To', 'Submitted', 'Action'].map((h) => (
-                      <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentAppeals.map((a) => (
-                    <tr
-                      key={a.id}
-                      onClick={() => {
-                        setSelectedItem(a);
-                        setDrawerType('appeal');
-                        setDrawerOpen(true);
-                      }}
-                      className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
-                    >
-                      <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{a.id}</td>
-                      <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={a.user}>
-                        {a.user}
-                      </td>
-                      <td className="p-3 text-[#4A5568] max-w-xs truncate" title={a.originalDecision}>
-                        {a.originalDecision}
-                      </td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span className={`px-2 py-0.5 rounded text-[11px] font-semibold ${
-                          a.priority === 'urgent' ? 'bg-rose-100 text-rose-800' :
-                          a.priority === 'high' ? 'bg-amber-100 text-amber-800' :
-                          'bg-slate-100 text-slate-700'
-                        }`}>
-                          {a.priority}
-                        </span>
-                      </td>
-                      <td className="p-3 whitespace-nowrap">
-                        <StatChip status={a.status === 'in_review' ? 'active' : a.status === 'approved' ? 'resolved' : 'pending'} />
-                      </td>
-                      <td className="p-3 text-[#718096] whitespace-nowrap">{a.assignedTo}</td>
-                      <td className="p-3 text-[#718096] whitespace-nowrap">{a.submittedAt}</td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span className="text-xs font-medium text-[#B8955A] hover:underline flex items-center gap-1">
-                          Review <ChevronRight size={13} />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTable>
-            <div className="p-3 bg-[#FAF8F4]/60 border-t border-[#E5E1D8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-              <span className="text-[#718096]">
-                Showing 5 most recent appeals. Total registry contains {appealsList.length} items.
-              </span>
-              <Link
-                href="/admin/appeals"
-                className="inline-flex items-center gap-1.5 font-semibold text-[#B8955A] hover:text-[#9A7B44] transition"
-              >
-                <span>View All {appealsList.length} Appeals on Appeals Console</span>
-                <ArrowRight size={13} />
-              </Link>
-            </div>
-          </Card>
+          <EmptyBlock
+            title="No appeals yet"
+            hint="Appeals of moderation decisions arrive with Step 15f. This list fills once users can appeal a decision."
+          />
         </div>
       )}
 
@@ -420,11 +509,11 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-[#0F1B2D]">Escrow & Milestone Contract Disputes</h2>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800">
-                    Last 5 Recent
+                    Step 15f
                   </span>
                 </div>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Showing 5 of {disputesList.length} contested deliverables, payment holds, and client mediation cases.
+                  Contested deliverables and client mediation cases. Available with Step 15f.
                 </p>
               </div>
             </div>
@@ -440,62 +529,10 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
             </div>
           </div>
 
-          <Card title="Latest 5 Escrow Disputes" titleIcon={Scale} padded={false}>
-            <ResponsiveTable>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                    {['Dispute ID', 'Subject / Deliverable', 'Contesting Parties', 'Disputed Sum', 'Status', 'Resolution Deadline', 'Action'].map((h) => (
-                      <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentDisputes.map((d) => (
-                    <tr
-                      key={d.id}
-                      onClick={() => {
-                        setSelectedItem(d);
-                        setDrawerType('dispute');
-                        setDrawerOpen(true);
-                      }}
-                      className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
-                    >
-                      <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{d.id}</td>
-                      <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={d.title}>
-                        {d.title}
-                      </td>
-                      <td className="p-3 text-[#4A5568] max-w-xs truncate" title={d.parties}>
-                        {d.parties}
-                      </td>
-                      <td className="p-3 font-mono font-semibold text-[#0F1B2D] whitespace-nowrap">{d.amount}</td>
-                      <td className="p-3 whitespace-nowrap">
-                        <StatChip status={d.status === 'open' ? 'critical' : d.status === 'mediation' ? 'medium' : 'resolved'} />
-                      </td>
-                      <td className="p-3 text-[#718096] whitespace-nowrap">{d.deadline}</td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span className="text-xs font-medium text-[#B8955A] hover:underline flex items-center gap-1">
-                          Mediate <ChevronRight size={13} />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTable>
-            <div className="p-3 bg-[#FAF8F4]/60 border-t border-[#E5E1D8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-              <span className="text-[#718096]">
-                Showing 5 most recent escrow disputes. Total registry contains {disputesList.length} items.
-              </span>
-              <Link
-                href="/admin/disputes"
-                className="inline-flex items-center gap-1.5 font-semibold text-[#B8955A] hover:text-[#9A7B44] transition"
-              >
-                <span>View All {disputesList.length} Disputes on Disputes Console</span>
-                <ArrowRight size={13} />
-              </Link>
-            </div>
-          </Card>
+          <EmptyBlock
+            title="No disputes yet"
+            hint="Disputes between parties arrive with Step 15f. Escrow is not offered on the platform."
+          />
         </div>
       )}
 
@@ -514,11 +551,11 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                 <div className="flex items-center gap-2">
                   <h2 className="text-sm font-semibold text-[#0F1B2D]">Automated Fraud & Threat Telemetry</h2>
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-purple-100 text-purple-800">
-                    Last 5 Recent
+                    Step 15g
                   </span>
                 </div>
                 <p className="text-xs text-[#4A5568] mt-0.5">
-                  Showing 5 of {fraudDetectionsList.length} real-time automated heuristics catching synthetic identities and payment velocity anomalies.
+                  Automated heuristics for synthetic identities and payment anomalies. Available with Step 15g.
                 </p>
               </div>
             </div>
@@ -534,82 +571,21 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
             </div>
           </div>
 
-          <Card title="Latest 5 Fraud Telemetry Triggers" titleIcon={Zap} padded={false}>
-            <ResponsiveTable>
-              <table className="w-full text-left text-xs border-collapse">
-                <thead>
-                  <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4]/80">
-                    {['Threat ID', 'Threat Pattern', 'Target Entity', 'Risk Score', 'Automated Defense Action', 'Status', 'Detected', 'Action'].map((h) => (
-                      <th key={h} className="p-3 text-xs font-semibold text-[#4A5568] whitespace-nowrap">{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {recentFraud.map((f) => (
-                    <tr
-                      key={f.id}
-                      onClick={() => {
-                        setSelectedItem(f);
-                        setDrawerType('fraud');
-                        setDrawerOpen(true);
-                      }}
-                      className="border-b border-[#E5E1D8]/60 last:border-0 hover:bg-[#FAF8F4] cursor-pointer transition"
-                    >
-                      <td className="p-3 font-mono font-medium text-[#0F1B2D] whitespace-nowrap">{f.id}</td>
-                      <td className="p-3 font-semibold text-[#0F1B2D] max-w-xs truncate" title={f.threatType}>
-                        {f.threatType}
-                      </td>
-                      <td className="p-3 font-mono text-[11px] text-[#4A5568] max-w-xs truncate" title={f.targetEntity}>
-                        {f.targetEntity}
-                      </td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded font-mono font-bold text-[11px] bg-rose-100 text-rose-800">
-                          {f.riskScore}
-                        </span>
-                      </td>
-                      <td className="p-3 text-[#4A5568] whitespace-nowrap">
-                        <span className="px-2 py-0.5 rounded bg-[#FAF8F4] border border-[#E5E1D8] text-[11px] font-medium text-[#0F1B2D]">
-                          {f.automatedAction}
-                        </span>
-                      </td>
-                      <td className="p-3 whitespace-nowrap">
-                        <StatChip status={f.status === 'active' ? 'critical' : 'resolved'} />
-                      </td>
-                      <td className="p-3 text-[#718096] whitespace-nowrap">{f.detectedAt}</td>
-                      <td className="p-3 whitespace-nowrap">
-                        <span className="text-xs font-medium text-[#B8955A] hover:underline flex items-center gap-1">
-                          Investigate <ChevronRight size={13} />
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </ResponsiveTable>
-            <div className="p-3 bg-[#FAF8F4]/60 border-t border-[#E5E1D8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-xs">
-              <span className="text-[#718096]">
-                Showing 5 most recent automated threat triggers. Total registry contains {fraudDetectionsList.length} items.
-              </span>
-              <Link
-                href="/admin/fraud"
-                className="inline-flex items-center gap-1.5 font-semibold text-[#B8955A] hover:text-[#9A7B44] transition"
-              >
-                <span>View All {fraudDetectionsList.length} Fraud Cases on Fraud Console</span>
-                <ArrowRight size={13} />
-              </Link>
-            </div>
-          </Card>
+          <EmptyBlock
+            title="No automated fraud detections"
+            hint="Fraud detection rules and alerts arrive with Step 15g."
+          />
         </div>
       )}
 
       {/* =========================================================================
           Universal Detail Drawer
          ========================================================================= */}
-      {drawerOpen && selectedItem && (
+      {drawerOpen && selectedItem && !confirming && (
         <DetailDrawer
           open={drawerOpen}
           onClose={() => setDrawerOpen(false)}
-          title={`${drawerType.toUpperCase()}: ${selectedItem.id}`}
+          title={`${drawerType.toUpperCase()}: ${drawerType === 'case' ? caseRef(selectedItem.id) : reportRef(selectedItem.id)}`}
         >
           <div className="space-y-4 text-xs">
             {/* Case Type */}
@@ -617,34 +593,32 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
               <>
                 <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-sm text-[#0F1B2D]">{selectedItem.policy}</span>
+                    <span className="font-semibold text-sm text-[#0F1B2D]">{policyText(selectedItem)}</span>
                     <StatChip status={selectedItem.severity} />
                   </div>
                   <div className="text-[11px] text-[#4A5568]">
-                    Detection Source: <strong>{selectedItem.source}</strong> • Reports: <strong>{selectedItem.reports}</strong>
+                    Detection Source: <strong>{SOURCE_LABEL[selectedItem.source] || selectedItem.source}</strong> • Reports: <strong>{fmtCount(selectedItem.report_count)}</strong> • Status: <strong>{statusLabel(selectedItem.status)}</strong>
+                  </div>
+                  <div className="text-[11px] text-[#4A5568]">
+                    Assigned To: <strong>{selectedItem.assigned_to?.display_name || 'Unassigned'}</strong> • SLA: <strong>{slaText(selectedItem).text}</strong>
                   </div>
                 </div>
 
                 <div>
                   <span className="text-[#A0A7B4] block text-[11px] mb-1">Target Content Item</span>
                   <div className="p-3 rounded-xl border border-[#E5E1D8] bg-white font-medium text-[#0F1B2D]">
-                    {selectedItem.subject}
+                    {subjectText(selectedItem.subject)}
                   </div>
                 </div>
-
-                {selectedItem.details && (
-                  <div>
-                    <span className="text-[#A0A7B4] block text-[11px] mb-1">Investigation Evidence</span>
-                    <p className="p-3 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] text-[#4A5568] leading-relaxed">
-                      {selectedItem.details}
-                    </p>
-                  </div>
-                )}
 
                 <div className="p-3 rounded-xl border border-rose-200 bg-rose-50/60 text-rose-900 space-y-1">
                   <span className="font-bold block">Enforcement Action Required</span>
                   <p className="text-xs">
-                    Taking down this item will immediately unpublish it from all public search indices and notify the account owner.
+                    {selectedItem.subject?.type === 'job'
+                      ? 'Taking down this listing closes the job immediately. The decision and your reason are recorded in the audit log; no notice is sent to the owner yet.'
+                      : selectedItem.subject?.type === 'review'
+                        ? 'Taking down this review hides it from the profile and recalculates the rating. The decision is recorded in the audit log.'
+                        : 'Suspending this account signs it out and blocks access until it is restored. The decision is recorded in the audit log.'}
                   </p>
                 </div>
 
@@ -661,21 +635,30 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                 <div className="flex gap-2 pt-2 border-t border-[#E5E1D8]">
                   <Btn
                     destructive
-                    onClick={() => handleTakeDown(selectedItem)}
+                    disabled={!canEnforce || !enforceOption?.manager}
+                    onClick={() => setConfirming(enforceOption.value)}
                     className="flex-1"
                     icon={Trash2}
+                    title={canEnforce ? undefined : 'Needs manager level'}
                   >
-                    Take Down Content
+                    {enforceOption?.value === 'suspended' ? 'Suspend Account' : 'Take Down Content'}
                   </Btn>
                   <Btn
                     secondary
-                    onClick={() => handleDismissCase(selectedItem)}
+                    disabled={!canTriage || blockedByEscalation(selectedItem)}
+                    onClick={() => setConfirming('dismissed')}
                     className="flex-1"
                     icon={CheckCircle2}
+                    title={blockedByEscalation(selectedItem) ? 'Escalated cases need a manager' : undefined}
                   >
                     Mark Benign
                   </Btn>
                 </div>
+                {!canEnforce && (
+                  <p className="text-[11px] text-[#718096]">
+                    Take-downs and suspensions need manager level{selectedItem.status === 'escalated' ? '; escalated cases also need a manager to dismiss' : ''}.
+                  </p>
+                )}
               </>
             )}
 
@@ -684,24 +667,24 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
               <>
                 <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 space-y-2">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-sm text-[#0F1B2D]">{selectedItem.category}</span>
+                    <span className="font-semibold text-sm text-[#0F1B2D]">{categoryLabel(selectedItem.category)}</span>
                     <StatChip status={selectedItem.severity} />
                   </div>
                   <div className="text-[11px] text-[#4A5568]">
-                    Filed By: <strong className="font-mono">{selectedItem.reporter}</strong> • Submitted: <strong>{selectedItem.created}</strong>
+                    Filed By: <strong className="font-mono">{selectedItem.reporter?.email || 'Deleted account'}</strong> • Submitted: <strong>{fmtDateTime(selectedItem.created_at)}</strong>
                   </div>
                 </div>
 
                 <div>
                   <span className="text-[#A0A7B4] block text-[11px] mb-1">Subject Entity</span>
                   <div className="p-3 rounded-xl border border-[#E5E1D8] bg-white font-medium text-[#0F1B2D]">
-                    {selectedItem.subject}
+                    {targetLabel(selectedItem.target?.type)}: {selectedItem.target?.label || selectedItem.target?.id}
                   </div>
                 </div>
 
                 <div>
                   <span className="text-[#A0A7B4] block text-[11px] mb-1">Reporter Statement</span>
-                  <p className="p-3 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] text-[#4A5568] leading-relaxed">
+                  <p className="p-3 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] text-[#4A5568] leading-relaxed whitespace-pre-line">
                     {selectedItem.description}
                   </p>
                 </div>
@@ -717,110 +700,31 @@ export default function AdminTrustSafetyPage({ initialTab = 'queue' }) {
                 </div>
               </>
             )}
-
-            {/* Appeal Type */}
-            {drawerType === 'appeal' && (
-              <>
-                <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-sm text-[#0F1B2D]">{selectedItem.user}</span>
-                    <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800">
-                      {selectedItem.priority}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#4A5568]">
-                    Decision Contested: <strong>{selectedItem.originalDecision}</strong>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[#A0A7B4] block text-[11px] mb-1">Appellant Explanation</span>
-                  <p className="p-3 rounded-xl border border-[#E5E1D8] bg-white text-[#4A5568] leading-relaxed">
-                    {selectedItem.reason}
-                  </p>
-                </div>
-
-                <div className="pt-2">
-                  <Link
-                    href="/admin/appeals"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1C2B42] transition shadow-xs"
-                  >
-                    <span>Open in Full Appeals Console</span>
-                    <ExternalLink size={14} />
-                  </Link>
-                </div>
-              </>
-            )}
-
-            {/* Dispute Type */}
-            {drawerType === 'dispute' && (
-              <>
-                <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-sm text-[#0F1B2D]">{selectedItem.title}</span>
-                    <span className="font-mono font-bold text-emerald-800">{selectedItem.amount}</span>
-                  </div>
-                  <div className="text-[11px] text-[#4A5568]">
-                    Parties: <strong>{selectedItem.parties}</strong>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[#A0A7B4] block text-[11px] mb-1">Dispute Basis</span>
-                  <p className="p-3 rounded-xl border border-[#E5E1D8] bg-white text-[#4A5568] leading-relaxed">
-                    {selectedItem.reason}
-                  </p>
-                </div>
-
-                <div className="pt-2">
-                  <Link
-                    href="/admin/disputes"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1C2B42] transition shadow-xs"
-                  >
-                    <span>Open in Full Disputes Console</span>
-                    <ExternalLink size={14} />
-                  </Link>
-                </div>
-              </>
-            )}
-
-            {/* Fraud Type */}
-            {drawerType === 'fraud' && (
-              <>
-                <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="font-semibold text-sm text-[#0F1B2D]">{selectedItem.threatType}</span>
-                    <span className="px-2 py-0.5 rounded font-mono font-bold text-xs bg-rose-100 text-rose-800">
-                      Score: {selectedItem.riskScore}
-                    </span>
-                  </div>
-                  <div className="text-[11px] text-[#4A5568]">
-                    Target: <strong className="font-mono">{selectedItem.targetEntity}</strong>
-                  </div>
-                </div>
-
-                <div>
-                  <span className="text-[#A0A7B4] block text-[11px] mb-1">Heuristic Signals Detected</span>
-                  <ul className="list-disc list-inside p-3 rounded-xl border border-[#E5E1D8] bg-white text-[#4A5568] space-y-1">
-                    {selectedItem.signals?.map((s, idx) => (
-                      <li key={idx} className="text-xs">{s}</li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="pt-2">
-                  <Link
-                    href="/admin/fraud"
-                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#1C2B42] transition shadow-xs"
-                  >
-                    <span>Open in Full Fraud Console</span>
-                    <ExternalLink size={14} />
-                  </Link>
-                </div>
-              </>
-            )}
           </div>
         </DetailDrawer>
+      )}
+
+      {confirming && selectedItem && (
+        <ReasonDialog
+          title={
+            confirming === 'dismissed'
+              ? `Mark ${caseRef(selectedItem.id)} as benign`
+              : confirming === 'suspended'
+                ? `Suspend ${selectedItem.subject?.label || 'this account'}`
+                : `Take down ${selectedItem.subject?.label || 'this content'}`
+          }
+          description={
+            confirming === 'dismissed'
+              ? 'The case is resolved as dismissed and its open reports are closed. The reported party keeps full access.'
+              : confirming === 'suspended'
+                ? `Resolves the case as suspended and suspends the ${targetLabel(selectedItem.subject?.type).toLowerCase()} (same as the users console). Restoring is done from the users or organizations page.`
+                : 'Resolves the case as removed. The content is taken down immediately.'
+          }
+          confirmLabel={confirming === 'dismissed' ? 'Mark Benign' : confirming === 'suspended' ? 'Suspend' : 'Take Down'}
+          destructive={confirming !== 'dismissed'}
+          onSubmit={submitResolution}
+          onClose={() => setConfirming(null)}
+        />
       )}
     </AdminShell>
   );

@@ -6,7 +6,7 @@ Request models are strict (``extra="forbid"``): fields the server owns
 being silently dropped, so mass-assignment attempts show up in tests.
 
 Fields the platform does not have yet are left out instead of being faked:
-plan tier (Step 14) and open moderation cases (15e).
+plan tier (Step 14). Open user reports came with Step 15e.
 """
 
 from datetime import datetime
@@ -109,6 +109,8 @@ class AdminUserDetail(AdminUserListItem):
     # Latest data (erasure/access) requests, newest first, read only. The
     # workflow on them is Step 15i.
     data_requests: list[DeleteRequestRead]
+    # Open user reports filed against this account (Step 15e).
+    open_reports: int
 
 
 class AdminUserVerificationUpdate(AdminReasonRequest):
