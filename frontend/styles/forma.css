@@ -76,7 +76,7 @@
 
 /* ---------- 3. Layout ---------- */
 .fm-shell { display: flex; min-height: 100vh; }
-.fm-main  { flex: 1 1 0; min-width: 0; max-width: 1300px; padding: 24px 32px 48px 8px;
+.fm-main  { flex: 1 1 0; min-width: 0; max-width: 1300px; width: 100%; margin: 0 auto; padding: 24px 32px 48px 24px;
             display: flex; flex-direction: column; gap: var(--fm-gap);
             animation: fm-fade-in 150ms var(--fm-ease-out); }
 .fm-row   { display: flex; flex-wrap: wrap; gap: var(--fm-gap); }
