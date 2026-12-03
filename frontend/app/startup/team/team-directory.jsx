@@ -1,23 +1,68 @@
 'use client';
-import {useEffect, useMemo, useState} from 'react';
+
+import { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { StartupSidebar, Button, StatusBadge, NoStartupOrg } from '../../../components';
-import {useAuth} from '@/lib/auth-context';
-import {api, ApiError} from '@/lib/api/client';
+import { NoStartupOrg } from '../../../components';
+import { useAuth } from '@/lib/auth-context';
+import { api, ApiError } from '@/lib/api/client';
 import {
-  Briefcase,Search,Bell,ChevronDown,Check,Plus,ArrowUpRight,ArrowRight,Mail,
-  Building2,X,MoreHorizontal,RefreshCw,Trash2,Shield,Clock,Download,Grid2X2,List,
-  Linkedin,MapPin,CheckCircle2,Send,ExternalLink,Menu,Users
-} from 'lucide-react';
+  AppShell,
+  Avatar,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  Drawer,
+  DropdownMenu,
+  EmptyState,
+  FilterChips,
+  Icon,
+  Modal,
+  PageHeader,
+  SearchPill,
+  StatCard,
+  Switch,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
+import { TeamDirectorySkeleton } from './loading';
 
-// Step 3d item 10: these mirror the API's department enum exactly, so a
-// member in people/legal/support is still filterable. Display names are
-// capitalised; the API values are lowercase.
-const depts = ['Engineering', 'Product', 'Design', 'Sales', 'Marketing', 'Operations', 'Finance', 'People', 'Legal', 'Support', 'Other'];
+const depts = [
+  'Engineering',
+  'Product',
+  'Design',
+  'Sales',
+  'Marketing',
+  'Operations',
+  'Finance',
+  'People',
+  'Legal',
+  'Support',
+  'Other',
+];
 
-export default function TeamDirectory() {
-  const [mobile, setMobile] = useState(false);
-  const [compact, setCompact] = useState(false);
+const STATUS_CHIPS = [
+  { value: 'All statuses', label: 'All statuses' },
+  { value: 'Active', label: 'Active' },
+  { value: 'Pending', label: 'Pending' },
+  { value: 'Deactivated', label: 'Deactivated' },
+];
+
+const roleToDisplay = (r) => ({ owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer' }[r] || r);
+const roleToApi = (r) => ({ Owner: 'owner', Admin: 'admin', Member: 'member', Viewer: 'viewer' }[r] || 'member');
+const deptToDisplay = (d) => (d ? d.charAt(0).toUpperCase() + d.slice(1) : 'Other');
+const deptToApi = (d) => (d || 'Other').toLowerCase();
+
+function statusBadgeVariant(status) {
+  if (status === 'Active') return 'soft';
+  if (status === 'Pending') return 'warn';
+  return 'neutral';
+}
+
+function TeamDirectoryInner() {
+  const { toast } = useToast();
+  const { user } = useAuth();
+
   const [people, setPeople] = useState([]);
   const [invites, setInvites] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -38,39 +83,28 @@ export default function TeamDirectory() {
   const [inviteDept, setInviteDept] = useState('Other');
   const [inviteMessage, setInviteMessage] = useState('');
   const [publicInvite, setPublicInvite] = useState(true);
-  const [toast, setToast] = useState('');
   const [confirm, setConfirm] = useState(null);
   const [showPermissions, setShowPermissions] = useState(false);
-  const [menuId, setMenuId] = useState(null);
-  // Step 3d: server-side validation errors, keyed by field name, so the
-  // invite form can show them on the offending input.
   const [fieldErrors, setFieldErrors] = useState({});
 
-  const notify = s => {
-    setToast(s);
-    setTimeout(() => setToast(''), 2800);
-  };
-
-  // Step 3b mapping: backend enums <-> the page's display strings.
-  const roleToDisplay = r => ({owner: 'Owner', admin: 'Admin', member: 'Member', viewer: 'Viewer'}[r] || r);
-  const roleToApi = r => ({Owner: 'owner', Admin: 'admin', Member: 'member', Viewer: 'viewer'}[r] || 'member');
-  const deptToDisplay = d => (d ? d.charAt(0).toUpperCase() + d.slice(1) : 'Other');
-  const deptToApi = d => (d || 'Other').toLowerCase();
-
-  const {user} = useAuth();
   const [orgId, setOrgId] = useState(null);
   const [orgName, setOrgName] = useState('');
-  const [teamStatus, setTeamStatus] = useState('loading'); // loading | ready | none | error
+  const [teamStatus, setTeamStatus] = useState('loading');
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState('');
 
-  // Step 3d item 7: the permission matrix is served by the API, so this
-  // page can never describe rules the backend does not enforce.
-  const manageActions = permissions?.actions ?? [];
-  const canManage = people.some(p => p.can_manage) || summary?.my_role === 'owner' || summary?.my_role === 'admin';
-  const canExport = manageActions.some(a => a.key === 'export_team' && a.roles.includes(summary?.my_role));
+  const notify = (msg, variant = 'default') => {
+    toast({ title: msg, variant });
+  };
 
-  const rowFromMember = m => ({
+  const manageActions = permissions?.actions ?? [];
+  const canManage =
+    people.some((p) => p.can_manage) || summary?.my_role === 'owner' || summary?.my_role === 'admin';
+  const canExport = manageActions.some(
+    (a) => a.key === 'export_team' && a.roles.includes(summary?.my_role)
+  );
+
+  const rowFromMember = (m) => ({
     id: m.user_id,
     name: m.display_name || (m.email || '').split('@')[0],
     email: m.email || '',
@@ -78,24 +112,31 @@ export default function TeamDirectory() {
     role: roleToDisplay(m.role),
     dept: m.department ? deptToDisplay(m.department) : 'Other',
     status: m.status === 'deactivated' ? 'Deactivated' : 'Active',
-    joined: m.joined_at ? new Date(m.joined_at).toLocaleDateString('en-US', {month: 'short', day: '2-digit', year: 'numeric'}) : '—',
+    joined: m.joined_at
+      ? new Date(m.joined_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' })
+      : '—',
     initial: m.avatar_initials || (m.display_name || m.email || '?').slice(0, 2).toUpperCase(),
     founder: m.is_founder,
     bio: m.bio || '',
     tasks: m.task_count ?? 0,
-    // Step 3d item 5: real last_active_at, no more '—'.
     active: m.last_active_at
-      ? new Date(m.last_active_at).toLocaleString('en-US', {month: 'short', day: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit'})
+      ? new Date(m.last_active_at).toLocaleString('en-US', {
+          month: 'short',
+          day: '2-digit',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit',
+        })
       : 'Never',
     public: m.is_public,
     linkedin: m.linkedin_url || null,
     canManage: m.can_manage,
-    isInvite: false
+    isInvite: false,
   });
 
-  const rowFromInvite = inv => ({
+  const rowFromInvite = (inv) => ({
     id: inv.id,
-    name: inv.email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, c => c.toUpperCase()),
+    name: inv.email.split('@')[0].replace(/[._-]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()),
     email: inv.email,
     title: inv.title || 'Team member',
     role: roleToDisplay(inv.role),
@@ -110,20 +151,19 @@ export default function TeamDirectory() {
     public: inv.is_public,
     linkedin: null,
     canManage: true,
-    isInvite: true
+    isInvite: true,
   });
 
-  // --- server-side filters (item 10) ---------------------------------------
   const apiQuery = () => {
     const q = {};
-    const apiRole = {Owner: 'owner', Admin: 'admin', Member: 'member', Viewer: 'viewer'}[role];
+    const apiRole = { Owner: 'owner', Admin: 'admin', Member: 'member', Viewer: 'viewer' }[role];
     if (apiRole) q.role = apiRole;
     if (status === 'Deactivated') q.status = 'deactivated';
     else if (status === 'Pending') q.status = 'invited';
     else if (status === 'Active') q.status = 'active';
     if (department !== 'All departments') q.department = deptToApi(department);
     if (query.trim()) q.q = query.trim();
-    q.sort = sort === 'Joined date' ? 'joined' : sort === 'Role' ? 'name' : 'name';
+    q.sort = sort === 'Joined date' ? 'joined' : 'name';
     return q;
   };
 
@@ -132,7 +172,7 @@ export default function TeamDirectory() {
     setActionError('');
     try {
       const orgs = await api.organizations.mine();
-      const startup = orgs.find(o => o.type === 'startup');
+      const startup = orgs.find((o) => o.type === 'startup');
       if (!startup) {
         setTeamStatus('none');
         return;
@@ -141,9 +181,13 @@ export default function TeamDirectory() {
       setOrgName(startup.name);
       const isManager = startup.my_role === 'owner' || startup.my_role === 'admin';
       const [page, pendingInvites, teamSummary] = await Promise.all([
-        api.organizations.members(startup.id, {...apiQuery(), status: status === 'All statuses' ? 'all' : apiQuery().status, limit: 100}),
+        api.organizations.members(startup.id, {
+          ...apiQuery(),
+          status: status === 'All statuses' ? 'all' : apiQuery().status,
+          limit: 100,
+        }),
         isManager ? api.organizations.invites(startup.id).catch(() => []) : Promise.resolve([]),
-        api.organizations.teamSummary(startup.id).catch(() => null)
+        api.organizations.teamSummary(startup.id).catch(() => null),
       ]);
       setPeople(page.items.map(rowFromMember));
       setTotal(page.total);
@@ -151,19 +195,24 @@ export default function TeamDirectory() {
       setSummary(teamSummary);
       setTeamStatus('ready');
     } catch (err) {
+      const msg = err instanceof ApiError ? err.message : 'Could not load the team.';
       setTeamStatus('error');
-      setActionError(err instanceof ApiError ? err.message : 'Could not load the team.');
-      notify(err instanceof ApiError ? err.message : 'Could not load the team.');
+      setActionError(msg);
+      notify(msg, 'warn');
     }
   };
 
-  // Permission matrix once per mount (it is static reference data).
   useEffect(() => {
     let alive = true;
-    api.organizations.permissions()
-      .then(m => { if (alive) setPermissions(m); })
-      .catch(() => { /* the page still works; the modal falls back below */ });
-    return () => { alive = false; };
+    api.organizations
+      .permissions()
+      .then((m) => {
+        if (alive) setPermissions(m);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
   }, []);
 
   useEffect(() => {
@@ -171,29 +220,24 @@ export default function TeamDirectory() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id]);
 
-  // Re-query the server when a filter/sort/search changes (item 10): the
-  // list is no longer filtered in the browser, so it keeps working past
-  // one page of results.
   useEffect(() => {
     if (!orgId) return;
-    const t = setTimeout(() => { loadTeam(); }, 250);
+    const t = setTimeout(() => {
+      loadTeam();
+    }, 250);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [query, role, status, department, sort]);
 
   const pending = invites.length;
-  const active = summary?.active_members ?? people.filter(p => p.status === 'Active').length;
+  const active = summary?.active_members ?? people.filter((p) => p.status === 'Active').length;
 
-  // Pending invites are shown alongside active members; both come from the
-  // API (members page + invites list), so nothing is invented client-side.
   const rows = useMemo(() => [...people, ...invites.map(rowFromInvite)], [people, invites]);
 
-  // Server filters already applied, so this only narrows the invite rows
-  // (which have no server-side equivalent in this step).
   const filtered = useMemo(
     () =>
-      rows.filter(p => {
-        if (!p.isInvite) return true; // already filtered by the API
+      rows.filter((p) => {
+        if (!p.isInvite) return true;
         return (
           (!query || `${p.name} ${p.email} ${p.title}`.toLowerCase().includes(query.toLowerCase())) &&
           (role === 'All roles' || p.role === role) &&
@@ -209,11 +253,12 @@ export default function TeamDirectory() {
     setActionError('');
     try {
       const row = await api.organizations.updateMember(orgId, userId, body);
-      setPeople(prev => prev.map(p => (p.id === userId ? rowFromMember(row) : p)));
+      setPeople((prev) => prev.map((p) => (p.id === userId ? rowFromMember(row) : p)));
       if (member && member.id === userId) setMember(rowFromMember(row));
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not update the member.');
-      notify(err instanceof ApiError ? err.message : 'Could not update the member.');
+      const msg = err instanceof ApiError ? err.message : 'Could not update the member.';
+      setActionError(msg);
+      notify(msg, 'warn');
       await loadTeam();
     }
   };
@@ -225,51 +270,52 @@ export default function TeamDirectory() {
     try {
       await api.organizations.updateMember(orgId, member.id, {
         title: member.title || null,
-        department: deptToApi(member.dept)
+        department: deptToApi(member.dept),
       });
       notify('Member details saved.');
       await loadTeam();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not save the member.');
-      notify(err instanceof ApiError ? err.message : 'Could not save the member.');
+      const msg = err instanceof ApiError ? err.message : 'Could not save the member.';
+      setActionError(msg);
+      notify(msg, 'warn');
     } finally {
       setBusy(false);
     }
   };
 
-  const inviteSubmit = async e => {
+  const inviteSubmit = async (e) => {
     e.preventDefault();
-    const list = [...new Set(emails.split(/[;,\n]+/).map(x => x.trim()).filter(Boolean))];
+    const list = [...new Set(emails.split(/[;,\n]+/).map((x) => x.trim()).filter(Boolean))];
     setFieldErrors({});
     if (!list.length) {
-      setFieldErrors({emails: 'Enter at least one email address.'});
+      setFieldErrors({ emails: 'Enter at least one email address.' });
       return;
     }
     if (list.length > 20) {
-      setFieldErrors({emails: 'Invite up to 20 people at a time.'});
+      setFieldErrors({ emails: 'Invite up to 20 people at a time.' });
       return;
     }
-    const existing = list.find(email => rows.some(p => (p.email || '').toLowerCase() === email.toLowerCase()));
+    const existing = list.find((email) =>
+      rows.some((p) => (p.email || '').toLowerCase() === email.toLowerCase())
+    );
     if (existing) {
-      setFieldErrors({emails: `${existing} is already on this team.`});
+      setFieldErrors({ emails: `${existing} is already on this team.` });
       return;
     }
     if (!orgId) {
-      notify('Create your startup organization first.');
+      notify('Create your startup organization first.', 'warn');
       return;
     }
     setBusy(true);
     try {
       for (const email of list) {
-        // Step 3d item 3: the API emails the accept link itself and returns
-        // the one-time token, so no clipboard fallback is needed any more.
         await api.organizations.createInvite(orgId, {
           email,
           role: roleToApi(inviteRole),
           title: inviteTitle || null,
           department: deptToApi(inviteDept),
           message: inviteMessage || null,
-          is_public: publicInvite
+          is_public: publicInvite,
         });
       }
       setEmails('');
@@ -279,84 +325,83 @@ export default function TeamDirectory() {
       await loadTeam();
     } catch (err) {
       if (err instanceof ApiError && err.status === 422 && Array.isArray(err.details)) {
-        // Show server validation errors on the field the API named.
         const mapped = {};
         for (const d of err.details) {
           const field = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : null;
           if (field) mapped[field === 'email' ? 'emails' : field] = d.msg || 'Invalid value';
         }
         setFieldErrors(mapped);
-        if (!Object.keys(mapped).length) notify(err.message);
+        if (!Object.keys(mapped).length) notify(err.message, 'warn');
       } else {
-        notify(err instanceof ApiError ? err.message : 'Could not create the invite.');
+        notify(err instanceof ApiError ? err.message : 'Could not create the invite.', 'warn');
       }
     } finally {
       setBusy(false);
     }
   };
 
-  const resendInvite = async inviteId => {
+  const resendInvite = async (inviteId) => {
     setBusy(true);
     setActionError('');
     try {
       await api.organizations.resendInvite(orgId, inviteId);
       notify('Invite resent with a fresh link.');
-      setMenuId(null);
       await loadTeam();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not resend the invite.');
-      notify(err instanceof ApiError ? err.message : 'Could not resend the invite.');
+      const msg = err instanceof ApiError ? err.message : 'Could not resend the invite.';
+      setActionError(msg);
+      notify(msg, 'warn');
     } finally {
       setBusy(false);
     }
   };
 
-  const revokeInvite = async inviteId => {
+  const revokeInvite = async (inviteId) => {
     setBusy(true);
     setActionError('');
     try {
       await api.organizations.revokeInvite(orgId, inviteId);
       notify('Invite revoked.');
-      setMenuId(null);
       setMember(null);
       await loadTeam();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not revoke the invite.');
-      notify(err instanceof ApiError ? err.message : 'Could not revoke the invite.');
+      const msg = err instanceof ApiError ? err.message : 'Could not revoke the invite.';
+      setActionError(msg);
+      notify(msg, 'warn');
     } finally {
       setBusy(false);
     }
   };
 
-  const deactivateMember = async userId => {
+  const deactivateMember = async (userId) => {
     setBusy(true);
     setActionError('');
     try {
       await api.organizations.deactivateMember(orgId, userId);
       notify('Member access deactivated.');
-      setMenuId(null);
       setMember(null);
       await loadTeam();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not deactivate the member.');
-      notify(err instanceof ApiError ? err.message : 'Could not deactivate the member.');
+      const msg = err instanceof ApiError ? err.message : 'Could not deactivate the member.';
+      setActionError(msg);
+      notify(msg, 'warn');
     } finally {
       setBusy(false);
     }
   };
 
-  const reactivateMember = async userId => {
+  const reactivateMember = async (userId) => {
     setBusy(true);
     setActionError('');
     try {
       await api.organizations.reactivateMember(orgId, userId);
       notify('Member reactivated.');
-      setMenuId(null);
       setMember(null);
       await loadTeam();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not reactivate the member.');
-      notify(err instanceof ApiError ? err.message : 'Could not reactivate the member.');
+      const msg = err instanceof ApiError ? err.message : 'Could not reactivate the member.';
+      setActionError(msg);
+      notify(msg, 'warn');
     } finally {
       setBusy(false);
     }
@@ -365,923 +410,1011 @@ export default function TeamDirectory() {
   const changeRole = async (id, newRole) => {
     if (!orgId) return;
     if (newRole === 'Owner') {
-      // The API refuses role=owner on purpose (422 OWNER_VIA_TRANSFER_ONLY):
-      // ownership only moves through transfer, which also demotes the
-      // outgoing owner. Say that instead of firing a doomed request.
       notify('To make someone an owner, use transfer ownership.');
       return;
     }
     setActionError('');
     const prev = people;
-    setPeople(people.map(p => (p.id === id ? {...p, role: newRole} : p)));
-    if (member && member.id === id) setMember({...member, role: newRole});
+    setPeople(people.map((p) => (p.id === id ? { ...p, role: newRole } : p)));
+    if (member && member.id === id) setMember({ ...member, role: newRole });
     try {
-      await api.organizations.updateMember(orgId, id, {role: roleToApi(newRole)});
+      await api.organizations.updateMember(orgId, id, { role: roleToApi(newRole) });
       notify('Access role updated.');
       await loadTeam();
     } catch (err) {
       setPeople(prev);
-      if (member && member.id === id) setMember({...member, role: member.role});
-      setActionError(err instanceof ApiError ? err.message : 'Could not update the role.');
-      notify(err instanceof ApiError ? err.message : 'Could not update the role.');
+      if (member && member.id === id) setMember({ ...member, role: member.role });
+      const msg = err instanceof ApiError ? err.message : 'Could not update the role.';
+      setActionError(msg);
+      notify(msg, 'warn');
     }
   };
 
-  const remove = async id => {
-    const p = rows.find(x => x.id === id);
+  const remove = async (id) => {
+    const p = rows.find((x) => x.id === id);
     setBusy(true);
     setActionError('');
     try {
       if (p?.isInvite) await api.organizations.revokeInvite(orgId, id);
       else await api.organizations.removeMember(orgId, id);
-      setSelected(selected.filter(x => x !== id));
+      setSelected(selected.filter((x) => x !== id));
       setConfirm(null);
       setMember(null);
       notify(`${p?.name} removed from the team.`);
       await loadTeam();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not remove from the team.');
-      notify(err instanceof ApiError ? err.message : 'Could not remove from the team.');
+      const msg = err instanceof ApiError ? err.message : 'Could not remove from the team.';
+      setActionError(msg);
+      notify(msg, 'warn');
     } finally {
       setBusy(false);
     }
   };
 
-  // Step 3d item 4: one request, all-or-nothing.
-  const bulkAction = async action => {
+  const bulkAction = async (action) => {
     if (!orgId || !selected.length) return;
     setBusy(true);
     setActionError('');
     try {
       const res = await api.organizations.bulkMemberAction(orgId, {
         action,
-        user_ids: selected
+        user_ids: selected,
       });
       setSelected([]);
       setConfirm(null);
       notify(`${res.affected} member(s) updated.`);
       await loadTeam();
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not apply the change.');
-      notify(err instanceof ApiError ? err.message : 'Could not apply the change.');
+      const msg = err instanceof ApiError ? err.message : 'Could not apply the change.';
+      setActionError(msg);
+      notify(msg, 'warn');
     } finally {
       setBusy(false);
     }
   };
 
-  // Step 3d item 9: server-built CSV covering the whole team.
   const exportCsv = async () => {
     if (!orgId) return;
     setActionError('');
     try {
       const csv = await api.organizations.exportMembersCsv(orgId);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([csv], {type: 'text/csv'}));
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
       a.download = 'team.csv';
       a.click();
       URL.revokeObjectURL(a.href);
       notify('Team list exported as CSV.');
     } catch (err) {
-      setActionError(err instanceof ApiError ? err.message : 'Could not export the team.');
-      notify(err instanceof ApiError ? err.message : 'Could not export the team.');
+      const msg = err instanceof ApiError ? err.message : 'Could not export the team.';
+      setActionError(msg);
+      notify(msg, 'warn');
     }
   };
 
-  const toggleSelected = id => setSelected(selected.includes(id) ? selected.filter(x => x !== id) : [...selected, id]);
-  // Only rows the caller may act on are selectable (pending invites have
-  // their own resend/revoke path).
-  const selectable = filtered.filter(x => !x.isInvite && x.canManage);
+  const toggleSelected = (id) =>
+    setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const selectable = filtered.filter((x) => !x.isInvite && x.canManage);
   const selectAll = () =>
-    setSelected(selected.length === selectable.length ? [] : selectable.map(x => x.id));
+    setSelected(selected.length === selectable.length ? [] : selectable.map((x) => x.id));
 
-  const statusBadge = s => <StatusBadge status={s} />;
+  const actionItemsFor = (p) => {
+    const items = [
+      { id: 'view', label: 'View profile', icon: 'info', onSelect: () => setMember(p) },
+    ];
+    if (p.status === 'Pending') {
+      items.push(
+        { id: 'resend', label: 'Resend invite', icon: 'next', onSelect: () => resendInvite(p.id) },
+        { id: 'revoke', label: 'Revoke invite', icon: 'close', onSelect: () => revokeInvite(p.id) }
+      );
+    }
+    if (!p.isInvite && p.canManage) {
+      items.push({ id: 'edit', label: 'Edit title & department', icon: 'edit', onSelect: () => setMember(p) });
+      if (p.status !== 'Deactivated') {
+        items.push({
+          id: 'deactivate',
+          label: 'Deactivate access',
+          icon: 'warning',
+          onSelect: () => deactivateMember(p.id),
+        });
+      } else {
+        items.push({
+          id: 'reactivate',
+          label: 'Reactivate access',
+          icon: 'done',
+          onSelect: () => reactivateMember(p.id),
+        });
+      }
+    }
+    if (p.canManage || p.isInvite) {
+      items.push({
+        id: 'remove',
+        label: 'Remove from team',
+        icon: 'delete',
+        separatorBefore: true,
+        onSelect: () => setConfirm(p),
+      });
+    }
+    return items;
+  };
 
-  const actionMenu = p => (
-    <div className="relative">
-      <button
-        type="button"
-        onClick={() => setMenuId(menuId === p.id ? null : p.id)}
-        aria-label={`Actions for ${p.name}`}
-        className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[#F4F1EA]"
-      >
-        <MoreHorizontal size={18} />
-      </button>
-      {menuId === p.id && (
-        <div className="absolute right-0 top-9 z-10 w-48 rounded-xl border border-[#E5E1D8] bg-white p-1.5 shadow-lg">
-          {[
-            ['View profile', () => { setMember(p); setMenuId(null); }],
-            ...(p.status === 'Pending'
-              ? [
-                  ['Resend invite', () => { resendInvite(p.id); setMenuId(null); }],
-                  ['Revoke invite', () => { revokeInvite(p.id); setMenuId(null); }]
-                ]
-              : []),
-            ...(!p.isInvite && p.canManage
-              ? [
-                  ['Edit title & department', () => { setMember(p); setMenuId(null); }],
-                  ['Change access role', () => { setMember(p); setMenuId(null); }],
-                  ...(p.status !== 'Deactivated'
-                    ? [['Deactivate access', () => { deactivateMember(p.id); setMenuId(null); }]]
-                    : [['Reactivate access', () => { reactivateMember(p.id); setMenuId(null); }]])
-                ]
-              : []),
-            ...(p.canManage || p.isInvite
-              ? [['Remove from team', () => { setConfirm(p); setMenuId(null); }]]
-              : [])
-          ].map(([label, fn]) => (
-            <button
-              type="button"
-              key={label}
-              onClick={fn}
-              className={`block w-full rounded-lg px-3 py-2 text-left text-xs hover:bg-[#FAF8F4] ${label === 'Remove from team' ? 'text-[#B42318]' : ''}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-
-  const memberCard = p => (
-    <article key={p.id} className="rounded-xl border border-[#E5E1D8] bg-white p-4 transition hover:border-[#B8955A]">
-      <div className="flex items-start gap-3">
-        <button type="button" onClick={() => setMember(p)} className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#F3EBDD] text-sm font-semibold text-ink">
-          {p.initial}
-        </button>
-        <div className="min-w-0 flex-1">
-          <button type="button" onClick={() => setMember(p)} className="text-left text-sm font-semibold hover:underline">
-            {p.name}
-          </button>
-          {p.founder && <span className="ml-2 rounded-full bg-[#F3EBDD] px-2 py-0.5 text-[10px] font-semibold text-[#806236]">Founder</span>}
-          <p className="mt-0.5 text-xs text-[#4A5568]">{p.title}</p>
-          <p className="mt-1 truncate text-xs text-[#4A5568]">{p.email}</p>
-        </div>
-        {actionMenu(p)}
-      </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        <span className="rounded-full bg-[#F3F4F6] px-2.5 py-1 text-[11px]">{p.role}</span>
-        <span className="rounded-full bg-[#F3F4F6] px-2.5 py-1 text-[11px]">{p.dept}</span>
-        {statusBadge(p.status)}
-      </div>
-      <p className="mt-3 line-clamp-2 min-h-10 text-xs leading-5 text-[#4A5568]">
-        {p.bio || 'Invitation sent. Their profile will appear when they join.'}
-      </p>
-      <div className="mt-3 flex items-center justify-between border-t border-[#E5E1D8] pt-3">
-        {/* Step 3d item 14: direct messages are Step 11. Disabled with a
-            clear label rather than a toast that pretends to work. */}
+  const actionMenu = (p) => (
+    <DropdownMenu
+      trigger={
         <button
           type="button"
-          disabled
-          title="Direct messages arrive in Step 11"
-          className="cursor-not-allowed text-xs font-semibold text-[#A0A7B4]"
+          aria-label={`Actions for ${p.name}`}
+          className="fm-btn fm-btn--ghost fm-btn--icon"
+          style={{ minHeight: 36, width: 36 }}
         >
-          Message <span className="ml-1 rounded bg-[#F3F4F6] px-1 py-0.5 text-[9px] font-medium text-[#7B8CA3]">Soon</span>
+          <Icon name="more" size={16} />
         </button>
-        <button type="button" onClick={() => setMember(p)} className="text-xs text-[#4A5568]">
-          View details <ArrowRight className="inline" size={13} />
-        </button>
-      </div>
-    </article>
+      }
+      items={actionItemsFor(p)}
+    />
   );
 
+  const countDenominator =
+    status === 'Active' || status === 'Deactivated'
+      ? total
+      : status === 'Pending'
+      ? pending
+      : total + pending;
+
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#0F1B2D]">
-      <a href="#team-main" className="sr-only focus:not-sr-only">
-        Skip to content
-      </a>
-
-      {/* Shared Startup Sidebar */}
-      <StartupSidebar
-        active="Team"
-        compact={compact}
-        setCompact={setCompact}
-        mobileOpen={mobile}
-        setMobileOpen={setMobile}
-        onAction={notify}
-      />
-
-      {/* Header */}
-      <header className={`sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-[#E5E1D8] bg-[#FAF8F4]/95 px-4 backdrop-blur transition-[margin] duration-200 sm:px-7 ${compact ? 'lg:ml-[76px]' : 'lg:ml-[240px]'}`}>
-        <div className="flex items-center gap-3">
-          <button type="button" className="lg:hidden" onClick={() => setMobile(!mobile)} aria-label="Open menu">
-            {mobile ? <X size={20} /> : <Menu size={20} />}
-          </button>
-          <Link href="/startup/dashboard" className="text-sm font-semibold sm:hidden">
-            ← Dashboard
-          </Link>
-          <div className="relative hidden sm:block">
-            <Search className="absolute left-3 top-2.5 text-[#A0A7B4]" size={17} />
-            <input aria-label="Search workspace" placeholder="Search anything…" className="h-10 w-64 rounded-lg border border-[#E5E1D8] bg-white pl-9 text-sm" />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          {/* Notifications are Step 11/14; the bell is inert by design and
-              the unread dot is gone rather than implying unread items. */}
-          <button
-            type="button"
-            disabled
-            title="Notifications arrive in a later step"
-            aria-label="Notifications (not available yet)"
-            className="relative ml-auto grid h-10 w-10 cursor-not-allowed place-items-center text-[#A0A7B4]"
-          >
-            <Bell size={19} />
-          </button>
-          <Link href="/startup/user-profile" className="ml-3 flex items-center gap-2 rounded-lg p-1.5">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-ink text-xs font-semibold text-white">
-              {(user?.display_name || user?.email || '?').slice(0, 2).toUpperCase()}
-            </span>
-            <span className="hidden text-xs sm:block">{user?.display_name || user?.email || 'Your account'}</span>
-            <ChevronDown size={14} />
-          </Link>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main id="team-main" className={`mx-auto max-w-[1440px] px-4 pb-24 pt-7 transition-[margin] duration-200 sm:px-7 lg:px-8 ${compact ? 'lg:ml-[76px]' : 'lg:ml-[240px]'}`}>
-        {teamStatus === 'loading' && (
-          <div className="flex items-center gap-3 rounded-xl border border-[#E5E1D8] bg-white p-6 text-sm text-[#4A5568]">
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink/30 border-t-ink" />
-            Loading your team…
-          </div>
-        )}
-        {teamStatus === 'error' && (
-          <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700" role="alert">
-            {actionError || 'Could not load the team.'}{' '}
-            <button type="button" onClick={loadTeam} className="font-semibold underline">Retry</button>
-          </div>
-        )}
-        {teamStatus === 'none' && (
-          <NoStartupOrg title="No startup team found" />
-        )}
-        {teamStatus === 'ready' && (
+    <AppShell role="startup" userName={user?.display_name} userAvatarUrl={user?.avatar_url}>
+      {teamStatus === 'loading' ? (
+        <TeamDirectorySkeleton />
+      ) : teamStatus === 'none' ? (
+        <NoStartupOrg title="No startup team found" />
+      ) : teamStatus === 'error' ? (
         <>
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-sm text-[#4A5568]">
-              {orgName || 'Your startup'} <span className="mx-2 text-[#B8955A]">·</span> Workspace
-            </p>
-            <h1 className="serif mt-1 text-[30px] font-semibold">Team</h1>
-            <p className="mt-1 text-sm text-[#4A5568]">Manage who can access your startup workspace.</p>
-          </div>
-          <div className="flex gap-2">
-            {canExport && (
-              <Button secondary onClick={exportCsv} disabled={busy}>
-                <Download size={16} /> Export list
+          <PageHeader
+            breadcrumbs={[{ label: orgName ? `${orgName} · Workspace` : 'Startup Workspace' }]}
+            title="Team"
+            subtitle="Manage who can access your startup workspace."
+          />
+          <Card variant="warn" role="alert">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}>
+              <div>
+                <h2 className="fm-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                  Could not load the team
+                </h2>
+                <p style={{ margin: '4px 0 0', fontSize: 14 }}>{actionError || 'Please try again.'}</p>
+              </div>
+              <Button variant="dark" onClick={loadTeam}>
+                Retry
               </Button>
-            )}
-            {canManage && (
-              <Button onClick={() => setInvite(true)}>
-                <Plus size={17} /> Invite member
-              </Button>
-            )}
-          </div>
-        </div>
+            </div>
+          </Card>
+        </>
+      ) : (
+        <>
+          <PageHeader
+            breadcrumbs={[{ label: `${orgName || 'Your startup'} · Workspace` }]}
+            title="Team"
+            subtitle="Manage who can access your startup workspace."
+            actions={
+              <>
+                {canExport && (
+                  <Button variant="ghost" onClick={exportCsv} disabled={busy}>
+                    <Icon name="download" size={16} />
+                    Export list
+                  </Button>
+                )}
+                {canManage && (
+                  <Button variant="dark" onClick={() => setInvite(true)}>
+                    <Icon name="add" size={16} />
+                    Invite member
+                  </Button>
+                )}
+              </>
+            }
+          />
 
-        {/* Counter cards */}
-        <div className="mb-5 grid grid-cols-3 overflow-hidden rounded-xl border border-[#E5E1D8] bg-white">
-          <div className="p-4 sm:px-6">
-            <p className="text-xs text-[#4A5568]">Members</p>
-            <b className="serif mt-1 block text-2xl">
-              {active} <small className="font-sans text-xs font-normal text-[#4A5568]">active</small>
-            </b>
+          {/* Row 1: 3 Stat Cards */}
+          <div className="fm-row">
+            <div style={{ flex: '1 1 220px' }}>
+              <StatCard label="Members" icon="team" value={active} hint="Active workspace members" />
+            </div>
+            <div style={{ flex: '1 1 220px' }}>
+              <StatCard
+                label="Pending invites"
+                icon="requests"
+                value={pending}
+                hint={pending > 0 ? 'Awaiting response' : 'No outstanding invites'}
+              />
+            </div>
+            <div style={{ flex: '1 1 220px' }}>
+              <StatCard
+                label="Open roles"
+                icon="hiring"
+                value={summary?.open_jobs_count ?? undefined}
+                actionLabel="View hiring"
+                actionHref="/startup/hiring"
+              />
+            </div>
           </div>
-          <div className="border-l border-[#E5E1D8] p-4 sm:px-6">
-            <p className="text-xs text-[#4A5568]">Pending invites</p>
-            <b className="serif mt-1 block text-2xl">
-              {pending} <small className="font-sans text-xs font-normal text-[#8A5700]">awaiting response</small>
-            </b>
-          </div>
-          <div className="border-l border-[#E5E1D8] p-4 sm:px-6">
-            <p className="text-xs text-[#4A5568]">Open roles</p>
-            {/* Step 3d item 6: the API returns null until Step 7a has jobs.
-                An empty state, never a hard-coded number. */}
-            {summary?.open_jobs_count == null ? (
-              <p className="serif mt-1 text-sm text-[#7B8CA3]">
-                Not tracked yet
-                <Link href="/startup/hiring" className="ml-1 font-sans text-xs font-semibold text-[#9A7A45]">View hiring</Link>
-              </p>
-            ) : (
-              <b className="serif mt-1 block text-2xl">
-                {summary.open_jobs_count}{' '}
-                <Link href="/startup/hiring" className="font-sans text-xs font-semibold text-[#9A7A45]">View hiring</Link>
-              </b>
-            )}
-          </div>
-        </div>
 
-        <div className="grid items-start gap-5 xl:grid-cols-3">
-          <div className="min-w-0 xl:col-span-2">
-            <section className="mb-4 rounded-xl border border-[#E5E1D8] bg-white p-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="relative min-w-[200px] flex-1">
-                  <Search size={16} className="absolute left-3 top-3 text-[#A0A7B4]" />
-                  <input
+          {/* Row 2: Main List (1.5) + Right Rail (1) */}
+          <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+            <div style={{ flex: '1.5 1 560px', display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+              {/* Filter Bar */}
+              <Card>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                  <SearchPill
                     value={query}
-                    onChange={e => setQuery(e.target.value)}
+                    onChange={(e) => setQuery(e.target.value)}
                     placeholder="Search name, email or role…"
-                    className="h-10 w-full rounded-lg border border-[#E5E1D8] pl-9 text-sm outline-none focus:border-[#B8955A]"
+                    label="Search team members"
+                    style={{ flex: '1 1 220px' }}
                   />
-                </div>
-                <select aria-label="Filter by role" value={role} onChange={e => setRole(e.target.value)} className="h-10 rounded-lg border border-[#E5E1D8] bg-white px-2 text-xs">
-                  <option>All roles</option>
-                  {['Owner', 'Admin', 'Member', 'Viewer'].map(x => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <select aria-label="Filter by status" value={status} onChange={e => setStatus(e.target.value)} className="h-10 rounded-lg border border-[#E5E1D8] bg-white px-2 text-xs">
-                  <option>All statuses</option>
-                  {['Active', 'Pending', 'Deactivated'].map(x => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <select aria-label="Filter by department" value={department} onChange={e => setDepartment(e.target.value)} className="hidden h-10 rounded-lg border border-[#E5E1D8] bg-white px-2 text-xs md:block">
-                  <option>All departments</option>
-                  {depts.map(x => (
-                    <option key={x}>{x}</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => setView(view === 'Table' ? 'Cards' : 'Table')}
-                  aria-label={view === 'Table' ? 'Show card view' : 'Show table view'}
-                  className="grid h-10 w-10 place-items-center rounded-lg border border-[#E5E1D8]"
-                >
-                  {view === 'Table' ? <Grid2X2 size={17} /> : <List size={17} />}
-                </button>
-              </div>
-              <div className="mt-3 flex items-center justify-between">
-                <span className="text-xs text-[#4A5568]">
-                  Showing {filtered.length} of {status === 'Active' || status === 'Deactivated' ? total : status === 'Pending' ? pending : total + pending} people
-                </span>
-                <label className="flex items-center gap-2 text-xs text-[#4A5568]">
-                  Sort by
-                  <select value={sort} onChange={e => setSort(e.target.value)} className="rounded border-0 bg-transparent font-semibold text-ink">
-                    <option>Name</option>
-                    <option>Role</option>
-                    <option>Joined date</option>
-                  </select>
-                </label>
-              </div>
-            </section>
-
-            {/* Step 3d: server refusals (last owner, role hierarchy, wrong
-                org) surface verbatim so the page never claims success. */}
-            {actionError && teamStatus === 'ready' && (
-              <div className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-red-700" role="alert">
-                {actionError}
-              </div>
-            )}
-
-            {selected.length > 0 && (
-              <div className="mb-3 flex flex-wrap items-center gap-3 rounded-lg border border-[#DCC8A4] bg-[#F3EBDD] p-3 text-sm">
-                <b>{selected.length} selected</b>
-                {/* Step 3d item 4: bulk role changes are not part of this
-                    step's API (deactivate/reactivate/remove only), so the
-                    dead "Change role" control is removed rather than faked. */}
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => bulkAction('deactivate')}
-                  className="text-xs font-semibold text-[#806236] disabled:opacity-60"
-                >
-                  Deactivate
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirm({bulk: true, name: `${selected.length} selected members`})}
-                  className="text-xs font-semibold text-[#B42318]"
-                >
-                  Remove
-                </button>
-                <button type="button" onClick={() => setSelected([])} className="ml-auto">
-                  <X size={16} />
-                </button>
-              </div>
-            )}
-
-            {filtered.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-[#E5E1D8] bg-white p-12 text-center">
-                <Users className="mx-auto mb-3 text-[#A0A7B4]" />
-                <h2 className="font-semibold">No members match your filters.</h2>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setQuery('');
-                    setRole('All roles');
-                    setStatus('All statuses');
-                    setDepartment('All departments');
-                  }}
-                  className="mt-2 text-sm font-semibold text-[#9A7A45]"
-                >
-                  Clear filters
-                </button>
-              </div>
-            ) : view === 'Cards' ? (
-              <div className="grid gap-3 md:grid-cols-2">{filtered.map(memberCard)}</div>
-            ) : (
-              <div className="overflow-x-auto rounded-xl border border-[#E5E1D8] bg-white">
-                <table className="w-full min-w-[860px] border-collapse text-left">
-                  <thead className="border-b border-[#E5E1D8] bg-[#FAF8F4]">
-                    <tr className="text-[11px] font-semibold uppercase tracking-wide text-[#4A5568]">
-                      <th className="w-10 px-3 py-3">
-                        <input
-                          type="checkbox"
-                          checked={selected.length === selectable.length && selectable.length > 0}
-                          onChange={selectAll}
-                          aria-label="Select all members"
-                          className="accent-ink"
-                        />
-                      </th>
-                      <th scope="col" className="px-3 py-3">Member</th>
-                      <th scope="col" className="px-3 py-3">Title</th>
-                      <th scope="col" className="px-3 py-3">Access role</th>
-                      <th scope="col" className="px-3 py-3">Department</th>
-                      <th scope="col" className="px-3 py-3">Status</th>
-                      <th scope="col" className="px-3 py-3">Joined</th>
-                      <th scope="col" className="px-3 py-3">Public</th>
-                      <th scope="col" className="px-2 py-3" />
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#E5E1D8]">
-                    {filtered.map(p => (
-                      <tr key={p.id} className={`h-16 transition hover:bg-[#F4F1EA] ${selected.includes(p.id) ? 'bg-[#F3EBDD]' : ''}`}>
-                        <td className="px-3">
-                          <input
-                            type="checkbox"
-                            checked={selected.includes(p.id)}
-                            onChange={() => toggleSelected(p.id)}
-                            aria-label={`Select ${p.name}`}
-                            className="accent-ink"
-                          />
-                        </td>
-                        <td className="px-3">
-                          <button type="button" onClick={() => setMember(p)} className="flex items-center gap-2.5 text-left">
-                            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#F3EBDD] text-[11px] font-semibold">
-                              {p.initial}
-                            </span>
-                            <span>
-                              <b className="block whitespace-nowrap text-xs">
-                                {p.name}
-                                {p.founder && <span className="ml-1 rounded-full bg-[#F3EBDD] px-1.5 py-0.5 text-[9px] font-semibold text-[#806236]">Founder</span>}
-                              </b>
-                              <small className="text-[10px] text-[#4A5568]">{p.email}</small>
-                            </span>
-                          </button>
-                        </td>
-                        <td className="px-3 text-xs">{p.title}</td>
-                        <td className="px-3">
-                          {p.role === 'Owner' ? (
-                            <span className="rounded-full bg-[#F3EBDD] px-2 py-1 text-[10px] font-semibold text-[#806236]">Owner</span>
-                          ) : (
-                            <select
-                              aria-label={`Access role for ${p.name}`}
-                              value={p.role}
-                              disabled={!p.canManage || busy}
-                              title={p.canManage ? undefined : 'Only owners and admins can change access'}
-                              onChange={e => changeRole(p.id, e.target.value)}
-                              className="rounded-lg border border-[#E5E1D8] bg-white px-2 py-1.5 text-[11px] disabled:opacity-60"
-                            >
-                              {['Admin', 'Member', 'Viewer'].map(x => (
-                                <option key={x}>{x}</option>
-                              ))}
-                            </select>
-                          )}
-                        </td>
-                        <td className="px-3">
-                          <span className="rounded-full bg-[#F3F4F6] px-2 py-1 text-[10px]">{p.dept}</span>
-                        </td>
-                        <td className="px-3">{statusBadge(p.status)}</td>
-                        <td className="whitespace-nowrap px-3 text-[10px] text-[#4A5568]">{p.joined}</td>
-                        <td className="px-3">
-                          <input
-                            aria-label={`Show ${p.name} on public profile`}
-                            type="checkbox"
-                            checked={p.public}
-                            disabled={!p.canManage || p.isInvite || busy}
-                            onChange={() => patchMember(p.id, {is_public: !p.public})}
-                            className="h-4 w-4 accent-ink disabled:opacity-50"
-                          />
-                        </td>
-                        <td className="px-2">{actionMenu(p)}</td>
-                      </tr>
+                  <select
+                    aria-label="Filter by role"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                    className="fm-chip"
+                    style={{ minHeight: 44 }}
+                  >
+                    <option>All roles</option>
+                    {['Owner', 'Admin', 'Member', 'Viewer'].map((x) => (
+                      <option key={x}>{x}</option>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </div>
+                  </select>
+                  <select
+                    aria-label="Filter by department"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    className="fm-chip"
+                    style={{ minHeight: 44 }}
+                  >
+                    <option>All departments</option>
+                    {depts.map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                  </select>
+                  <Button
+                    variant="ghost"
+                    iconOnly
+                    aria-label={view === 'Table' ? 'Show card view' : 'Show table view'}
+                    onClick={() => setView(view === 'Table' ? 'Cards' : 'Table')}
+                  >
+                    <Icon name={view === 'Table' ? 'dashboard' : 'tasks'} size={18} />
+                  </Button>
+                </div>
 
-          {/* Right sidebar */}
-          <aside className="space-y-5">
-            <section className="rounded-xl border border-[#E5E1D8] bg-white p-5">
-              <h2 className="serif text-xl font-semibold">Roles at a glance</h2>
-              <div className="mt-4 space-y-4">
-                {/* Step 3d item 7: descriptions come from the API's matrix,
-                    so this text cannot drift from the enforced rules. */}
-                {(permissions?.roles ?? ['owner', 'admin', 'member', 'viewer']).map(r => (
-                  <div key={r}>
-                    <p className="text-sm font-semibold">{roleToDisplay(r)}</p>
-                    <p className="mt-0.5 text-xs leading-5 text-[#4A5568]">
-                      {(permissions?.actions ?? [])
-                        .filter(a => a.roles.includes(r))
-                        .map(a => a.label)
-                        .join(' · ') || 'Read-only access.'}
-                    </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginTop: 14 }}>
+                  <FilterChips
+                    options={STATUS_CHIPS}
+                    value={status}
+                    onChange={setStatus}
+                    ariaLabel="Filter by status"
+                  />
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12, fontSize: 12, color: 'var(--fm-muted)' }}>
+                    {countDenominator > 0 && (
+                      <span>
+                        Showing {filtered.length} of {countDenominator}
+                      </span>
+                    )}
+                    <label style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                      <span>Sort by</span>
+                      <select
+                        value={sort}
+                        onChange={(e) => setSort(e.target.value)}
+                        style={{
+                          border: 0,
+                          background: 'transparent',
+                          fontWeight: 600,
+                          color: 'var(--fm-ink)',
+                          cursor: 'pointer',
+                        }}
+                      >
+                        <option>Name</option>
+                        <option>Role</option>
+                        <option>Joined date</option>
+                      </select>
+                    </label>
                   </div>
-                ))}
-              </div>
-              <button type="button" onClick={() => setShowPermissions(true)} className="mt-4 text-xs font-semibold text-[#9A7A45]">
-                See full permissions <ArrowRight className="inline" size={14} />
-              </button>
-            </section>
+                </div>
+              </Card>
 
-            <section className="rounded-xl border border-[#E5E1D8] bg-white p-5">
-              <div className="mb-3 flex items-center justify-between">
-                <h2 className="serif text-xl font-semibold">Pending invites</h2>
-                <span className="rounded-full bg-[#FFF3D6] px-2 py-1 text-[10px] font-semibold text-[#8A5700]">{pending}</span>
-              </div>
-              {invites.length ? (
-                invites.map(inv => (
-                  <div key={inv.id} className="border-t border-[#E5E1D8] py-3">
-                    <p className="truncate text-xs font-semibold">{inv.email}</p>
-                    <p className="mt-1 text-[11px] text-[#4A5568]">
-                      {roleToDisplay(inv.role)} · expires{' '}
-                      {new Date(inv.expires_at).toLocaleDateString('en-US', {month: 'short', day: '2-digit'})}
-                    </p>
-                    <div className="mt-2 flex gap-3">
+              {actionError && teamStatus === 'ready' && (
+                <Banner>{actionError}</Banner>
+              )}
+
+              {selected.length > 0 && (
+                <Banner
+                  action={
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Button variant="sm" disabled={busy} onClick={() => bulkAction('deactivate')}>
+                        Deactivate
+                      </Button>
+                      <Button
+                        variant="sm"
+                        onClick={() => setConfirm({ bulk: true, name: `${selected.length} selected members` })}
+                      >
+                        Remove
+                      </Button>
                       <button
                         type="button"
-                        disabled={busy}
-                        onClick={() => resendInvite(inv.id)}
-                        className="text-[11px] font-semibold text-[#9A7A45] disabled:opacity-60"
+                        onClick={() => setSelected([])}
+                        aria-label="Clear selection"
+                        style={{ background: 'none', border: 0, cursor: 'pointer', padding: 4 }}
                       >
-                        Resend
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => revokeInvite(inv.id)}
-                        className="text-[11px] text-[#B42318] disabled:opacity-60"
-                      >
-                        Revoke
+                        <Icon name="close" size={16} />
                       </button>
                     </div>
-                  </div>
-                ))
+                  }
+                >
+                  <strong>{selected.length} selected</strong>
+                </Banner>
+              )}
+
+              {filtered.length === 0 ? (
+                <EmptyState
+                  icon="team"
+                  title={
+                    query || role !== 'All roles' || status !== 'All statuses' || department !== 'All departments'
+                      ? 'No members match your filters'
+                      : 'No team members yet'
+                  }
+                  description={
+                    query || role !== 'All roles' || status !== 'All statuses' || department !== 'All departments'
+                      ? 'Clear your active filters to see everyone in your workspace.'
+                      : 'Invite your co-founders and teammates to collaborate here.'
+                  }
+                  actionLabel={
+                    query || role !== 'All roles' || status !== 'All statuses' || department !== 'All departments'
+                      ? 'Clear filters'
+                      : canManage
+                      ? 'Invite member'
+                      : undefined
+                  }
+                  onAction={() => {
+                    if (query || role !== 'All roles' || status !== 'All statuses' || department !== 'All departments') {
+                      setQuery('');
+                      setRole('All roles');
+                      setStatus('All statuses');
+                      setDepartment('All departments');
+                    } else if (canManage) {
+                      setInvite(true);
+                    }
+                  }}
+                />
+              ) : view === 'Cards' ? (
+                <div className="fm-row">
+                  {filtered.map((p) => (
+                    <Card key={p.id} style={{ flex: '1 1 280px', display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                        <button
+                          type="button"
+                          onClick={() => setMember(p)}
+                          aria-label={`Open ${p.name} details`}
+                          style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer' }}
+                        >
+                          <Avatar name={p.name} size={46} />
+                        </button>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() => setMember(p)}
+                              style={{ background: 'none', border: 0, padding: 0, fontWeight: 600, cursor: 'pointer', textAlign: 'left' }}
+                            >
+                              {p.name}
+                            </button>
+                            {p.founder && <Badge variant="soft">Founder</Badge>}
+                          </div>
+                          <div style={{ fontSize: 12, color: 'var(--fm-muted)', marginTop: 2 }}>{p.title}</div>
+                          <div style={{ fontSize: 12, color: 'var(--fm-muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {p.email}
+                          </div>
+                        </div>
+                        {actionMenu(p)}
+                      </div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        <Badge variant="neutral">{p.role}</Badge>
+                        <Badge variant="neutral">{p.dept}</Badge>
+                        <Badge variant={statusBadgeVariant(p.status)}>{p.status}</Badge>
+                      </div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--fm-track)', paddingTop: 10 }}>
+                        <span style={{ fontSize: 12, color: 'var(--fm-muted)' }}>{p.joined}</span>
+                        <button
+                          type="button"
+                          onClick={() => setMember(p)}
+                          className="fm-link"
+                          style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13 }}
+                        >
+                          View details
+                          <Icon name="next" size={14} />
+                        </button>
+                      </div>
+                    </Card>
+                  ))}
+                </div>
               ) : (
-                <p className="text-xs text-[#4A5568]">No outstanding invites.</p>
+                <Card style={{ padding: 0, overflow: 'hidden' }}>
+                  <div style={{ overflowX: 'auto' }}>
+                    <table style={{ width: '100%', minWidth: 780, borderCollapse: 'collapse', textAlign: 'left' }}>
+                      <thead>
+                        <tr style={{ borderBottom: '1px solid var(--fm-border)', fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.06em', color: 'var(--fm-muted)' }}>
+                          <th style={{ padding: '12px 14px', width: 40 }}>
+                            <input
+                              type="checkbox"
+                              checked={selected.length === selectable.length && selectable.length > 0}
+                              onChange={selectAll}
+                              aria-label="Select all members"
+                            />
+                          </th>
+                          <th scope="col" style={{ padding: '12px 10px' }}>Member</th>
+                          <th scope="col" style={{ padding: '12px 10px' }}>Title</th>
+                          <th scope="col" style={{ padding: '12px 10px' }}>Access role</th>
+                          <th scope="col" style={{ padding: '12px 10px' }}>Department</th>
+                          <th scope="col" style={{ padding: '12px 10px' }}>Status</th>
+                          <th scope="col" style={{ padding: '12px 10px' }}>Public</th>
+                          <th scope="col" style={{ padding: '12px 14px', textAlign: 'right' }}>Actions</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {filtered.map((p) => (
+                          <tr
+                            key={p.id}
+                            style={{
+                              borderTop: '1px solid var(--fm-track)',
+                              background: selected.includes(p.id) ? 'var(--fm-green-soft)' : 'transparent',
+                            }}
+                          >
+                            <td style={{ padding: '12px 14px' }}>
+                              <input
+                                type="checkbox"
+                                checked={selected.includes(p.id)}
+                                disabled={p.isInvite || !p.canManage}
+                                onChange={() => toggleSelected(p.id)}
+                                aria-label={`Select ${p.name}`}
+                              />
+                            </td>
+                            <td style={{ padding: '12px 10px' }}>
+                              <button
+                                type="button"
+                                onClick={() => setMember(p)}
+                                style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                              >
+                                <Avatar name={p.name} size={36} />
+                                <span>
+                                  <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600, fontSize: 13 }}>
+                                    {p.name}
+                                    {p.founder && <Badge variant="soft">Founder</Badge>}
+                                  </span>
+                                  <span style={{ display: 'block', fontSize: 12, color: 'var(--fm-muted)' }}>{p.email}</span>
+                                </span>
+                              </button>
+                            </td>
+                            <td style={{ padding: '12px 10px', fontSize: 13 }}>{p.title}</td>
+                            <td style={{ padding: '12px 10px' }}>
+                              {p.role === 'Owner' ? (
+                                <Badge variant="soft">Owner</Badge>
+                              ) : (
+                                <select
+                                  aria-label={`Access role for ${p.name}`}
+                                  value={p.role}
+                                  disabled={!p.canManage || busy}
+                                  title={p.canManage ? undefined : 'Only owners and admins can change access'}
+                                  onChange={(e) => changeRole(p.id, e.target.value)}
+                                  className="fm-chip"
+                                  style={{ minHeight: 34, padding: '0 10px', fontSize: 12 }}
+                                >
+                                  {['Admin', 'Member', 'Viewer'].map((x) => (
+                                    <option key={x}>{x}</option>
+                                  ))}
+                                </select>
+                              )}
+                            </td>
+                            <td style={{ padding: '12px 10px' }}>
+                              <Badge variant="neutral">{p.dept}</Badge>
+                            </td>
+                            <td style={{ padding: '12px 10px' }}>
+                              <Badge variant={statusBadgeVariant(p.status)}>{p.status}</Badge>
+                            </td>
+                            <td style={{ padding: '12px 10px' }}>
+                              <input
+                                aria-label={`Show ${p.name} on public profile`}
+                                type="checkbox"
+                                checked={p.public}
+                                disabled={!p.canManage || p.isInvite || busy}
+                                onChange={() => patchMember(p.id, { is_public: !p.public })}
+                              />
+                            </td>
+                            <td style={{ padding: '12px 14px', textAlign: 'right' }}>{actionMenu(p)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </Card>
               )}
-              {canManage && (
-                <button type="button" onClick={() => setInvite(true)} className="mt-2 text-xs font-semibold text-[#9A7A45]">
-                  Invite someone <Plus className="inline" size={13} />
-                </button>
-              )}
-            </section>
-
-            <section id="hiring" className="rounded-xl border border-[#E5E1D8] bg-white p-5">
-              <div className="grid h-9 w-9 place-items-center rounded-lg bg-[#F3EBDD] text-[#806236]">
-                <Briefcase size={17} />
-              </div>
-              <h2 className="serif mt-3 text-xl font-semibold">Need more people?</h2>
-              <p className="mt-1 text-xs leading-5 text-[#4A5568]">
-                {/* Step 3d item 6: hiring data belongs to Step 7a, so this
-                    card states nothing it cannot back with real data. */}
-                Post a role to start hiring — open roles will appear here once hiring is tracked.
-              </p>
-              <Link href="/startup/hiring" className="mt-3 block text-xs font-semibold text-[#9A7A45]">
-                View hiring requests <ArrowRight className="inline" size={13} />
-              </Link>
-              <Link
-                href="/startup/hiring/jobs/new"
-                className="mt-3 inline-flex min-h-10 w-full items-center justify-center rounded-lg border border-[#E5E1D8] text-xs font-semibold hover:bg-[#FAF8F4]"
-              >
-                Post a job
-              </Link>
-            </section>
-          </aside>
-        </div>
-        </>
-        )}
-      </main>
-
-      {/* Invite Modal */}
-      {invite && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-[#0F1B2D]/45 p-4" onMouseDown={e => { if (e.target === e.currentTarget) setInvite(false); }}>
-          <section role="dialog" aria-modal="true" aria-labelledby="invite-heading" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-5 flex items-start justify-between">
-              <div>
-                <h2 id="invite-heading" className="serif text-2xl font-semibold">Invite team members</h2>
-                <p className="mt-1 text-sm text-[#4A5568]">{orgName ? `They’ll get an email with a secure link to join ${orgName}.` : 'They’ll get an email with a secure link to join.'}</p>
-              </div>
-              <button type="button" onClick={() => setInvite(false)} aria-label="Close invite dialog" className="grid h-9 w-9 place-items-center rounded-lg hover:bg-[#FAF8F4]">
-                <X size={18} />
-              </button>
             </div>
-            <form onSubmit={inviteSubmit} className="space-y-4">
-              <label className="block text-sm font-medium">
+
+            {/* Right Column */}
+            <div style={{ flex: '1 1 300px', display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+              {/* Hero Card: Pending Invites */}
+              <Card variant="hero" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <h2 className="fm-display" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+                    Pending invites
+                  </h2>
+                  <Badge variant="warn">{pending}</Badge>
+                </div>
+
+                {invites.length > 0 ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    {invites.map((inv) => (
+                      <div
+                        key={inv.id}
+                        style={{
+                          borderTop: '1px solid rgba(246, 241, 231, 0.16)',
+                          paddingTop: 10,
+                          display: 'flex',
+                          flexDirection: 'column',
+                          gap: 4,
+                        }}
+                      >
+                        <div style={{ fontWeight: 600, fontSize: 13, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                          {inv.email}
+                        </div>
+                        <div style={{ fontSize: 12, color: '#BFD8CB' }}>
+                          {roleToDisplay(inv.role)} · expires{' '}
+                          {new Date(inv.expires_at).toLocaleDateString('en-US', { month: 'short', day: '2-digit' })}
+                        </div>
+                        <div style={{ display: 'flex', gap: 12, marginTop: 4 }}>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => resendInvite(inv.id)}
+                            style={{ background: 'none', border: 0, padding: 0, color: 'var(--fm-gold)', fontSize: 12, fontWeight: 600, cursor: 'pointer' }}
+                          >
+                            Resend
+                          </button>
+                          <button
+                            type="button"
+                            disabled={busy}
+                            onClick={() => revokeInvite(inv.id)}
+                            style={{ background: 'none', border: 0, padding: 0, color: '#F6F1E7', opacity: 0.8, fontSize: 12, cursor: 'pointer' }}
+                          >
+                            Revoke
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p style={{ margin: 0, fontSize: 13, color: '#DCEBE3' }}>
+                    No outstanding invites right now.
+                  </p>
+                )}
+
+                {canManage && (
+                  <Button variant="light" onClick={() => setInvite(true)} style={{ alignSelf: 'flex-start' }}>
+                    <Icon name="add" size={16} />
+                    Invite someone
+                  </Button>
+                )}
+              </Card>
+
+              {/* Roles at a glance */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700 }}>
+                  Roles at a glance
+                </h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  {(permissions?.roles ?? ['owner', 'admin', 'member', 'viewer']).map((r) => (
+                    <div key={r}>
+                      <div style={{ fontWeight: 600, fontSize: 13 }}>{roleToDisplay(r)}</div>
+                      <div style={{ fontSize: 12, color: 'var(--fm-muted)', marginTop: 2 }}>
+                        {(permissions?.actions ?? [])
+                          .filter((a) => a.roles.includes(r))
+                          .map((a) => a.label)
+                          .join(' · ') || 'Read-only access.'}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowPermissions(true)}
+                  className="fm-link"
+                  style={{ background: 'none', border: 0, padding: 0, marginTop: 14, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
+                >
+                  See full permissions
+                  <Icon name="next" size={14} />
+                </button>
+              </Card>
+
+              {/* Hiring Promo Card */}
+              <Card variant="soft" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div className="fm-stat__icon" style={{ background: 'var(--fm-surface)' }}>
+                  <Icon name="hiring" size={18} />
+                </div>
+                <h2 className="fm-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                  Need more people?
+                </h2>
+                <p style={{ margin: 0, fontSize: 13, color: 'var(--fm-muted)' }}>
+                  Post a role to start hiring — open roles will appear here once hiring is tracked.
+                </p>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 4 }}>
+                  <Link href="/startup/hiring/jobs/new" className="fm-btn fm-btn--primary">
+                    Post a job
+                  </Link>
+                  <Link href="/startup/hiring" className="fm-btn fm-btn--ghost">
+                    View hiring
+                  </Link>
+                </div>
+              </Card>
+            </div>
+          </div>
+
+          {/* Invite Modal */}
+          <Modal
+            open={invite}
+            onOpenChange={setInvite}
+            title="Invite team members"
+            description={
+              orgName
+                ? `They’ll get an email with a secure link to join ${orgName}.`
+                : 'They’ll get an email with a secure link to join.'
+            }
+          >
+            <form onSubmit={inviteSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
                 Email addresses
                 <textarea
                   autoFocus
                   required
                   value={emails}
-                  onChange={e => setEmails(e.target.value)}
+                  onChange={(e) => setEmails(e.target.value)}
                   rows={3}
                   placeholder="name@company.com — paste multiple, comma-separated"
-                  className="mt-2 w-full rounded-[10px] border border-[#E5E1D8] p-3 text-sm outline-none focus:border-[#B8955A] focus:ring-2 focus:ring-[#B8955A]/20"
+                  style={{
+                    borderRadius: 12,
+                    border: '1px solid var(--fm-border)',
+                    padding: 12,
+                    fontWeight: 400,
+                    background: 'var(--fm-surface)',
+                  }}
                 />
                 {fieldErrors.emails ? (
-                  <small className="mt-1 block text-xs font-normal text-[#B42318]" role="alert">
+                  <small style={{ color: 'var(--fm-amber-ink)', fontWeight: 500 }} role="alert">
                     {fieldErrors.emails}
                   </small>
                 ) : (
-                  <small className="mt-1 block text-xs font-normal text-[#4A5568]">Up to 20 people. Invitations expire in 14 days.</small>
+                  <small style={{ color: 'var(--fm-muted)', fontWeight: 400 }}>
+                    Up to 20 people. Invitations expire in 14 days.
+                  </small>
                 )}
               </label>
-              <label className="block text-sm font-medium">
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
                 Title (optional)
                 <input
                   value={inviteTitle}
-                  onChange={e => setInviteTitle(e.target.value)}
+                  onChange={(e) => setInviteTitle(e.target.value)}
                   maxLength={60}
                   placeholder="e.g. Product designer"
-                  className="mt-2 h-11 w-full rounded-[10px] border border-[#E5E1D8] px-3 text-sm"
+                  style={{
+                    height: 44,
+                    borderRadius: 12,
+                    border: '1px solid var(--fm-border)',
+                    padding: '0 12px',
+                    fontWeight: 400,
+                    background: 'var(--fm-surface)',
+                  }}
                 />
               </label>
-              <div className="grid grid-cols-2 gap-3">
-                <label className="text-sm font-medium">
+
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 12 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
                   Department
-                  <select value={inviteDept} onChange={e => setInviteDept(e.target.value)} className="mt-2 h-11 w-full rounded-[10px] border border-[#E5E1D8] bg-white px-3 text-sm">
-                    {depts.map(x => (
+                  <select
+                    value={inviteDept}
+                    onChange={(e) => setInviteDept(e.target.value)}
+                    style={{
+                      height: 44,
+                      borderRadius: 12,
+                      border: '1px solid var(--fm-border)',
+                      padding: '0 12px',
+                      fontWeight: 400,
+                      background: 'var(--fm-surface)',
+                    }}
+                  >
+                    {depts.map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>
                 </label>
-                <label className="text-sm font-medium">
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
                   Access role
-                  <select value={inviteRole} onChange={e => setInviteRole(e.target.value)} className="mt-2 h-11 w-full rounded-[10px] border border-[#E5E1D8] bg-white px-3 text-sm">
-                    {['Admin', 'Member', 'Viewer'].map(x => (
+                  <select
+                    value={inviteRole}
+                    onChange={(e) => setInviteRole(e.target.value)}
+                    style={{
+                      height: 44,
+                      borderRadius: 12,
+                      border: '1px solid var(--fm-border)',
+                      padding: '0 12px',
+                      fontWeight: 400,
+                      background: 'var(--fm-surface)',
+                    }}
+                  >
+                    {['Admin', 'Member', 'Viewer'].map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>
                 </label>
               </div>
-              <label className="block text-sm font-medium">
+
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
                 Personal message (optional)
                 <textarea
                   value={inviteMessage}
                   maxLength={500}
-                  onChange={e => setInviteMessage(e.target.value)}
+                  onChange={(e) => setInviteMessage(e.target.value)}
                   rows={2}
                   placeholder="Add a note to your invitation"
-                  className="mt-2 w-full rounded-[10px] border border-[#E5E1D8] p-3 text-sm"
+                  style={{
+                    borderRadius: 12,
+                    border: '1px solid var(--fm-border)',
+                    padding: 12,
+                    fontWeight: 400,
+                    background: 'var(--fm-surface)',
+                  }}
                 />
               </label>
-              <label className="flex items-center justify-between rounded-lg bg-[#FAF8F4] p-3 text-sm">
-                <span>Show on public startup profile</span>
-                <input type="checkbox" checked={publicInvite} onChange={() => setPublicInvite(!publicInvite)} className="h-4 w-4 accent-ink" />
-              </label>
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setInvite(false)} className="min-h-10 px-4 text-sm">
+
+              <Switch
+                checked={publicInvite}
+                onCheckedChange={setPublicInvite}
+                label="Show on public startup profile"
+              />
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, paddingTop: 6 }}>
+                <Button variant="ghost" onClick={() => setInvite(false)}>
                   Cancel
-                </button>
-                <Button type="submit">
-                  <Send size={15} /> Send invite
+                </Button>
+                <Button type="submit" variant="primary" loading={busy}>
+                  Send invite
                 </Button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+          </Modal>
 
-      {/* Member Details Drawer */}
-      {member && (
-        <div className="fixed inset-0 z-40 bg-[#0F1B2D]/35" onMouseDown={e => { if (e.target === e.currentTarget) setMember(null); }}>
-          <aside role="dialog" aria-modal="true" aria-label={`${member.name} member details`} className="absolute inset-y-0 right-0 w-full max-w-[440px] overflow-y-auto bg-[#FAF8F4] p-5 shadow-xl sm:p-7">
-            <div className="mb-6 flex justify-end">
-              <button type="button" onClick={() => setMember(null)} aria-label="Close details" className="grid h-10 w-10 place-items-center rounded-lg bg-white">
-                <X size={18} />
-              </button>
-            </div>
-            <div className="flex items-center gap-4">
-              <span className="grid h-16 w-16 place-items-center rounded-full bg-[#F3EBDD] text-lg font-semibold">{member.initial}</span>
-              <div>
-                <h2 className="text-lg font-semibold">{member.name}</h2>
-                <p className="text-sm text-[#4A5568]">{member.title}</p>
-                <div className="mt-2">{statusBadge(member.status)}</div>
-              </div>
-            </div>
-            {/* Step 3d item 14: Step 11 wires direct messages. */}
-            <button
-              type="button"
-              disabled
-              title="Direct messages arrive in Step 11"
-              className="mt-5 min-h-10 w-full cursor-not-allowed rounded-lg bg-[#E5E1D8] text-sm font-semibold text-[#7B8CA3]"
-            >
-              Message — available in Step 11
-            </button>
-            <section className="mt-6 rounded-xl border border-[#E5E1D8] bg-white p-5">
-              <h3 className="font-semibold">About</h3>
-              <p className="mt-2 text-sm leading-6 text-[#4A5568]">{member.bio || 'No bio has been added yet.'}</p>
-              <p className="mt-4 text-xs text-[#4A5568]">
-                <Mail className="mr-2 inline" size={14} />{member.email}
-              </p>
-              {/* Location is not part of the members API, so it is not
-                  shown rather than being hard-coded per row. */}
-              {member.linkedin ? (
-                <a
-                  href={member.linkedin}
-                  target="_blank"
-                  rel="noopener noreferrer nofollow"
-                  className="mt-3 inline-block text-xs font-semibold text-[#9A7A45]"
+          {/* Member Details Drawer */}
+          <Drawer
+            open={Boolean(member)}
+            onOpenChange={(open) => {
+              if (!open) setMember(null);
+            }}
+            title={member?.name || 'Member details'}
+            description={member?.title}
+          >
+            {member && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                  <Avatar name={member.name} size={56} />
+                  <div>
+                    <Badge variant={statusBadgeVariant(member.status)}>{member.status}</Badge>
+                    <div style={{ fontSize: 12, color: 'var(--fm-muted)', marginTop: 4 }}>{member.email}</div>
+                  </div>
+                </div>
+
+                <Button
+                  variant="ghost"
+                  disabled
+                  title="Direct messages arrive in Step 11"
+                  style={{ width: '100%' }}
                 >
-                  <Linkedin className="mr-1 inline" size={14} />LinkedIn profile
-                </a>
-              ) : (
-                <p className="mt-3 text-xs text-[#7B8CA3]">
-                  <Linkedin className="mr-1 inline" size={14} />
-                  {member.isInvite ? 'Not shared yet' : 'No LinkedIn profile shared'}
-                </p>
-              )}
-            </section>
-            <section className="mt-4 rounded-xl border border-[#E5E1D8] bg-white p-5">
-              <h3 className="font-semibold">Workspace access</h3>
-              <p className="mt-2 rounded-lg bg-[#FAF8F4] p-3 text-xs leading-5">
-                {/* Item 7: capability text comes from the API matrix. */}
-                <b>{member.role}:</b>{' '}
-                {(permissions?.actions ?? [])
-                  .filter(a => a.roles.includes(roleToApi(member.role)))
-                  .map(a => a.label)
-                  .join(' · ') || 'Read-only access.'}
-              </p>
-              <label className="mt-4 flex items-center justify-between text-sm">
-                Show on public profile
-                <input
-                  type="checkbox"
-                  checked={member.public}
-                  disabled={member.isInvite || !member.canManage || busy}
-                  onChange={() => {
-                    const next = !member.public;
-                    setMember({...member, public: next});
-                    patchMember(member.id, {is_public: next});
+                  <Icon name="message" size={16} />
+                  Message — available in Step 11
+                </Button>
+
+                <Card>
+                  <h3 className="fm-display" style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>
+                    About
+                  </h3>
+                  <p style={{ margin: 0, fontSize: 13, color: 'var(--fm-muted)' }}>
+                    {member.bio || 'No bio has been added yet.'}
+                  </p>
+                  <div style={{ marginTop: 10, fontSize: 12 }}>
+                    {member.linkedin ? (
+                      <a
+                        href={member.linkedin}
+                        target="_blank"
+                        rel="noopener noreferrer nofollow"
+                        className="fm-link"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                      >
+                        LinkedIn profile
+                        <Icon name="openElsewhere" size={14} />
+                      </a>
+                    ) : (
+                      <span style={{ color: 'var(--fm-muted)' }}>
+                        {member.isInvite ? 'LinkedIn not shared yet' : 'No LinkedIn profile shared'}
+                      </span>
+                    )}
+                  </div>
+                </Card>
+
+                <Card>
+                  <h3 className="fm-display" style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>
+                    Workspace access &amp; activity
+                  </h3>
+                  <p style={{ margin: '0 0 12px', fontSize: 12, color: 'var(--fm-muted)' }}>
+                    <strong>{member.role}:</strong>{' '}
+                    {(permissions?.actions ?? [])
+                      .filter((a) => a.roles.includes(roleToApi(member.role)))
+                      .map((a) => a.label)
+                      .join(' · ') || 'Read-only access.'}
+                  </p>
+                  <Switch
+                    checked={Boolean(member.public)}
+                    disabled={member.isInvite || !member.canManage || busy}
+                    label="Show on public profile"
+                    onCheckedChange={(next) => {
+                      setMember({ ...member, public: next });
+                      patchMember(member.id, { is_public: next });
+                    }}
+                  />
+                  <div style={{ marginTop: 12, fontSize: 12, color: 'var(--fm-muted)', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                    <span>{member.tasks} tasks assigned</span>
+                    <span>Last active: {member.active}</span>
+                    <span>Joined: {member.joined}</span>
+                  </div>
+                </Card>
+
+                <Card>
+                  <h3 className="fm-display" style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>
+                    Edit member
+                  </h3>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                      Title
+                      <input
+                        value={member.title}
+                        disabled={member.isInvite || !member.canManage}
+                        onChange={(e) => setMember({ ...member, title: e.target.value })}
+                        style={{ height: 40, borderRadius: 10, border: '1px solid var(--fm-border)', padding: '0 10px', fontWeight: 400 }}
+                      />
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                      Department
+                      <select
+                        value={member.dept}
+                        disabled={member.isInvite || !member.canManage}
+                        onChange={(e) => setMember({ ...member, dept: e.target.value })}
+                        style={{ height: 40, borderRadius: 10, border: '1px solid var(--fm-border)', padding: '0 10px', fontWeight: 400 }}
+                      >
+                        {depts.map((d) => (
+                          <option key={d}>{d}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12, fontWeight: 600 }}>
+                      Access role
+                      <select
+                        value={member.role}
+                        disabled={member.role === 'Owner' || !member.canManage || busy}
+                        title={member.role === 'Owner' ? 'Ownership only moves through transfer' : undefined}
+                        onChange={(e) => changeRole(member.id, e.target.value)}
+                        style={{ height: 40, borderRadius: 10, border: '1px solid var(--fm-border)', padding: '0 10px', fontWeight: 400 }}
+                      >
+                        {['Admin', 'Member', 'Viewer'].map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+                    </label>
+                    {!member.isInvite && (
+                      <Button variant="dark" onClick={saveMemberDetails} loading={busy}>
+                        Save member details
+                      </Button>
+                    )}
+                    {member.isInvite && (
+                      <p style={{ margin: 0, fontSize: 12, color: 'var(--fm-muted)' }}>
+                        Pending invite — title and department are set for the whole invite.
+                      </p>
+                    )}
+                  </div>
+                </Card>
+
+                <Card variant="warn">
+                  <h3 className="fm-display" style={{ margin: '0 0 10px', fontSize: 15, fontWeight: 700 }}>
+                    Danger zone
+                  </h3>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <Button
+                      variant="ghost"
+                      disabled={busy || !member.canManage}
+                      onClick={() =>
+                        member.status === 'Deactivated'
+                          ? reactivateMember(member.id)
+                          : deactivateMember(member.id)
+                      }
+                    >
+                      {member.status === 'Deactivated' ? 'Reactivate' : 'Deactivate access'}
+                    </Button>
+                    <Button
+                      variant="dark"
+                      disabled={busy || !member.canManage}
+                      onClick={() => setConfirm(member)}
+                    >
+                      Remove from team
+                    </Button>
+                  </div>
+                </Card>
+              </div>
+            )}
+          </Drawer>
+
+          {/* Confirmation Modal */}
+          <Modal
+            open={Boolean(confirm)}
+            onOpenChange={(open) => {
+              if (!open) setConfirm(null);
+            }}
+            title={confirm ? `Remove ${confirm.name}?` : 'Remove member?'}
+            description="They will lose access immediately. Their tasks will be unassigned. This action cannot be undone."
+            footer={
+              <>
+                <Button variant="ghost" onClick={() => setConfirm(null)}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="dark"
+                  loading={busy}
+                  onClick={() => {
+                    if (confirm?.bulk) bulkAction('remove');
+                    else if (confirm) remove(confirm.id);
                   }}
-                  className="h-4 w-4 accent-ink"
-                />
-              </label>
-            </section>
-            <section className="mt-4 rounded-xl border border-[#E5E1D8] bg-white p-5">
-              <h3 className="font-semibold">Workspace activity</h3>
-              <p className="mt-3 text-xs text-[#4A5568]">{member.tasks} tasks assigned</p>
-              <p className="mt-2 text-xs text-[#4A5568]">Last active: {member.active}</p>
-              <p className="mt-2 text-xs text-[#4A5568]">Joined: {member.joined}</p>
-            </section>
-            <section className="mt-4 rounded-xl border border-[#E5E1D8] bg-white p-5">
-              <h3 className="font-semibold">Edit member</h3>
-              <label className="mt-3 block text-xs font-medium">
-                Title
-                <input
-                  value={member.title}
-                  disabled={member.isInvite || !member.canManage}
-                  onChange={e => setMember({...member, title: e.target.value})}
-                  className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-sm"
-                />
-              </label>
-              <label className="mt-3 block text-xs font-medium">
-                Department
-                <select
-                  value={member.dept}
-                  disabled={member.isInvite || !member.canManage}
-                  onChange={e => setMember({...member, dept: e.target.value})}
-                  className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-sm"
                 >
-                  {depts.map(d => (
-                    <option key={d}>{d}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="mt-3 block text-xs font-medium">
-                Access role
-                <select
-                  value={member.role}
-                  disabled={member.role === 'Owner' || !member.canManage || busy}
-                  title={member.role === 'Owner' ? 'Ownership only moves through transfer' : undefined}
-                  onChange={e => { changeRole(member.id, e.target.value); }}
-                  className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-sm disabled:opacity-60"
-                >
-                  {/* Item 12: 'Owner' is not offered here — ownership moves
-                      only through transfer-ownership, which demotes the
-                      outgoing owner in the same transaction. */}
-                  {['Admin', 'Member', 'Viewer'].map(r => (
-                    <option key={r}>{r}</option>
-                  ))}
-                </select>
-              </label>
-              {!member.isInvite && (
-                <button
-                  type="button"
-                  onClick={saveMemberDetails}
-                  disabled={busy}
-                  className="mt-4 min-h-10 w-full rounded-lg bg-ink px-4 text-xs font-semibold text-white disabled:opacity-60"
-                >
-                  {busy ? 'Saving…' : 'Save member details'}
-                </button>
-              )}
-              {member.isInvite && (
-                <p className="mt-3 text-xs text-[#7B8CA3]">
-                  Pending invite — title and department are set for the whole invite.
-                </p>
-              )}
-            </section>
-            <section className="mt-4 rounded-xl border border-[#F1C6C1] bg-white p-5">
-              <h3 className="font-semibold text-[#B42318]">Danger zone</h3>
-              <div className="mt-3 flex gap-2">
-                <button
-                  type="button"
-                  disabled={busy || !member.canManage}
-                  onClick={() => (member.status === 'Deactivated' ? reactivateMember(member.id) : deactivateMember(member.id))}
-                  className="min-h-10 flex-1 rounded-lg border border-[#E5E1D8] text-xs font-semibold disabled:opacity-60"
-                >
-                  {member.status === 'Deactivated' ? 'Reactivate' : 'Deactivate access'}
-                </button>
-                <button
-                  type="button"
-                  disabled={busy || !member.canManage}
-                  onClick={() => setConfirm(member)}
-                  className="min-h-10 flex-1 rounded-lg border border-[#F1C6C1] text-xs font-semibold text-[#B42318] disabled:opacity-60"
-                >
-                  Remove from team
-                </button>
-              </div>
-            </section>
-          </aside>
-        </div>
-      )}
+                  Remove
+                </Button>
+              </>
+            }
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: 'var(--fm-amber-ink)' }}>
+              <Icon name="warning" size={20} />
+              <span style={{ fontSize: 13 }}>Confirm removal from {orgName || 'your workspace'}.</span>
+            </div>
+          </Modal>
 
-      {/* Confirmation Dialog */}
-      {confirm && (
-        <div className="fixed inset-0 z-50 grid place-items-center bg-[#0F1B2D]/50 p-4">
-          <section role="alertdialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
-            <div className="mb-4 grid h-10 w-10 place-items-center rounded-full bg-[#FCE8E6] text-[#B42318]">
-              <Trash2 size={19} />
-            </div>
-            <h2 className="serif text-xl font-semibold">Remove {confirm.name}?</h2>
-            <p className="mt-2 text-sm leading-6 text-[#4A5568]">
-              They will lose access immediately. Their tasks will be unassigned. This action cannot be undone.
-            </p>
-            <div className="mt-6 flex justify-end gap-2">
-              <button type="button" onClick={() => setConfirm(null)} className="min-h-10 rounded-lg px-4 text-sm">
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  if (confirm.bulk) bulkAction('remove');
-                  else remove(confirm.id);
-                }}
-                className="min-h-10 rounded-lg bg-[#B42318] px-4 text-sm font-semibold text-white"
-              >
-                Remove
-              </button>
-            </div>
-          </section>
-        </div>
-      )}
-
-      {/* Permissions Modal */}
-      {showPermissions && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-[#0F1B2D]/45 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="permissions-title" className="w-full max-w-2xl rounded-2xl bg-white p-5 sm:p-7">
-            <div className="mb-5 flex items-center justify-between">
-              <div>
-                <h2 id="permissions-title" className="serif text-2xl font-semibold">Permissions at a glance</h2>
-                <p className="mt-1 text-xs text-[#4A5568]">A summary of workspace access by role.</p>
-              </div>
-              <button type="button" onClick={() => setShowPermissions(false)} aria-label="Close permissions">
-                <X />
-              </button>
-            </div>
-            <div className="overflow-x-auto">
-              <table className="w-full text-left text-xs">
+          {/* Permissions Modal */}
+          <Modal
+            open={showPermissions}
+            onOpenChange={setShowPermissions}
+            title="Permissions at a glance"
+            description="A summary of workspace access by role."
+            footer={
+              <Button variant="dark" onClick={() => setShowPermissions(false)}>
+                Done
+              </Button>
+            }
+          >
+            <div style={{ overflowX: 'auto' }}>
+              <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 12 }}>
                 <thead>
-                  <tr className="border-b text-[#4A5568]">
-                    <th className="py-3">Area</th>
-                    {(permissions?.roles ?? []).map(x => (
-                      <th key={x} className="px-2 py-3">{roleToDisplay(x)}</th>
+                  <tr style={{ borderBottom: '1px solid var(--fm-border)', color: 'var(--fm-muted)' }}>
+                    <th style={{ padding: '8px 0' }}>Area</th>
+                    {(permissions?.roles ?? []).map((x) => (
+                      <th key={x} style={{ padding: '8px' }}>{roleToDisplay(x)}</th>
                     ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {/* Step 3d item 7: this table IS the API's matrix, so the
-                      page can never advertise a permission the service does
-                      not enforce. */}
-                  {(permissions?.actions ?? []).map(action => (
-                    <tr key={action.key} className="border-b border-[#E5E1D8]">
-                      <th className="py-3 pr-3 font-semibold">{action.label}</th>
-                      {(permissions?.roles ?? []).map(r => (
-                        <td key={r} className="px-2 py-3 text-[#4A5568]">
+                  {(permissions?.actions ?? []).map((action) => (
+                    <tr key={action.key} style={{ borderBottom: '1px solid var(--fm-track)' }}>
+                      <th style={{ padding: '8px 12px 8px 0', fontWeight: 600 }}>{action.label}</th>
+                      {(permissions?.roles ?? []).map((r) => (
+                        <td key={r} style={{ padding: '8px', color: 'var(--fm-muted)' }}>
                           {action.roles.includes(r) ? (
-                            <span className="inline-flex items-center gap-1">
-                              <CheckCircle2 size={13} className="text-[#2E7D5B]" />Yes
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--fm-green)' }}>
+                              <Icon name="done" size={14} />
+                              Yes
                             </span>
                           ) : (
                             '—'
@@ -1292,7 +1425,7 @@ export default function TeamDirectory() {
                   ))}
                   {!permissions && (
                     <tr>
-                      <td colSpan={5} className="py-4 text-[#7B8CA3]">
+                      <td colSpan={5} style={{ padding: '12px 0', color: 'var(--fm-muted)' }}>
                         Could not load the permission matrix.
                       </td>
                     </tr>
@@ -1300,24 +1433,17 @@ export default function TeamDirectory() {
                 </tbody>
               </table>
             </div>
-            <button type="button" onClick={() => setShowPermissions(false)} className="mt-5 min-h-10 rounded-lg bg-ink px-4 text-sm font-semibold text-white">
-              Done
-            </button>
-          </section>
-        </div>
+          </Modal>
+        </>
       )}
+    </AppShell>
+  );
+}
 
-      {toast && (
-        <div role="status" aria-live="polite" className="fixed bottom-6 left-1/2 z-[60] -translate-x-1/2 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-lg">
-          {toast}
-        </div>
-      )}
-
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E5E1D8] bg-white p-3 lg:hidden">
-        <Button onClick={() => setInvite(true)}>
-          <Plus size={17} /> Invite member
-        </Button>
-      </div>
-    </div>
+export default function TeamDirectory() {
+  return (
+    <ToastProvider>
+      <TeamDirectoryInner />
+    </ToastProvider>
   );
 }
