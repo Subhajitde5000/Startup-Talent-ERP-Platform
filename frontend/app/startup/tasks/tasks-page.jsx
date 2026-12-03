@@ -1,6 +1,8 @@
 'use client';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import Link from 'next/link';
+import * as Dialog from '@radix-ui/react-dialog';
+import '@/styles/forma.css';
 import { StartupSidebar, Btn } from '../../../components';
 import {useAuth} from '@/lib/auth-context';
 import {api, ApiError} from '@/lib/api/client';
@@ -311,7 +313,7 @@ export default function TasksPage() {
         progress: nextProgress
       });
       setMilestones(prev => prev.map(x => (x.id === m.id ? updated : x)));
-      notify(isCurrentlyAchieved ? 'Milestone reopened (on track).' : 'Milestone marked achieved! 🎉');
+      notify(isCurrentlyAchieved ? 'Milestone reopened (on track).' : 'Milestone marked achieved.');
     } catch (err) {
       notify(err instanceof ApiError ? err.message : 'Could not update milestone.');
     }
@@ -1385,7 +1387,7 @@ export default function TasksPage() {
                           >
                             <div className="flex flex-col items-center">
                               <span
-                                className={`grid h-9 w-9 place-items-center rounded-full border-2 transition-all ${
+                                className={`grid h-9 w-9 place-items-center rounded-full border-2 transition-colors ${
                                   isAchieved
                                     ? 'border-[#286749] bg-[#E7F3EC] text-[#286749]'
                                     : isMissed
@@ -1502,7 +1504,7 @@ export default function TasksPage() {
                     <section
                       key={m.id}
                       id={`milestone-${m.id}`}
-                      className="rounded-xl border border-[#E5E1D8] bg-white p-5 transition-all shadow-[0_1px_2px_rgba(15,27,45,.03)]"
+                      className="rounded-xl border border-[#E5E1D8] bg-white p-5 transition-colors shadow-[0_1px_2px_rgba(15,27,45,.03)]"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div className="flex items-start gap-3">
@@ -1591,8 +1593,8 @@ export default function TasksPage() {
                         </div>
                         <div className="h-2 w-full overflow-hidden rounded-full bg-[#E5E1D8]">
                           <div
-                            className={`h-full rounded-full transition-all duration-500 ${isAchieved ? 'bg-[#286749]' : 'bg-[#B8955A]'}`}
-                            style={{width: `${taskPct}%`}}
+                            className={`h-full w-full origin-left rounded-full transition-transform duration-500 ${isAchieved ? 'bg-[#286749]' : 'bg-[#B8955A]'}`}
+                            style={{transform: `scaleX(${Math.max(0, Math.min(1, taskPct / 100))})`}}
                           />
                         </div>
                       </div>
@@ -1870,19 +1872,23 @@ export default function TasksPage() {
       </main>
 
       {/* Creation Modal */}
-      {creating && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-[#0F1B2D]/45 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="create-heading" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+      <Dialog.Root open={Boolean(creating)} onOpenChange={(open) => { if (!open) setCreating(false); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fm-overlay fixed inset-0 z-40 bg-[#0F1B2D]/45" />
+          <div className="fm-modal-positioner">
+            <Dialog.Content aria-modal="true" aria-labelledby="create-heading" className="fm-modal w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-5 flex items-start justify-between">
               <div>
-                <h2 id="create-heading" className="serif text-2xl font-semibold">
+                <Dialog.Title id="create-heading" className="serif text-2xl font-semibold">
                   New {view === 'Milestones' ? 'milestone' : 'task'}
-                </h2>
+                </Dialog.Title>
                 <p className="mt-1 text-sm text-[#4A5568]">Capture a clear next step for the team.</p>
               </div>
-              <button type="button" onClick={() => setCreating(false)} aria-label="Close">
-                <X size={18} />
-              </button>
+              <Dialog.Close asChild>
+                <button type="button" aria-label="Close">
+                  <X size={18} />
+                </button>
+              </Dialog.Close>
             </div>
             <form
               onSubmit={async e => {
@@ -2112,22 +2118,27 @@ export default function TasksPage() {
                 </button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+            </Dialog.Content>
+          </div>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* Milestone Editor (Step 5b) */}
-      {editing && editForm && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-[#0F1B2D]/45 p-4">
-          <section role="dialog" aria-modal="true" aria-labelledby="edit-heading" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+      <Dialog.Root open={Boolean(editing && editForm)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fm-overlay fixed inset-0 z-40 bg-[#0F1B2D]/45" />
+          <div className="fm-modal-positioner">
+            <Dialog.Content aria-modal="true" aria-labelledby="edit-heading" className="fm-modal w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-5 flex items-start justify-between">
               <div>
-                <h2 id="edit-heading" className="serif text-2xl font-semibold">Edit milestone</h2>
+                <Dialog.Title id="edit-heading" className="serif text-2xl font-semibold">Edit milestone</Dialog.Title>
                 <p className="mt-1 text-sm text-[#4A5568]">Update the plan, owner and status.</p>
               </div>
-              <button type="button" onClick={() => setEditing(null)} aria-label="Close">
-                <X size={18} />
-              </button>
+              <Dialog.Close asChild>
+                <button type="button" aria-label="Close">
+                  <X size={18} />
+                </button>
+              </Dialog.Close>
             </div>
             <form
               onSubmit={async e => {
@@ -2277,18 +2288,23 @@ export default function TasksPage() {
                 </button>
               </div>
             </form>
-          </section>
-        </div>
-      )}
+            </Dialog.Content>
+          </div>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* Selected Task Details Drawer (Step 5c: real reads and writes) */}
-      {selected && (
-        <div className="fixed inset-0 z-40 bg-[#0F1B2D]/35" onMouseDown={e => { if (e.target === e.currentTarget) closeTask(); }}>
-          <aside role="dialog" aria-modal="true" aria-label="Task details" className="absolute inset-y-0 right-0 w-full max-w-[480px] overflow-y-auto bg-[#FAF8F4] p-5 shadow-xl sm:p-7">
+      <Dialog.Root open={Boolean(selected)} onOpenChange={(open) => { if (!open) closeTask(); }}>
+        <Dialog.Portal>
+          <Dialog.Overlay className="fm-overlay fixed inset-0 z-40 bg-[#0F1B2D]/35" />
+          <Dialog.Content aria-modal="true" aria-label="Task details" className="fm-drawer fm-drawer--right fixed inset-y-0 right-0 z-40 w-full max-w-[480px] overflow-y-auto bg-[#FAF8F4] p-5 shadow-xl sm:p-7">
+            <Dialog.Title className="sr-only">Task details</Dialog.Title>
             <div className="mb-5 flex justify-end">
-              <button type="button" onClick={closeTask} aria-label="Close task details" className="grid h-10 w-10 place-items-center rounded-lg bg-white">
-                <X size={18} />
-              </button>
+              <Dialog.Close asChild>
+                <button type="button" aria-label="Close task details" className="grid h-10 w-10 place-items-center rounded-lg bg-white">
+                  <X size={18} />
+                </button>
+              </Dialog.Close>
             </div>
             <div className="flex gap-3">
               <button
@@ -2765,9 +2781,9 @@ export default function TasksPage() {
                 Mark complete
               </button>
             </div>
-          </aside>
-        </div>
-      )}
+          </Dialog.Content>
+        </Dialog.Portal>
+      </Dialog.Root>
 
       {/* Mobile Sticky Add Button */}
       <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E5E1D8] bg-white p-3 lg:hidden">
