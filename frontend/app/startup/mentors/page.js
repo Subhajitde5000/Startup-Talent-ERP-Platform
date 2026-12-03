@@ -1,1 +1,5 @@
-import MentorApp from './mentor-app';export default function Page(){return <MentorApp page="overview"/>}
+import MentorsOverviewPage from './mentors-overview-page';
+
+export default function Page() {
+  return <MentorsOverviewPage />;
+}
