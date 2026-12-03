@@ -1,1 +1,6 @@
-import MentorApp from '../mentor-app';export default async function Page({params}){const p=await params;return <MentorApp page="workspace" id={p.mentorshipId}/>}
+import MentorshipWorkspacePage from './mentorship-workspace-page';
+
+export default async function Page({ params }) {
+  const p = await params;
+  return <MentorshipWorkspacePage mentorshipId={p.mentorshipId} />;
+}
