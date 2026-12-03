@@ -138,6 +138,10 @@ async def test_me_shows_level_permissions_and_current_session(
         "help.read",
         "consent.read",
         "compliance.read",
+        # Step 15l, 15m
+        "config.read",
+        "integrations.read",
+        "system.read",
     }
     # Step 15c (+ 15d, 15e, 15f, 15g)
     assert keys["support"] == keys["analyst"] | {
@@ -158,6 +162,10 @@ async def test_me_shows_level_permissions_and_current_session(
         # Step 15h, 15i
         "support.work",
         "data_requests.manage",
+        # Step 15k
+        "compliance.incidents.report",
+        # Step 15m
+        "system.operate",
     }
     assert keys["manager"] == keys["support"] | {
         "users.verify",
@@ -174,6 +182,10 @@ async def test_me_shows_level_permissions_and_current_session(
         "data_requests.decide",
         "consent.manage",
         "compliance.manage",
+        # Step 15l, 15m
+        "flags.manage",
+        "integrations.manage",
+        "system.manage",
         "admin.profile.manage_own",
         "admin.staff.read",
         "readiness.review",
@@ -187,6 +199,8 @@ async def test_me_shows_level_permissions_and_current_session(
         "audit.export.decide",
         "audit.integrity.full",
         "users.delete",
+        # Step 15l
+        "limits.manage",
     }
 
 

@@ -378,7 +378,10 @@ ADMIN_CAPABILITIES: list[AdminCapability] = [
     # Step 15j
     AdminCapability(
         key="compliance.read",
-        label="Read processing records, vendors and DPIAs",
+        label=(
+            "Read processing records, vendors, DPIAs, incidents, legal holds, trainings"
+            " and the compliance calendar"
+        ),
         minimum_level=AdminPermissionLevel.analyst,
         module="Privacy & compliance",
         can_write=False,
@@ -386,9 +389,88 @@ ADMIN_CAPABILITIES: list[AdminCapability] = [
     ),
     AdminCapability(
         key="compliance.manage",
-        label="Edit processing records, vendors and DPIAs; decide DPIAs (not your own)",
+        label=(
+            "Edit processing records, vendors and DPIAs; decide DPIAs (not your own);"
+            " update and close incidents; place and release legal holds; edit trainings"
+            " and the compliance calendar"
+        ),
         minimum_level=AdminPermissionLevel.manager,
         module="Privacy & compliance",
+        can_write=True,
+        can_delete=False,
+    ),
+    # Step 15k
+    AdminCapability(
+        key="compliance.incidents.report",
+        label="Log a new compliance incident (starts the regulator clock)",
+        minimum_level=AdminPermissionLevel.support,
+        module="Privacy & compliance",
+        can_write=True,
+        can_delete=False,
+    ),
+    # Step 15l
+    AdminCapability(
+        key="config.read",
+        label="View feature flags and platform limits",
+        minimum_level=AdminPermissionLevel.analyst,
+        module="Platform configuration",
+        can_write=False,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="flags.manage",
+        label="Create, change and archive feature flags",
+        minimum_level=AdminPermissionLevel.manager,
+        module="Platform configuration",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="limits.manage",
+        label="Create and change platform limits",
+        minimum_level=AdminPermissionLevel.super_admin,
+        module="Platform configuration",
+        can_write=True,
+        can_delete=False,
+    ),
+    # Step 15m
+    AdminCapability(
+        key="integrations.read",
+        label="View integration providers and webhook endpoints",
+        minimum_level=AdminPermissionLevel.analyst,
+        module="Integrations",
+        can_write=False,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="integrations.manage",
+        label="Add and change integration providers and webhook endpoints",
+        minimum_level=AdminPermissionLevel.manager,
+        module="Integrations",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="system.read",
+        label="View service status, system incidents and alerts",
+        minimum_level=AdminPermissionLevel.analyst,
+        module="System status",
+        can_write=False,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="system.operate",
+        label="Open and update system incidents and alerts, record service health",
+        minimum_level=AdminPermissionLevel.support,
+        module="System status",
+        can_write=True,
+        can_delete=False,
+    ),
+    AdminCapability(
+        key="system.manage",
+        label="Add services and change their name, tier or owner",
+        minimum_level=AdminPermissionLevel.manager,
+        module="System status",
         can_write=True,
         can_delete=False,
     ),

@@ -185,6 +185,30 @@ export function StatChip({ status, count }) {
     deleted: 'border-gray-200 bg-gray-50 text-gray-700',
     unverified: 'border-[#E5E1D8] bg-[#FAF8F4] text-[#4A5568]',
     rejected: 'border-rose-200 bg-rose-50 text-rose-800',
+    // Steps 15k–15m: compliance operations, configuration, integrations and system status.
+    open: 'border-amber-200 bg-amber-50 text-amber-800',
+    investigating: 'border-amber-200 bg-amber-50 text-amber-800',
+    identified: 'border-amber-200 bg-amber-50 text-amber-800',
+    monitoring: 'border-blue-200 bg-blue-50 text-blue-800',
+    contained: 'border-blue-200 bg-blue-50 text-blue-800',
+    closed: 'border-gray-200 bg-gray-50 text-gray-700',
+    released: 'border-gray-200 bg-gray-50 text-gray-700',
+    retired: 'border-gray-200 bg-gray-50 text-gray-700',
+    compliant: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    'below-target': 'border-amber-200 bg-amber-50 text-amber-800',
+    'renewal-overdue': 'border-rose-200 bg-rose-50 text-rose-800',
+    upcoming: 'border-blue-200 bg-blue-50 text-blue-800',
+    overdue: 'border-rose-200 bg-rose-50 text-rose-800',
+    done: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    waived: 'border-gray-200 bg-gray-50 text-gray-700',
+    on: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    staged: 'border-amber-200 bg-amber-50 text-amber-800',
+    off: 'border-gray-200 bg-gray-50 text-gray-700',
+    archived: 'border-gray-200 bg-gray-50 text-gray-700',
+    paused: 'border-amber-200 bg-amber-50 text-amber-800',
+    disabled: 'border-gray-200 bg-gray-50 text-gray-700',
+    firing: 'border-rose-200 bg-rose-50 text-rose-800',
+    acknowledged: 'border-amber-200 bg-amber-50 text-amber-800',
   };
 
   const label = status ? status.replace(/-/g, ' ') : 'Status';
@@ -232,18 +256,19 @@ export function SkeletonCard({ className = '' }) {
   return <div className={`h-40 rounded-xl bg-[#E5E1D8]/60 animate-pulse ${className}`} />;
 }
 
-export function ToggleSwitch({ checked, onChange, label, id }) {
+export function ToggleSwitch({ checked, onChange, label, id, disabled = false }) {
   return (
     <button
       type="button"
       id={id}
       onClick={onChange}
+      disabled={disabled}
       role="switch"
       aria-checked={checked}
       aria-label={label}
       className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
         checked ? 'bg-[#B8955A]' : 'bg-[#E5E1D8]'
-      }`}
+      } ${disabled ? 'cursor-not-allowed opacity-60' : ''}`}
     >
       <span
         className={`block h-4 w-4 rounded-full bg-white shadow-sm transition-transform ${

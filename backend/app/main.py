@@ -20,14 +20,18 @@ from app.routers import (
     admin_appeals,
     admin_audit,
     admin_compliance,
+    admin_compliance_ops,
+    admin_config,
     admin_consents,
     admin_data_requests,
     admin_disputes,
     admin_fraud,
     admin_help,
+    admin_integrations,
     admin_moderation,
     admin_policies,
     admin_support,
+    admin_system,
     admin_users,
     admin_verifications,
     agreement,
@@ -193,6 +197,13 @@ def create_app() -> FastAPI:
     app.include_router(consents.router, prefix=settings.API_V1_PREFIX)
     # Step 15j: compliance registers (processing records, vendors, DPIAs).
     app.include_router(admin_compliance.router, prefix=settings.API_V1_PREFIX)
+    # Step 15k: compliance operations (incidents, legal holds, trainings, calendar).
+    app.include_router(admin_compliance_ops.router, prefix=settings.API_V1_PREFIX)
+    # Step 15l: platform configuration (feature flags, platform limits).
+    app.include_router(admin_config.router, prefix=settings.API_V1_PREFIX)
+    # Step 15m: integrations (providers, webhook endpoints) and system status.
+    app.include_router(admin_integrations.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_system.router, prefix=settings.API_V1_PREFIX)
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(skills.router, prefix=settings.API_V1_PREFIX)
     app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)

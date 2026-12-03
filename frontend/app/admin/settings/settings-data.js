@@ -1,3 +1,5 @@
+// Section list for /admin/settings. Section content comes from the API
+// (Steps 15a and 15l).
 import {
   User as UserIcon,
   Shield,
@@ -23,34 +25,4 @@ export const settingsSections = [
   { key: 'on-call', label: 'On-call schedule', icon: ClockIcon, desc: 'Contact methods, shifts' },
   { key: 'data', label: 'My audit trail', icon: FileIcon, desc: 'Audit entries, download' },
   { key: 'policies', label: 'Help and policies', icon: HelpCircle, desc: 'Acceptable use, conduct' },
-];
-
-export const profileData = {
-  name: 'Alex Kumar',
-  email: 'alex.kumar@forma.internal',
-  team: 'Platform Reliability & Security',
-  manager: 'Priya Sharma (VP Ops)',
-  roles: ['On-call engineer', 'SRE Lead'],
-  startDate: '2025-03-15',
-  location: 'Kolkata, India',
-};
-
-export const securityData = {
-  keys: [
-    { label: 'YubiKey 5 NFC (Primary)', type: 'FIDO2 Hardware Key', added: '2026-03-15', lastUsed: 'Today, 09:10 IST' },
-    { label: 'Platform Authenticator (Touch ID)', type: 'Passkey', added: '2026-03-16', lastUsed: 'Today, 08:30 IST' },
-  ],
-  recentActivity: [
-    { action: 'Session Re-authentication', detail: 'Hardware key check passed', time: 'Today, 09:10 IST', type: 'resolved' },
-    { action: 'Passkey Authenticated', detail: 'Touch ID verified', time: 'Today, 08:30 IST', type: 'resolved' },
-    { action: 'Emergency Break-Glass', detail: 'INC-2026-021 elevated pod access', time: 'Yesterday, 00:48 IST', type: 'pending' },
-  ],
-};
-
-export const notificationPrefs = [
-  { category: 'Security & MFA alerts', in_app: true, email: true, push: true, locked: true },
-  { category: 'Escalations & SEV1 Incidents', in_app: true, email: true, push: true, locked: true },
-  { category: 'Queue SLA Breaches', in_app: true, email: true, push: false, locked: false },
-  { category: 'Approval Requests', in_app: true, email: false, push: false, locked: false },
-  { category: 'System Maintenance Notices', in_app: true, email: false, push: false, locked: false },
 ];

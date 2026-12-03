@@ -70,3 +70,48 @@ export function termsText(v) {
       return 'No terms on record';
   }
 }
+
+// ---------------------------------------------------------------- Step 15k
+
+/** Chip key for any status value (StatChip prints the key as its label). */
+export const statusChip = chipKey;
+
+function hoursText(ms) {
+  const hours = Math.max(0, Math.round(Math.abs(ms) / 3_600_000));
+  return hours < 48 ? `${hours}h` : `${Math.round(hours / 24)}d`;
+}
+
+/**
+ * Regulator clock cell, from the server's `clock_state` and the due time it
+ * computed (aware_at + 72h). `urgent` marks the states shown in red.
+ */
+export function clockText(incident, now = Date.now()) {
+  const due = incident.notification_clock_due ? new Date(incident.notification_clock_due).getTime() : null;
+  switch (incident.clock_state) {
+    case 'running':
+    case 'due_soon':
+      return { text: due ? `Regulator notice due in ${hoursText(due - now)}` : 'Regulator notice due', urgent: incident.clock_state === 'due_soon' };
+    case 'overdue':
+      return { text: due ? `Regulator notice overdue by ${hoursText(now - due)}` : 'Regulator notice overdue', urgent: true };
+    case 'notified':
+      return { text: `Regulator notified ${fmtDay(incident.regulator_notified_at)}`, urgent: false };
+    case 'closed':
+      return { text: 'Closed', urgent: false };
+    default:
+      return { text: 'No notice required', urgent: false };
+  }
+}
+
+/** Training chip: retired, renewal overdue, below the 90% target, or compliant. */
+export function trainingChip(t) {
+  if (t.status === 'retired') return 'retired';
+  if (t.renewal_overdue) return 'renewal-overdue';
+  if (t.completion_pct === null || t.completion_pct === undefined) return 'unknown';
+  return Number(t.completion_pct) < 90 ? 'below-target' : 'compliant';
+}
+
+/** Calendar chip: the computed `overdue` wins over the stored status. */
+export const calendarChip = (item) => (item.overdue ? 'overdue' : chipKey(item.status));
+
+export const fmtPct = (value) =>
+  value === null || value === undefined ? '—' : `${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 2 })}%`;

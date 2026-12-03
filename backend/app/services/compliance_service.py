@@ -129,6 +129,7 @@ async def _write(
     reason: str,
     before: dict[str, Any] | None,
     after: dict[str, Any],
+    permission: str = PERM,
 ) -> None:
     """Audit (only the changed keys on an update) and commit; 409 if nothing changed."""
     if before is not None:
@@ -142,7 +143,7 @@ async def _write(
         db,
         ctx,
         action,
-        permission=PERM,
+        permission=permission,
         target_type=target_type,
         target_id=row.id,
         target_field=",".join(after) if before is not None else None,

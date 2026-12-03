@@ -6,6 +6,12 @@ from app.models.application_note import ApplicationNote
 from app.models.audit import AuditEvent, AuditExportRequest, AuditIntegrityCheck
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
 from app.models.compliance import ComplianceVendor, DataProcessingRecord, DpiaAssessment
+from app.models.compliance_ops import (
+    ComplianceCalendarItem,
+    ComplianceIncident,
+    ComplianceTraining,
+    LegalHold,
+)
 from app.models.consent import ConsentRecord, UserConsent
 from app.models.data_room import DataRoom, DataRoomDocument, DataRoomDocumentVersion, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
@@ -22,11 +28,13 @@ from app.models.hire import (
     OnboardingTemplateItem,
 )
 from app.models.hiring_request import HiringRequest, HiringRequestStatus, HiringRequestUrgency
+from app.models.integrations import IntegrationProvider, WebhookEndpoint
 from app.models.job import Job, JobBenefit, JobSkill
 from app.models.job_alert import AlertFrequency, JobAlert
 from app.models.job_application import ApplicationStageEvent, JobApplication
 from app.models.moderation import ModerationCase, UserReport
 from app.models.offer import JobOffer, JobOfferStatus, OfferDeclineReason
+from app.models.platform_config import AdminPreferences, FeatureFlag, PlatformLimit
 from app.models.policy import PolicyBlocklist, PolicyRule, TrustPolicy
 from app.models.practice import PracticeDrill, PracticeSession, PracticeTranscriptTurn
 from app.models.resume import (
@@ -43,6 +51,7 @@ from app.models.support import (
     SupportTicketCategory,
     SupportTicketMessage,
 )
+from app.models.system_status import SystemAlert, SystemIncident, SystemService
 from app.models.user import AccountStatus, ReviewState, User, UserRole, UserRoleRow
 from app.models.verification import Verification, VerificationCheck
 
@@ -63,6 +72,18 @@ __all__ = [
     "ComplianceVendor",
     "DataProcessingRecord",
     "DpiaAssessment",
+    "ComplianceCalendarItem",
+    "ComplianceIncident",
+    "ComplianceTraining",
+    "LegalHold",
+    "AdminPreferences",
+    "FeatureFlag",
+    "PlatformLimit",
+    "IntegrationProvider",
+    "WebhookEndpoint",
+    "SystemAlert",
+    "SystemIncident",
+    "SystemService",
     "ModerationCase",
     "UserReport",
     "AdminMember",
