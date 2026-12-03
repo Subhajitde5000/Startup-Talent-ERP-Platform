@@ -4860,6 +4860,297 @@ async def seed_step15j(db) -> tuple[int, int, int]:
     return processing_added, vendors_added, dpias_added
 
 
+
+# Step 15k phase B: the operations tabs on /admin/compliance used to hardcode
+# rows (compliance-data.js). Same records, in the API's vocabulary; dates are
+# relative to today so the regulator clock and calendar stay meaningful.
+# (type, severity, aware hours ago, status, subjects, notification required,
+#  summary)
+STEP15K_INCIDENTS = [
+    ("personal_data_breach", "high", 24, "open", 340, True,
+     "Exported applicant CSV shared with the wrong employer workspace."),
+    ("security_incident", "medium", 29 * 24, "contained", 0, False,
+     "Credential-stuffing burst against the sign-in endpoint; blocked by the rate limiter."),
+    ("misuse_by_staff", "low", 31 * 24, "closed", 2, False,
+     "Support agent opened two profiles without a ticket; access reviewed and coached."),
+]
+# (scope, target kind, hold reason, requested by, placed days ago)
+STEP15K_HOLDS = [
+    ("Account under regulator investigation", "user", "Regulator investigation", "compliance", 34),
+    ("Support case files", "support_ticket", "Litigation hold", "legal", 29),
+]
+# (title, scope, completion %, renews in days)
+STEP15K_TRAININGS = [
+    ("DPDP Personal Data Governance & Processing Standard", "All Staff", "98", 123),
+    ("Incident Response & Statutory Breach Notification Runbook", "Engineering & SRE", "100", 185),
+    ("Information Security & Access Control Policy (ISO 27001)", "Platform Admin", "96", 215),
+    ("Anti-Bribery, Anti-Money Laundering & Investor KYC Protocols", "Operations & Finance", "95", 123),
+]
+# (due in days, title, item type, owner email)
+STEP15K_CALENDAR = [
+    (-13, "Annual Cert-In Cyber Security Audit Milestone", "statutory_audit", "admin@forma.dev"),
+    (2, "Vendor Data Processing Addendum (DPA) Expiry Review", "contractual", "admin-support@forma.dev"),
+    (17, "DPDP Rights Processing Quarterly Review", "regulatory_filing", "admin-analyst@forma.dev"),
+    (33, "Annual Cryptographic Key Rotation & Deletion Sweep", "technical_review", "admin-manager@forma.dev"),
+]
+
+
+async def seed_step15k(db) -> tuple[int, int, int, int]:
+    """Idempotent: each table is filled only while it is empty."""
+    from app.models.compliance_ops import (
+        ComplianceCalendarItem,
+        ComplianceIncident,
+        ComplianceTraining,
+        LegalHold,
+    )
+    from app.models.support import SupportTicket
+    from app.services.reference_numbers import new_reference
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Compliance operations samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+    today = now.date()
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    manager = await user_by("admin-manager@forma.dev")
+    support = await user_by("admin-support@forma.dev")
+    incidents_added = holds_added = trainings_added = calendar_added = 0
+
+    if not (await db.execute(select(ComplianceIncident.id).limit(1))).first():
+        for itype, severity, aware_ago_h, status, subjects, required, summary in STEP15K_INCIDENTS:
+            aware = now - timedelta(hours=aware_ago_h)
+            db.add(ComplianceIncident(
+                reference=await new_reference(db, ComplianceIncident.reference, "CI", now),
+                incident_type=itype, severity=severity, aware_at=aware, status=status,
+                subject_count=subjects, notification_required=required,
+                notification_clock_due=aware + timedelta(hours=72) if required else None,
+                summary=summary, reported_by=support.id if support else None,
+                closed_at=aware + timedelta(days=3) if status == "closed" else None,
+                created_at=aware, updated_at=aware,
+            ))
+            await db.flush()
+            incidents_added += 1
+
+    if not (await db.execute(select(LegalHold.id).limit(1))).first():
+        held_user = await user_by("jobseeker@forma.dev")
+        ticket = (await db.execute(select(SupportTicket.id).limit(1))).scalar_one_or_none()
+        for scope, kind, reason, requester, placed_ago in STEP15K_HOLDS:
+            target_id = held_user.id if kind == "user" and held_user else ticket if kind == "support_ticket" else None
+            placed = now - timedelta(days=placed_ago)
+            db.add(LegalHold(
+                reference=await new_reference(db, LegalHold.reference, "HOLD", now),
+                scope=scope, target_type=kind if target_id else "other", target_id=target_id,
+                hold_reason=reason, requested_by=requester,
+                placed_by=manager.id if manager else None, placed_at=placed,
+                created_at=placed, updated_at=placed,
+            ))
+            await db.flush()
+            holds_added += 1
+
+    if not (await db.execute(select(ComplianceTraining.id).limit(1))).first():
+        for title, scope, completion, renew_in in STEP15K_TRAININGS:
+            db.add(ComplianceTraining(
+                title=title, scope=scope, completion_pct=Decimal(completion),
+                renew_on=today + timedelta(days=renew_in),
+            ))
+            trainings_added += 1
+
+    if not (await db.execute(select(ComplianceCalendarItem.id).limit(1))).first():
+        for due_in, title, item_type, owner_email in STEP15K_CALENDAR:
+            owner = await user_by(owner_email)
+            db.add(ComplianceCalendarItem(
+                due_date=today + timedelta(days=due_in), title=title, item_type=item_type,
+                owner_id=owner.id if owner else None,
+            ))
+            calendar_added += 1
+    await db.commit()
+    return incidents_added, holds_added, trainings_added, calendar_added
+
+
+# Step 15l phase B: /admin/config used to hardcode flags and limits
+# (config-data.js). Same records; "live" became on, owners use PlatformTeam.
+# (key, name, owner, status, rollout %)
+STEP15L_FLAGS = [
+    ("ai-interview-practice", "AI Voice Interview Practice v2", "ai_quality", "on", 100),
+    ("advanced-data-rooms", "High-Security Investor Data Rooms", "product", "staged", 25),
+    ("instant-bank-verification", "Instant UPI/Penny Drop Bank Verification", "trust", "staged", 10),
+    ("enterprise-sso-saml", "Enterprise SAML/SSO Enforcement", "security", "off", 0),
+    ("new-employer-pipeline", "Interactive Kanban Pipeline", "product", "on", 100),
+]
+# (key, label, value, unit, scope, owner)
+STEP15L_LIMITS = [
+    ("daily-job-posts", "Max Daily Job Postings (Employer Tier)", "50", "posts/day", "org", "product"),
+    ("api-rate-limit", "Global API Rate Limiting Threshold", "1000", "req/min", "global", "platform"),
+    ("storage-quota-per-org", "Encrypted Document Storage Quota", "10", "GB/org", "org", "platform"),
+    ("concurrent-interviews", "Simultaneous AI Practice Sessions", "25", "sessions", "global", "ai_quality"),
+]
+
+
+async def seed_step15l(db) -> tuple[int, int]:
+    """Idempotent: flags and limits are filled only while each table is empty.
+    Admin preferences are not seeded: everyone starts on the defaults."""
+    from app.models.platform_config import FeatureFlag, PlatformLimit
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Configuration samples require ENVIRONMENT=development")
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    manager = await user_by("admin-manager@forma.dev")
+    super_admin = await user_by("admin@forma.dev")
+    flags_added = limits_added = 0
+    if not (await db.execute(select(FeatureFlag.id).limit(1))).first():
+        for key, name, owner, status, rollout in STEP15L_FLAGS:
+            db.add(FeatureFlag(
+                key=key, name=name, flag_type="boolean", value=status != "off", status=status,
+                environments="production", rollout_pct=rollout, owner_team=owner,
+                changed_by=manager.id if manager else None,
+            ))
+            flags_added += 1
+    if not (await db.execute(select(PlatformLimit.id).limit(1))).first():
+        for key, label, value, unit, scope, owner in STEP15L_LIMITS:
+            db.add(PlatformLimit(
+                limit_key=key, label=label, value_num=Decimal(value), unit=unit, scope=scope,
+                owner_team=owner, updated_by=super_admin.id if super_admin else None,
+            ))
+            limits_added += 1
+    await db.commit()
+    return flags_added, limits_added
+
+
+# Step 15m phase B: /admin/integrations and /admin/system used to hardcode
+# rows (integrations-data.js, system-data.js). Same records in the API's
+# vocabulary; secret references point at a vault path, never a secret.
+# (key, name, category, status, quota %, rotation due in days, fallback)
+STEP15M_PROVIDERS = [
+    ("kyc-aml", "Identity & Entity Verification (KYC/AML)", "identity", "active", "62", 48,
+     "Manual Quorum Review"),
+    ("payments-upi", "Payments Gateway (UPI & Net Banking)", "payments", "degraded", "78", 12,
+     "Provider B Automatic Routing"),
+    ("email-dispatch", "Transactional Email Dispatch", "communications", "active", "45", 93,
+     "Priority Dead-Letter Queue"),
+    ("sms-otp", "SMS OTP Delivery", "communications", "active", "31", 79, "WhatsApp Business API"),
+    ("llm-gemini", "Gemini Foundation Language Model", "ai", "active", "67", 22,
+     "Degraded Offline Prompts"),
+]
+# (provider key, endpoint, signature, delivery %, avg latency ms)
+STEP15M_WEBHOOKS = [
+    ("payments-upi", "/webhooks/payments", "hmac_sha256", "99.8", 140),
+    ("kyc-aml", "/webhooks/kyc", "jwt_rs256", "99.5", 220),
+    ("email-dispatch", "/webhooks/email", "hmac_sha256", "99.9", 80),
+]
+# (key, name, tier, status, SLO %, p95 ms, error rate %, owner)
+STEP15M_SERVICES = [
+    ("payments", "Payments & Billing Gateway", 1, "degraded", "99.81", 840, "2.1", "payments"),
+    ("auth", "Authentication & Session Store", 1, "operational", "99.97", 120, "0.1", "identity"),
+    ("notifications", "Notification Dispatch Engine", 1, "operational", "99.96", 450, "0.4", "platform"),
+    ("jobs", "Job Board & Pipeline DB", 1, "operational", "99.93", 320, "0.2", "hiring"),
+    ("verification", "Identity & Entity Verification", 1, "operational", "99.96", 680, "0.5", "trust"),
+    ("audit", "Cryptographic Audit Log Engine", 1, "operational", "99.92", 150, "0.1", "platform"),
+    ("analytics-pipeline", "Analytics Streaming Pipeline", 2, "degraded", "98.80", 2500, "1.2", "data"),
+    ("practice-trainer", "AI Practice Trainer", 2, "operational", None, None, None, "ai_quality"),
+]
+# (title, severity, state, started minutes ago, resolved after minutes, affected, impact)
+STEP15M_INCIDENTS = [
+    ("Payment retries delayed", "high", "identified", 45, None, "~2,400 users",
+     "Payment webhook acknowledgments delayed by upstream gateway latency; automatic retry queue active."),
+    ("Search index sync lag", "medium", "resolved", 29 * 60, 150, "~890 users",
+     "Sub-second search degradation"),
+]
+# (service key, rule, severity, state, started minutes ago, linked incident title)
+STEP15M_ALERTS = [
+    ("payments", "Payment retry latency > 5s", "high", "firing", 24, "Payment retries delayed"),
+    ("analytics-pipeline", "Event ingestion lag > 10 min", "medium", "firing", 12, None),
+    ("practice-trainer", "Speech-to-text error rate spike", "medium", "acknowledged", 105, None),
+]
+
+
+async def seed_step15m(db) -> tuple[int, int, int, int, int]:
+    """Idempotent: providers (with webhooks) and services (with incidents and
+    alerts) are filled only while their parent table is empty."""
+    from app.models.integrations import IntegrationProvider, WebhookEndpoint
+    from app.models.system_status import SystemAlert, SystemIncident, SystemService
+    from app.services.reference_numbers import new_reference
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Integration and system status samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+    today = now.date()
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    providers_added = webhooks_added = services_added = incidents_added = alerts_added = 0
+    if not (await db.execute(select(IntegrationProvider.id).limit(1))).first():
+        providers: dict[str, IntegrationProvider] = {}
+        for key, name, category, status, quota, rotation_in, fallback in STEP15M_PROVIDERS:
+            row = IntegrationProvider(
+                provider_key=key, name=name, category=category, status=status,
+                quota_used_pct=Decimal(quota), secret_rotation_due=today + timedelta(days=rotation_in),
+                fallback_enabled=True, fallback_strategy=fallback,
+            )
+            db.add(row)
+            providers[key] = row
+            providers_added += 1
+        await db.flush()
+        for provider_key, path, scheme, rate, latency in STEP15M_WEBHOOKS:
+            db.add(WebhookEndpoint(
+                provider_id=providers[provider_key].id, endpoint_path=path, signature_scheme=scheme,
+                secret_ref=f"vault:forma/dev/webhooks/{provider_key}",
+                delivery_rate_pct=Decimal(rate), avg_latency_ms=latency,
+            ))
+            webhooks_added += 1
+
+    if not (await db.execute(select(SystemService.id).limit(1))).first():
+        support = await user_by("admin-support@forma.dev")
+        services: dict[str, SystemService] = {}
+        for key, name, tier, status, slo, p95, errors, owner in STEP15M_SERVICES:
+            row = SystemService(
+                service_key=key, name=name, tier=tier, status=status,
+                slo_attainment=Decimal(slo) if slo else None, p95_ms=p95,
+                error_rate_pct=Decimal(errors) if errors else None, owner=owner,
+                checked_at=now - timedelta(minutes=5),
+            )
+            db.add(row)
+            services[key] = row
+            services_added += 1
+        incidents: dict[str, SystemIncident] = {}
+        for title, severity, state, started_ago, resolved_after, affected, impact in STEP15M_INCIDENTS:
+            started = now - timedelta(minutes=started_ago)
+            row = SystemIncident(
+                reference=await new_reference(db, SystemIncident.reference, "INC", now),
+                title=title, severity=severity, state=state, affected=affected, impact=impact,
+                started_at=started,
+                resolved_at=started + timedelta(minutes=resolved_after) if resolved_after else None,
+                opened_by=support.id if support else None, created_at=started, updated_at=started,
+            )
+            db.add(row)
+            await db.flush()
+            incidents[title] = row
+            incidents_added += 1
+        for service_key, rule, severity, state, started_ago, incident_title in STEP15M_ALERTS:
+            started = now - timedelta(minutes=started_ago)
+            acknowledged = state == "acknowledged"
+            db.add(SystemAlert(
+                service_id=services[service_key].id, rule=rule, severity=severity, state=state,
+                incident_id=incidents[incident_title].id if incident_title else None,
+                started_at=started,
+                acknowledged_by=support.id if acknowledged and support else None,
+                acknowledged_at=started + timedelta(minutes=10) if acknowledged else None,
+            ))
+            alerts_added += 1
+    await db.commit()
+    return providers_added, webhooks_added, services_added, incidents_added, alerts_added
+
 # Step 15b phase B: the /admin/audit demo page used to hardcode audit rows and
 # export requests (audit-data.js). Those used actions the backend does not
 # have (refund, break-glass, feature flag), so the seed writes real events
@@ -7013,6 +7304,19 @@ async def seed() -> None:
         # Step 15j: processing records, vendors and DPIAs.
         processing_15j_added, vendors_15j_added, dpias_15j_added = await seed_step15j(db)
 
+        # Step 15k: compliance incidents, legal holds, trainings and calendar
+        # (after 15a admins, the demo accounts and the 15h tickets).
+        (incidents_15k_added, holds_15k_added, trainings_15k_added,
+         calendar_15k_added) = await seed_step15k(db)
+
+        # Step 15l: feature flags and platform limits.
+        flags_15l_added, limits_15l_added = await seed_step15l(db)
+
+        # Step 15m: integration providers, webhooks, system services,
+        # incidents and alerts.
+        (providers_15m_added, webhooks_15m_added, services_15m_added,
+         incidents_15m_added, alerts_15m_added) = await seed_step15m(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -7037,6 +7341,11 @@ async def seed() -> None:
           f"{consents_15i_added} / {decisions_15i_added}")
     print(f"  + processing records / vendors / DPIAs (15j): {processing_15j_added} / "
           f"{vendors_15j_added} / {dpias_15j_added}")
+    print(f"  + compliance incidents / legal holds / trainings / calendar items (15k): "
+          f"{incidents_15k_added} / {holds_15k_added} / {trainings_15k_added} / {calendar_15k_added}")
+    print(f"  + feature flags / platform limits (15l): {flags_15l_added} / {limits_15l_added}")
+    print(f"  + providers / webhooks / services / incidents / alerts (15m): {providers_15m_added} / "
+          f"{webhooks_15m_added} / {services_15m_added} / {incidents_15m_added} / {alerts_15m_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

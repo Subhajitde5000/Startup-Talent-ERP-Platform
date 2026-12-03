@@ -1,5 +1,14 @@
 'use client';
 
+/**
+ * /admin/config/new (Step 15l): create a feature flag with POST
+ * /admin/config/flags (manager and above). The activation switch maps to the
+ * flag status: off → "off"; on → "staged" below 100% rollout, "on" at 100%.
+ * New flags apply to production. The reason is asked for in ReasonDialog and
+ * recorded in the audit log; server validation errors land on the form
+ * fields (409 KEY_TAKEN on the key). The unsent draft stays in localStorage
+ * (form fields only, never credentials).
+ */
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -12,40 +21,82 @@ import {
   Clock,
   Sparkles,
   Info,
-  ShieldAlert,
-  Percent,
-  Layers,
 } from 'lucide-react';
 import { AdminShell } from '@/components';
+import RoleGuard from '@/components/role-guard';
+import { FieldError } from '@/components/async-state';
+import { api } from '@/lib/api/client';
+import ReasonDialog, { ActionToast, apiFieldErrors } from '../../users/reason-dialog';
 import {
   Card,
   Btn,
-  StatChip,
   ToggleSwitch,
   toast,
 } from '@/components/admin-ui';
 
 const DRAFT_STORAGE_KEY = 'admin_feature_flag_draft_v1';
 
-export default function NewFeatureFlagPage() {
-  const router = useRouter();
+/** PlatformTeam values (backend) and their labels. */
+const OWNER_TEAMS = [
+  { value: 'product', label: 'Product Engineering' },
+  { value: 'ai_quality', label: 'AI Quality & Models' },
+  { value: 'trust', label: 'Trust, Safety & KYC' },
+  { value: 'security', label: 'Infrastructure & Security' },
+  { value: 'platform', label: 'Platform Core SRE' },
+  { value: 'payments', label: 'Payments' },
+  { value: 'identity', label: 'Identity' },
+  { value: 'hiring', label: 'Hiring' },
+  { value: 'data', label: 'Data' },
+];
+const TEAM_LABEL = Object.fromEntries(OWNER_TEAMS.map((t) => [t.value, t.label]));
 
-  const emptyForm = {
-    key: '',
-    name: '',
-    owner: 'product',
-    rollout: 50,
-    status: 'staged',
-    enabled: true,
-    description: '',
-    targetRoles: ['Startups', 'Employers'],
+/** API field → form field, so 422s land under the right input. */
+const FORM_FIELDS = { key: 'key', name: 'name', owner_team: 'owner', rollout_pct: 'rollout', description: 'description' };
+
+const emptyForm = {
+  key: '',
+  name: '',
+  owner: 'product',
+  rollout: 50,
+  enabled: true,
+  description: '',
+};
+
+/** Drafts saved before Step 15l used hyphenated owners and a roles list. */
+function restoreDraft(data) {
+  const owner = String(data.owner || '').replace(/-/g, '_');
+  const rollout = Number(data.rollout);
+  return {
+    key: String(data.key || ''),
+    name: String(data.name || ''),
+    owner: TEAM_LABEL[owner] ? owner : emptyForm.owner,
+    rollout: Number.isFinite(rollout) ? Math.min(100, Math.max(0, rollout)) : emptyForm.rollout,
+    enabled: data.enabled !== false,
+    description: String(data.description || ''),
   };
+}
+
+const flagStatus = (form) => (!form.enabled ? 'off' : form.rollout >= 100 ? 'on' : 'staged');
+const STATUS_TEXT = { off: 'Off', staged: 'Staged', on: 'On' };
+
+export default function NewFeatureFlagPage() {
+  return (
+    <RoleGuard adminLevel="manager">
+      <NewFeatureFlagForm />
+    </RoleGuard>
+  );
+}
+
+function NewFeatureFlagForm() {
+  const router = useRouter();
 
   const [form, setForm] = useState(emptyForm);
   const [lastAutoSaved, setLastAutoSaved] = useState(null);
   const [hasDraftNotice, setHasDraftNotice] = useState(false);
   const [draftSavedAt, setDraftSavedAt] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errors, setErrors] = useState({});
+  const [confirming, setConfirming] = useState(false);
 
   // Restore draft if exists
   useEffect(() => {
@@ -54,7 +105,7 @@ export default function NewFeatureFlagPage() {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed?.data && (parsed.data.name || parsed.data.key)) {
-          setForm(parsed.data);
+          setForm(restoreDraft(parsed.data));
           setDraftSavedAt(parsed.savedAt || 'Earlier session');
           setHasDraftNotice(true);
         }
@@ -100,6 +151,7 @@ export default function NewFeatureFlagPage() {
       setForm(emptyForm);
       setHasDraftNotice(false);
       setLastAutoSaved(null);
+      setErrors({});
       toast('Draft discarded. Form reset.');
     } catch (e) {}
   };
@@ -114,24 +166,54 @@ export default function NewFeatureFlagPage() {
     return score;
   }, [form]);
 
+  const status = flagStatus(form);
+
   const handleSubmit = (e) => {
     e.preventDefault();
-    if (!form.name.trim() || !form.key.trim()) {
-      toast('Please provide a Flag Name and Unique Key Identifier');
-      return;
-    }
+    const missing = {};
+    if (!form.name.trim()) missing.name = 'Give the flag a name.';
+    if (!form.key.trim()) missing.key = 'Give the flag a key.';
+    setErrors(missing);
+    if (Object.keys(missing).length) return;
+    setConfirming(true);
+  };
 
+  // Called by ReasonDialog. Form-field errors close the dialog and show on
+  // the form; reason errors and anything else stay in the dialog.
+  const create = async ({ reason }) => {
     setIsSubmitting(true);
-    setTimeout(() => {
+    try {
+      const flag = await api.admin.config.createFlag({
+        reason,
+        key: form.key.trim(),
+        name: form.name.trim(),
+        description: form.description.trim() || null,
+        status,
+        rollout_pct: form.rollout,
+        owner_team: form.owner,
+        environments: ['production'],
+      });
       try {
         localStorage.removeItem(DRAFT_STORAGE_KEY);
       } catch (err) {}
+      setConfirming(false);
+      toast(`Feature flag "${flag.name}" created (${flag.status})`);
+      router.push('/admin/config');
+    } catch (err) {
       setIsSubmitting(false);
-      toast(`Feature flag "${form.name}" successfully created and staged for rollout`);
-      setTimeout(() => {
-        router.push('/admin/config');
-      }, 600);
-    }, 500);
+      const fields = apiFieldErrors(err);
+      if (err?.code === 'KEY_TAKEN') fields.key = err.message;
+      const onForm = {};
+      for (const [api_field, form_field] of Object.entries(FORM_FIELDS)) {
+        if (fields[api_field]) onForm[form_field] = fields[api_field];
+      }
+      if (Object.keys(onForm).length) {
+        setErrors(onForm);
+        setConfirming(false);
+        return;
+      }
+      throw err;
+    }
   };
 
   return (
@@ -150,7 +232,7 @@ export default function NewFeatureFlagPage() {
             <div className="flex items-center gap-2 mb-1">
               <span className="font-mono text-xs font-bold text-[#B8955A]">FEATURE FLAG REGISTRY</span>
               <span className="px-2 py-0.5 rounded text-[10px] bg-amber-100 text-amber-800 font-medium">
-                Draft (Staged)
+                Draft ({STATUS_TEXT[status]})
               </span>
               {lastAutoSaved && (
                 <span className="text-[10px] text-[#A0A7B4] flex items-center gap-1 font-mono">
@@ -162,7 +244,7 @@ export default function NewFeatureFlagPage() {
               Create New Feature Flag & Canary Rollout
             </h1>
             <p className="text-xs text-[#4A5568] mt-0.5">
-              Register a dynamic configuration switch, set rollout quotas, and define targeted roles.
+              Register a dynamic configuration switch and set its rollout percentage.
             </p>
           </div>
         </div>
@@ -245,9 +327,12 @@ export default function NewFeatureFlagPage() {
                     }));
                   }}
                   placeholder="e.g. AI Voice Interview Practice v2"
+                  maxLength={200}
+                  aria-invalid={Boolean(errors.name)}
                   className="w-full h-9 px-3 rounded-lg border border-[#E5E1D8] bg-white text-xs focus:outline-none focus:border-[#B8955A] font-medium text-[#0F1B2D]"
                   required
                 />
+                <FieldError>{errors.name}</FieldError>
               </div>
 
               <div className="grid gap-3 sm:grid-cols-2">
@@ -261,10 +346,13 @@ export default function NewFeatureFlagPage() {
                     value={form.key}
                     onChange={(e) => setForm({ ...form, key: e.target.value })}
                     placeholder="ai-interview-practice-v2"
+                    maxLength={63}
+                    aria-invalid={Boolean(errors.key)}
                     className="w-full h-9 px-3 rounded-lg border border-[#E5E1D8] bg-white text-xs focus:outline-none focus:border-[#B8955A] font-mono text-[#0F1B2D]"
                     required
                   />
-                  <p className="text-[11px] text-[#A0A7B4] mt-1">Used in code: `if (useFeature('{form.key || 'key'}'))`</p>
+                  <FieldError>{errors.key}</FieldError>
+                  <p className="text-[11px] text-[#A0A7B4] mt-1">Lowercase letters, digits and hyphens; fixed after creation.</p>
                 </div>
 
                 <div>
@@ -277,12 +365,11 @@ export default function NewFeatureFlagPage() {
                     onChange={(e) => setForm({ ...form, owner: e.target.value })}
                     className="w-full h-9 px-3 rounded-lg border border-[#E5E1D8] bg-white text-xs focus:outline-none focus:border-[#B8955A]"
                   >
-                    <option value="product">Product Engineering</option>
-                    <option value="ai-quality">AI Quality & Models</option>
-                    <option value="trust">Trust, Safety & KYC</option>
-                    <option value="security">Infrastructure & Security</option>
-                    <option value="platform">Platform Core SRE</option>
+                    {OWNER_TEAMS.map((t) => (
+                      <option key={t.value} value={t.value}>{t.label}</option>
+                    ))}
                   </select>
+                  <FieldError>{errors.owner}</FieldError>
                 </div>
               </div>
 
@@ -291,7 +378,10 @@ export default function NewFeatureFlagPage() {
                 <div className="flex items-center justify-between">
                   <div>
                     <span className="font-semibold text-xs text-[#0F1B2D] block">Initial Activation State</span>
-                    <span className="text-[11px] text-[#4A5568]">Enable flag evaluation upon creation</span>
+                    <span className="text-[11px] text-[#4A5568]">
+                      Starts as <strong>{STATUS_TEXT[status]}</strong>
+                      {form.enabled ? (form.rollout >= 100 ? ' (full rollout)' : ' (partial rollout)') : ''}
+                    </span>
                   </div>
                   <ToggleSwitch
                     checked={form.enabled}
@@ -320,6 +410,7 @@ export default function NewFeatureFlagPage() {
                     <span>50% (Canary)</span>
                     <span>100% (General Availability)</span>
                   </div>
+                  <FieldError>{errors.rollout}</FieldError>
                 </div>
               </div>
 
@@ -333,8 +424,11 @@ export default function NewFeatureFlagPage() {
                   value={form.description}
                   onChange={(e) => setForm({ ...form, description: e.target.value })}
                   placeholder="Detail what this flag controls and fallback behavior if disabled..."
+                  maxLength={2000}
+                  aria-invalid={Boolean(errors.description)}
                   className="w-full p-3 rounded-lg border border-[#E5E1D8] bg-white text-xs focus:outline-none focus:border-[#B8955A]"
                 />
+                <FieldError>{errors.description}</FieldError>
               </div>
 
               {/* Form Action Controls */}
@@ -367,7 +461,7 @@ export default function NewFeatureFlagPage() {
                 <span className={`px-2 py-0.5 rounded text-[10px] font-semibold ${
                   form.enabled ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-100 text-gray-600'
                 }`}>
-                  {form.enabled ? 'ENABLED' : 'DISABLED'}
+                  {STATUS_TEXT[status].toUpperCase()}
                 </span>
               </div>
 
@@ -376,7 +470,7 @@ export default function NewFeatureFlagPage() {
                   {form.name || 'Untitled Feature Flag'}
                 </h4>
                 <p className="text-[11px] text-[#4A5568] mt-1">
-                  Owner: <span className="capitalize font-semibold text-[#0F1B2D]">{form.owner}</span>
+                  Owner: <span className="font-semibold text-[#0F1B2D]">{TEAM_LABEL[form.owner]}</span>
                 </p>
               </div>
 
@@ -387,7 +481,7 @@ export default function NewFeatureFlagPage() {
                 </div>
                 <div className="flex justify-between">
                   <span className="text-[#4A5568]">Environment:</span>
-                  <span className="font-medium text-[#286749]">Production Clusters</span>
+                  <span className="font-medium text-[#286749]">Production</span>
                 </div>
               </div>
 
@@ -414,14 +508,25 @@ export default function NewFeatureFlagPage() {
           <div className="p-4 rounded-xl border border-[#E5E1D8] bg-white space-y-2 text-xs">
             <div className="flex items-center gap-2 font-semibold text-[#0F1B2D]">
               <Info size={14} className="text-[#B8955A]" />
-              <span>Etcd Key-Value Sync</span>
+              <span>Audited change</span>
             </div>
             <p className="text-[#4A5568] text-[11px] leading-relaxed">
-              Upon deployment, this flag is propagated instantly to edge clusters and front-facing microservices within 400ms.
+              Creating the flag stores it with your reason in the audit log. Status, rollout and environments can be changed later from Configuration.
             </p>
           </div>
         </div>
       </div>
+
+      {confirming && (
+        <ReasonDialog
+          title={`Create flag ${form.key.trim()}?`}
+          description={`"${form.name.trim()}" starts as ${STATUS_TEXT[status].toLowerCase()} at ${form.rollout}% rollout in production.`}
+          confirmLabel="Create flag"
+          onSubmit={create}
+          onClose={() => setConfirming(false)}
+        />
+      )}
+      <ActionToast />
     </AdminShell>
   );
 }

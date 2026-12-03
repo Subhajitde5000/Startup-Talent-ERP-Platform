@@ -282,6 +282,90 @@ export type DpiaPage = components["schemas"]["DpiaPage"];
 export type DpiaDetail = components["schemas"]["DpiaDetail"];
 export type DpiaCreate = components["schemas"]["DpiaCreate"];
 export type DpiaUpdate = components["schemas"]["DpiaUpdate"];
+// Step 15k: compliance operations (incidents, legal holds, trainings, calendar).
+export type ComplianceOverview = components["schemas"]["ComplianceOverview"];
+export type ComplianceIncidentType = components["schemas"]["IncidentType"];
+export type ComplianceIncidentStatus = components["schemas"]["IncidentStatus"];
+export type ComplianceSeverity = components["schemas"]["SeverityLevel"];
+export type ComplianceClockState = ComplianceIncidentRead["clock_state"];
+export type ComplianceIncidentRead = components["schemas"]["IncidentRead"];
+export type ComplianceIncidentPage = components["schemas"]["IncidentPage"];
+export type ComplianceIncidentDetail = components["schemas"]["IncidentDetail"];
+export type ComplianceIncidentCreate = components["schemas"]["IncidentCreate"];
+export type ComplianceIncidentUpdate = components["schemas"]["IncidentUpdate"];
+export type HoldStatus = components["schemas"]["HoldStatus"];
+export type HoldTargetType = components["schemas"]["HoldTargetType"];
+export type HoldRequester = components["schemas"]["HoldRequester"];
+export type LegalHoldRead = components["schemas"]["LegalHoldRead"];
+export type LegalHoldPage = components["schemas"]["LegalHoldPage"];
+export type LegalHoldDetail = components["schemas"]["LegalHoldDetail"];
+export type LegalHoldCreate = components["schemas"]["LegalHoldCreate"];
+export type TrainingStatus = components["schemas"]["TrainingStatus"];
+export type TrainingRead = components["schemas"]["TrainingRead"];
+export type TrainingPage = components["schemas"]["TrainingPage"];
+export type TrainingCreate = components["schemas"]["TrainingCreate"];
+export type TrainingUpdate = components["schemas"]["TrainingUpdate"];
+export type CalendarStatus = components["schemas"]["CalendarStatus"];
+export type CalendarItemType = components["schemas"]["CalendarItemType"];
+export type CalendarItemRead = components["schemas"]["CalendarItemRead"];
+export type CalendarPage = components["schemas"]["CalendarPage"];
+export type CalendarItemCreate = components["schemas"]["CalendarItemCreate"];
+export type CalendarItemUpdate = components["schemas"]["CalendarItemUpdate"];
+// Step 15l: platform configuration and your own console preferences.
+export type PlatformTeam = components["schemas"]["PlatformTeam"];
+export type FlagStatus = components["schemas"]["FlagStatus"];
+export type FlagKind = components["schemas"]["FlagKind"];
+export type FlagEnvironment = components["schemas"]["FlagEnvironment"];
+export type FeatureFlagRead = components["schemas"]["FeatureFlagRead"];
+export type FeatureFlagPage = components["schemas"]["FeatureFlagPage"];
+export type FeatureFlagDetail = components["schemas"]["FeatureFlagDetail"];
+export type FeatureFlagCreate = components["schemas"]["FeatureFlagCreate"];
+export type FeatureFlagUpdate = components["schemas"]["FeatureFlagUpdate"];
+export type LimitScope = components["schemas"]["LimitScope"];
+export type PlatformLimitRead = components["schemas"]["PlatformLimitRead"];
+export type PlatformLimitPage = components["schemas"]["PlatformLimitPage"];
+export type PlatformLimitDetail = components["schemas"]["PlatformLimitDetail"];
+export type PlatformLimitCreate = components["schemas"]["PlatformLimitCreate"];
+export type PlatformLimitUpdate = components["schemas"]["PlatformLimitUpdate"];
+export type AdminPreferencesRead = components["schemas"]["AdminPreferencesRead"];
+export type AdminPreferencesUpdate = components["schemas"]["AdminPreferencesUpdate"];
+// Step 15m: integrations (providers, webhook endpoints) and system status.
+export type IntegrationCategory = components["schemas"]["IntegrationCategory"];
+export type ProviderStatus = components["schemas"]["ProviderStatus"];
+export type RotationState = ProviderRead["rotation_state"];
+export type ProviderRead = components["schemas"]["ProviderRead"];
+export type ProviderPage = components["schemas"]["ProviderPage"];
+export type ProviderDetail = components["schemas"]["ProviderDetail"];
+export type ProviderCreate = components["schemas"]["ProviderCreate"];
+export type ProviderUpdate = components["schemas"]["ProviderUpdate"];
+export type SignatureScheme = components["schemas"]["SignatureScheme"];
+export type WebhookStatus = components["schemas"]["WebhookStatus"];
+export type WebhookRead = components["schemas"]["WebhookRead"];
+export type WebhookPage = components["schemas"]["WebhookPage"];
+export type WebhookDetail = components["schemas"]["WebhookDetail"];
+export type WebhookCreate = components["schemas"]["WebhookCreate"];
+export type WebhookUpdate = components["schemas"]["WebhookUpdate"];
+export type ServiceStatus = components["schemas"]["ServiceStatus"];
+export type SystemSeverity = components["schemas"]["SystemSeverity"];
+export type SystemIncidentState = components["schemas"]["SystemIncidentState"];
+export type SystemAlertState = components["schemas"]["AlertState"];
+export type SystemSummary = components["schemas"]["SystemSummary"];
+export type SystemServiceRead = components["schemas"]["ServiceRead"];
+export type SystemServicePage = components["schemas"]["ServicePage"];
+export type SystemServiceDetail = components["schemas"]["ServiceDetail"];
+export type SystemServiceCreate = components["schemas"]["ServiceCreate"];
+export type SystemServiceUpdate = components["schemas"]["ServiceUpdate"];
+export type SystemServiceHealthUpdate = components["schemas"]["ServiceHealthUpdate"];
+export type SystemIncidentRead = components["schemas"]["SystemIncidentRead"];
+export type SystemIncidentPage = components["schemas"]["SystemIncidentPage"];
+export type SystemIncidentDetail = components["schemas"]["SystemIncidentDetail"];
+export type SystemIncidentCreate = components["schemas"]["SystemIncidentCreate"];
+export type SystemIncidentUpdate = components["schemas"]["SystemIncidentUpdate"];
+export type SystemAlertRead = components["schemas"]["SystemAlertRead"];
+export type SystemAlertPage = components["schemas"]["SystemAlertPage"];
+export type SystemAlertDetail = components["schemas"]["SystemAlertDetail"];
+export type SystemAlertCreate = components["schemas"]["SystemAlertCreate"];
+export type SystemAlertUpdate = components["schemas"]["SystemAlertUpdate"];
 
 /** Query for GET /admin/users. */
 export interface AdminUserQuery {
@@ -520,6 +604,124 @@ export interface DpiaQuery {
   status?: DpiaStatus;
   risk_level?: ComplianceRiskTier;
   review_overdue?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/compliance/incidents (Step 15k). */
+export interface ComplianceIncidentQuery {
+  status?: ComplianceIncidentStatus;
+  severity?: ComplianceSeverity;
+  incident_type?: ComplianceIncidentType;
+  clock_state?: ComplianceClockState;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/compliance/legal-holds (Step 15k). */
+export interface LegalHoldQuery {
+  status?: HoldStatus;
+  target_type?: HoldTargetType;
+  target_id?: string;
+  requested_by?: HoldRequester;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/compliance/trainings (Step 15k). */
+export interface TrainingQuery {
+  status?: TrainingStatus;
+  below_target?: boolean;
+  renewal_overdue?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/compliance/calendar (Step 15k; dates are YYYY-MM-DD, inclusive). */
+export interface CalendarQuery {
+  status?: CalendarStatus;
+  item_type?: CalendarItemType;
+  owner_id?: string;
+  overdue?: boolean;
+  due_from?: string;
+  due_to?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/config/flags (Step 15l). */
+export interface FeatureFlagQuery {
+  status?: FlagStatus;
+  owner_team?: PlatformTeam;
+  flag_type?: FlagKind;
+  environment?: FlagEnvironment;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/config/limits (Step 15l). */
+export interface PlatformLimitQuery {
+  scope?: LimitScope;
+  owner_team?: PlatformTeam;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/integrations/providers (Step 15m). */
+export interface ProviderQuery {
+  status?: ProviderStatus;
+  category?: IntegrationCategory;
+  rotation_state?: RotationState;
+  fallback_enabled?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/integrations/webhooks (Step 15m). */
+export interface WebhookQuery {
+  provider_id?: string;
+  status?: WebhookStatus;
+  signature_scheme?: SignatureScheme;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/system/services (Step 15m). */
+export interface SystemServiceQuery {
+  status?: ServiceStatus;
+  tier?: number;
+  owner?: PlatformTeam;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/system/incidents (Step 15m; `open` = every unresolved state). */
+export interface SystemIncidentQuery {
+  state?: SystemIncidentState;
+  severity?: SystemSeverity;
+  open?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/system/alerts (Step 15m; `open` = firing or acknowledged). */
+export interface SystemAlertQuery {
+  state?: SystemAlertState;
+  severity?: SystemSeverity;
+  service_id?: string;
+  incident_id?: string;
+  open?: boolean;
   q?: string;
   limit?: number;
   offset?: number;
@@ -4384,6 +4586,14 @@ export const api = {
     updateMe: (body: AdminMeUpdate) =>
       adminRequest<AdminMeRead>("/admin/me", { method: "PATCH", body }),
 
+    /** Step 15l: your own console preferences (any active admin; no reason needed). */
+    preferences: (signal?: AbortSignal) =>
+      adminRequest<AdminPreferencesRead>("/admin/me/preferences", { signal }),
+
+    /** Send only what changes; a change that changes nothing writes nothing. */
+    updatePreferences: (body: AdminPreferencesUpdate) =>
+      adminRequest<AdminPreferencesRead>("/admin/me/preferences", { method: "PATCH", body }),
+
     sessions: (query: { limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
       adminRequest<AdminSessionPage>("/admin/me/sessions", { query, signal }),
 
@@ -4846,6 +5056,172 @@ export const api = {
       /** The author cannot decide their own DPIA (409 SELF_ACTION). */
       updateDpia: (id: string, body: DpiaUpdate) =>
         adminRequest<DpiaDetail>(`/admin/compliance/dpias/${id}`, { method: "PATCH", body }),
+
+      /** Step 15k: counts for the summary strip (analyst+). */
+      overview: (signal?: AbortSignal) =>
+        adminRequest<ComplianceOverview>("/admin/compliance/overview", { signal }),
+
+      listIncidents: (query: ComplianceIncidentQuery = {}, signal?: AbortSignal) =>
+        adminRequest<ComplianceIncidentPage>("/admin/compliance/incidents", {
+          query: { ...query },
+          signal,
+        }),
+
+      getIncident: (id: string, signal?: AbortSignal) =>
+        adminRequest<ComplianceIncidentDetail>(`/admin/compliance/incidents/${id}`, { signal }),
+
+      /** Support and above: the regulator clock starts at `aware_at`. */
+      reportIncident: (body: ComplianceIncidentCreate) =>
+        adminRequest<ComplianceIncidentDetail>("/admin/compliance/incidents", { method: "POST", body }),
+
+      /** Closing a notifiable incident needs `regulator_notified_at` (409 NOTIFICATION_MISSING). */
+      updateIncident: (id: string, body: ComplianceIncidentUpdate) =>
+        adminRequest<ComplianceIncidentDetail>(`/admin/compliance/incidents/${id}`, {
+          method: "PATCH",
+          body,
+        }),
+
+      listHolds: (query: LegalHoldQuery = {}, signal?: AbortSignal) =>
+        adminRequest<LegalHoldPage>("/admin/compliance/legal-holds", { query: { ...query }, signal }),
+
+      getHold: (id: string, signal?: AbortSignal) =>
+        adminRequest<LegalHoldDetail>(`/admin/compliance/legal-holds/${id}`, { signal }),
+
+      placeHold: (body: LegalHoldCreate) =>
+        adminRequest<LegalHoldDetail>("/admin/compliance/legal-holds", { method: "POST", body }),
+
+      /** A hold is released once (a second release is 409 INVALID_STATE). */
+      releaseHold: (id: string, reason: string) =>
+        adminRequest<LegalHoldDetail>(`/admin/compliance/legal-holds/${id}/release`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      listTrainings: (query: TrainingQuery = {}, signal?: AbortSignal) =>
+        adminRequest<TrainingPage>("/admin/compliance/trainings", { query: { ...query }, signal }),
+
+      createTraining: (body: TrainingCreate) =>
+        adminRequest<TrainingRead>("/admin/compliance/trainings", { method: "POST", body }),
+
+      updateTraining: (id: string, body: TrainingUpdate) =>
+        adminRequest<TrainingRead>(`/admin/compliance/trainings/${id}`, { method: "PATCH", body }),
+
+      listCalendar: (query: CalendarQuery = {}, signal?: AbortSignal) =>
+        adminRequest<CalendarPage>("/admin/compliance/calendar", { query: { ...query }, signal }),
+
+      createCalendarItem: (body: CalendarItemCreate) =>
+        adminRequest<CalendarItemRead>("/admin/compliance/calendar", { method: "POST", body }),
+
+      updateCalendarItem: (id: string, body: CalendarItemUpdate) =>
+        adminRequest<CalendarItemRead>(`/admin/compliance/calendar/${id}`, { method: "PATCH", body }),
+    },
+
+    /** Step 15l: feature flags (manager+ writes) and platform limits (super admin writes). */
+    config: {
+      listFlags: (query: FeatureFlagQuery = {}, signal?: AbortSignal) =>
+        adminRequest<FeatureFlagPage>("/admin/config/flags", { query: { ...query }, signal }),
+
+      getFlag: (id: string, signal?: AbortSignal) =>
+        adminRequest<FeatureFlagDetail>(`/admin/config/flags/${id}`, { signal }),
+
+      /** A taken key is 409 KEY_TAKEN. */
+      createFlag: (body: FeatureFlagCreate) =>
+        adminRequest<FeatureFlagDetail>("/admin/config/flags", { method: "POST", body }),
+
+      updateFlag: (id: string, body: FeatureFlagUpdate) =>
+        adminRequest<FeatureFlagDetail>(`/admin/config/flags/${id}`, { method: "PATCH", body }),
+
+      listLimits: (query: PlatformLimitQuery = {}, signal?: AbortSignal) =>
+        adminRequest<PlatformLimitPage>("/admin/config/limits", { query: { ...query }, signal }),
+
+      getLimit: (id: string, signal?: AbortSignal) =>
+        adminRequest<PlatformLimitDetail>(`/admin/config/limits/${id}`, { signal }),
+
+      createLimit: (body: PlatformLimitCreate) =>
+        adminRequest<PlatformLimitDetail>("/admin/config/limits", { method: "POST", body }),
+
+      updateLimit: (id: string, body: PlatformLimitUpdate) =>
+        adminRequest<PlatformLimitDetail>(`/admin/config/limits/${id}`, { method: "PATCH", body }),
+    },
+
+    /** Step 15m: integration providers and webhook endpoints (analyst+ reads; manager+ writes). */
+    integrations: {
+      listProviders: (query: ProviderQuery = {}, signal?: AbortSignal) =>
+        adminRequest<ProviderPage>("/admin/integrations/providers", { query: { ...query }, signal }),
+
+      getProvider: (id: string, signal?: AbortSignal) =>
+        adminRequest<ProviderDetail>(`/admin/integrations/providers/${id}`, { signal }),
+
+      createProvider: (body: ProviderCreate) =>
+        adminRequest<ProviderDetail>("/admin/integrations/providers", { method: "POST", body }),
+
+      updateProvider: (id: string, body: ProviderUpdate) =>
+        adminRequest<ProviderDetail>(`/admin/integrations/providers/${id}`, { method: "PATCH", body }),
+
+      /** `secret_ref` is write-only: reads only say whether it is set (`secret_ref_set`). */
+      listWebhooks: (query: WebhookQuery = {}, signal?: AbortSignal) =>
+        adminRequest<WebhookPage>("/admin/integrations/webhooks", { query: { ...query }, signal }),
+
+      getWebhook: (id: string, signal?: AbortSignal) =>
+        adminRequest<WebhookDetail>(`/admin/integrations/webhooks/${id}`, { signal }),
+
+      createWebhook: (body: WebhookCreate) =>
+        adminRequest<WebhookDetail>("/admin/integrations/webhooks", { method: "POST", body }),
+
+      updateWebhook: (id: string, body: WebhookUpdate) =>
+        adminRequest<WebhookDetail>(`/admin/integrations/webhooks/${id}`, { method: "PATCH", body }),
+    },
+
+    /**
+     * Step 15m: system status. Analyst+ reads; support+ records health,
+     * incidents and alerts; manager+ adds and renames services.
+     */
+    system: {
+      summary: (signal?: AbortSignal) => adminRequest<SystemSummary>("/admin/system/summary", { signal }),
+
+      listServices: (query: SystemServiceQuery = {}, signal?: AbortSignal) =>
+        adminRequest<SystemServicePage>("/admin/system/services", { query: { ...query }, signal }),
+
+      getService: (id: string, signal?: AbortSignal) =>
+        adminRequest<SystemServiceDetail>(`/admin/system/services/${id}`, { signal }),
+
+      createService: (body: SystemServiceCreate) =>
+        adminRequest<SystemServiceDetail>("/admin/system/services", { method: "POST", body }),
+
+      updateService: (id: string, body: SystemServiceUpdate) =>
+        adminRequest<SystemServiceDetail>(`/admin/system/services/${id}`, { method: "PATCH", body }),
+
+      recordHealth: (id: string, body: SystemServiceHealthUpdate) =>
+        adminRequest<SystemServiceDetail>(`/admin/system/services/${id}/health`, {
+          method: "PATCH",
+          body,
+        }),
+
+      listIncidents: (query: SystemIncidentQuery = {}, signal?: AbortSignal) =>
+        adminRequest<SystemIncidentPage>("/admin/system/incidents", { query: { ...query }, signal }),
+
+      getIncident: (id: string, signal?: AbortSignal) =>
+        adminRequest<SystemIncidentDetail>(`/admin/system/incidents/${id}`, { signal }),
+
+      openIncident: (body: SystemIncidentCreate) =>
+        adminRequest<SystemIncidentDetail>("/admin/system/incidents", { method: "POST", body }),
+
+      /** `state: resolved` resolves it; resolved is final (409 INVALID_STATE). */
+      updateIncident: (id: string, body: SystemIncidentUpdate) =>
+        adminRequest<SystemIncidentDetail>(`/admin/system/incidents/${id}`, { method: "PATCH", body }),
+
+      listAlerts: (query: SystemAlertQuery = {}, signal?: AbortSignal) =>
+        adminRequest<SystemAlertPage>("/admin/system/alerts", { query: { ...query }, signal }),
+
+      getAlert: (id: string, signal?: AbortSignal) =>
+        adminRequest<SystemAlertDetail>(`/admin/system/alerts/${id}`, { signal }),
+
+      raiseAlert: (body: SystemAlertCreate) =>
+        adminRequest<SystemAlertDetail>("/admin/system/alerts", { method: "POST", body }),
+
+      /** firing -> acknowledged -> resolved (or firing -> resolved); resolved is final. */
+      updateAlert: (id: string, body: SystemAlertUpdate) =>
+        adminRequest<SystemAlertDetail>(`/admin/system/alerts/${id}`, { method: "PATCH", body }),
     },
 
     /** Step 15c organizations: reads support+, writes manager+ (reason required). */
