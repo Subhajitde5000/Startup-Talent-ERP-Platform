@@ -41,25 +41,25 @@ export default function InvestorProfileEditPage() {
   };
 
   const [formData, setFormData] = useState({
-    name: 'Arjun Mehta',
-    handle: 'arjun_forma_vc',
-    title: 'Angel Syndicate Lead & Early-Stage Tech Investor',
-    firm: 'Zenith Capital / Forma Angel Syndicate',
-    location: 'Mumbai & Bengaluru, India',
-    email: 'arjun@zenithcap.in',
+    name: '',
+    handle: '',
+    title: '',
+    firm: '',
+    location: '',
+    email: '',
     avatarUrl: '',
-    avatarInitials: 'AM',
+    avatarInitials: '',
     avatarBg: '#0F1B2D',
     ticketSizeRange: '',
     stageFocus: '',
-    sectors: ['B2B SaaS', 'Fintech Infrastructure', 'Developer Tools & Cloud', 'DeepTech & Enterprise AI'],
+    sectors: [],
     newSectorInput: '',
-    thesis: `We back repeat technical founders and domain specialists solving friction in high-value Indian and cross-border B2B supply chains. We write high-conviction first checks at Seed and support through lead follow-ons, executive customer introductions, and clean US-India flip structuring.`,
-    sebiRegistration: 'Cat-I AIF Angel Sub-Fund (IN/AIF1/24-25/0981)',
-    custodyBank: 'HDFC Bank Special Escrow Trust Account',
-    linkedin: 'https://linkedin.com/in/arjunmehtavc',
-    twitter: 'https://x.com/arjun_vc',
-    website: 'https://zenithcap.in',
+    thesis: '',
+    sebiRegistration: '',
+    custodyBank: '',
+    linkedin: '',
+    twitter: '',
+    website: '',
   });
 
   // Step 9d: investment-thesis preferences (ticket range, stage focus, sectors).
@@ -70,7 +70,6 @@ export default function InvestorProfileEditPage() {
   });
 
   // Step 3b: firm -> investor_firm organization; identity/socials -> user.
-  // Ticket/stage/sectors/SEBI/custody stay demo until Step 9.
   useEffect(() => {
     let cancelled = false;
     (async () => {
@@ -80,19 +79,24 @@ export default function InvestorProfileEditPage() {
         if (cancelled) return;
         if (firm) {
           setOrgId(firm.id);
-          setFormData((prev) => ({
-            ...prev,
-            firm: firm.name || prev.firm,
-            thesis: firm.summary || prev.thesis,
-            location: firm.city || prev.location,
-            website: firm.website || prev.website,
-            name: user?.display_name || prev.name,
-            handle: user?.handle || prev.handle,
-            email: user?.email || prev.email,
-            linkedin: user?.linkedin_url || prev.linkedin,
-            twitter: user?.twitter_url || prev.twitter,
-          }));
         }
+        setFormData((prev) => ({
+          ...prev,
+          firm: firm?.name || '',
+          thesis: firm?.summary || '',
+          location: firm?.city || '',
+          website: firm?.website || '',
+          name: user?.display_name || '',
+          handle: user?.handle || '',
+          title: user?.headline || '',
+          email: user?.email || '',
+          linkedin: user?.linkedin_url || '',
+          twitter: user?.twitter_url || '',
+          avatarInitials:
+            user?.avatar_initials ||
+            firm?.logo_initials ||
+            (user?.display_name || firm?.name || user?.email || 'I').slice(0, 2).toUpperCase(),
+        }));
       } catch (err) {
         if (!cancelled) {
           notify(err instanceof ApiError ? err.message : 'Could not load your organization.');
@@ -108,7 +112,7 @@ export default function InvestorProfileEditPage() {
           maxTicket: pref.max_ticket != null ? String(pref.max_ticket) : '',
           stageFocus: pref.stage_focus || [],
         });
-        setFormData((prev) => ({ ...prev, sectors: pref.sectors?.length ? pref.sectors : prev.sectors }));
+        setFormData((prev) => ({ ...prev, sectors: pref.sectors || [] }));
       } catch (err) {
         // Preferences are optional to seed; the form still works with blanks.
         if (!cancelled && err instanceof ApiError && err.status !== 404) {
@@ -168,6 +172,7 @@ export default function InvestorProfileEditPage() {
       await api.users.updateMe({
         display_name: formData.name,
         handle: formData.handle || undefined,
+        headline: formData.title || null,
         linkedin_url: formData.linkedin || null,
         twitter_url: formData.twitter || null,
         website_url: formData.website || null,

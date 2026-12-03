@@ -4,9 +4,9 @@ import React, { useState, useEffect } from 'react';
 import StepProgress from '../components/StepProgress';
 import CelebrationModal from '../components/CelebrationModal';
 import { useAuth } from '@/lib/auth-context';
+import { api, ApiError } from '@/lib/api/client';
 import {
   initialStepFor,
-  saveOnboardingCompleted,
   saveOnboardingStep,
 } from '@/lib/onboarding-progress';
 import {
@@ -50,10 +50,36 @@ const VALUE_ADDS = [
   'US Expansion & Delaware Flip Support',
 ];
 
+const STAGE_TO_API = {
+  'Pre-Seed': 'idea',
+  Seed: 'prototype',
+  'Pre-Series A': 'early_revenue',
+  'Series A': 'growth',
+  'Series B+': 'mature',
+};
+
+const INVESTOR_TYPE_TO_API = {
+  'Venture Capital Firm (VC)': 'fund',
+  'Angel Investor / High Net Worth': 'angel',
+  'Family Office': 'fund',
+  'Corporate Venture Capital (CVC)': 'fund',
+  'Angel Syndicate / Micro-Fund': 'angel_group',
+};
+
+const CHECK_SIZE_TO_BOUNDS = {
+  '₹10 Lakhs – ₹30 Lakhs ($15k – $35k Angel)': ['1000000', '3000000'],
+  '₹30 Lakhs – ₹1.5 Crores ($35k – $180k Pre-Seed)': ['3000000', '15000000'],
+  '₹1.5 Crores – ₹5 Crores ($180k – $600k Seed)': ['15000000', '50000000'],
+  '₹5 Crores – ₹25 Crores ($600k – $3M Series A)': ['50000000', '250000000'],
+  '₹25 Crores+ ($3M+ Growth Stage)': ['250000000', null],
+};
+
 export default function InvestorOnboarding() {
-  const { user } = useAuth();
+  const { user, refreshUser } = useAuth();
   const [step, setStep] = useState(() => initialStepFor(user, STEPS));
   const [showCelebration, setShowCelebration] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const [formData, setFormData] = useState({
     investorName: '',
@@ -62,7 +88,7 @@ export default function InvestorOnboarding() {
     fundSize: '₹100 Cr – ₹500 Cr ($12M – $60M)',
     website: '',
     // Step 2
-    checkSize: '₹50 Lakhs – ₹2.5 Crores ($60k – $300k)',
+    checkSize: '₹1.5 Crores – ₹5 Crores ($180k – $600k Seed)',
     stages: ['Seed', 'Pre-Series A'],
     leadPreference: 'Lead investor with board seat',
     geography: 'India & South Asia',
@@ -81,6 +107,35 @@ export default function InvestorOnboarding() {
       const saved = localStorage.getItem('forma_onboarding_investor');
       if (saved) setFormData((prev) => ({ ...prev, ...JSON.parse(saved) }));
     } catch {}
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    setFormData((prev) => ({
+      ...prev,
+      investorName: prev.investorName || user.display_name || '',
+    }));
+  }, [user]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const orgs = await api.organizations.mine();
+        const firm = orgs.find((o) => o.type === 'investor_firm');
+        if (cancelled || !firm) return;
+        setFormData((prev) => ({
+          ...prev,
+          firmName: prev.firmName || firm.name || '',
+          website: prev.website || firm.website || '',
+        }));
+      } catch {
+        // Best-effort pre-fill
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -104,15 +159,69 @@ export default function InvestorOnboarding() {
     });
   };
 
-  const handleNext = (e) => {
+  const handleNext = async (e) => {
     e.preventDefault();
+    setSaveError('');
     if (step < STEPS.length) {
       setStep((prev) => prev + 1);
       saveOnboardingStep(STEPS[step].id);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-    } else {
-      saveOnboardingCompleted();
+      return;
+    }
+
+    if (saving) return;
+    const firmName = formData.firmName.trim();
+    if (!firmName) {
+      setSaveError('Please enter your firm or syndicate name in Step 1 before finishing.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      const orgPatch = {
+        name: firmName,
+        website: formData.website.trim() || null,
+      };
+      const orgs = await api.organizations.mine();
+      const existing = orgs.find((o) => o.type === 'investor_firm');
+      if (existing) {
+        await api.organizations.update(existing.id, orgPatch);
+      } else {
+        await api.organizations.create({
+          ...orgPatch,
+          type: 'investor_firm',
+        });
+      }
+
+      const [minTicket, maxTicket] = CHECK_SIZE_TO_BOUNDS[formData.checkSize] || [null, null];
+      const stageFocus = Array.from(
+        new Set(formData.stages.map((s) => STAGE_TO_API[s]).filter(Boolean))
+      );
+      await api.investorPreferences.update({
+        investor_type: INVESTOR_TYPE_TO_API[formData.investorType] || 'other',
+        sectors: formData.sectors,
+        stage_focus: stageFocus,
+        min_ticket: minTicket,
+        max_ticket: maxTicket,
+      });
+
+      const userPatch = {
+        onboarding_step: 'completed',
+      };
+      if (formData.investorName.trim()) {
+        userPatch.display_name = formData.investorName.trim();
+      }
+      await api.users.updateMe(userPatch);
+      await refreshUser();
       setShowCelebration(true);
+    } catch (err) {
+      setSaveError(
+        err instanceof ApiError
+          ? err.message
+          : 'Could not save your investor profile. Please try again.'
+      );
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -477,6 +586,11 @@ export default function InvestorOnboarding() {
           )}
 
           {/* Actions */}
+          {saveError && (
+            <div className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-xs font-medium text-red-700">
+              {saveError}
+            </div>
+          )}
           <div className="flex items-center justify-between border-t border-[#E5E1D8] pt-5">
             {step > 1 ? (
               <button
@@ -492,9 +606,14 @@ export default function InvestorOnboarding() {
 
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-[#0F1B2D] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1A2E4C] transition"
+              disabled={saving}
+              className="inline-flex items-center gap-2 rounded-xl bg-[#0F1B2D] px-6 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1A2E4C] transition disabled:opacity-60"
             >
-              {step === STEPS.length ? 'Access Investor Dealflow' : 'Continue'}
+              {step === STEPS.length
+                ? saving
+                  ? 'Saving Workspace…'
+                  : 'Access Investor Dealflow'
+                : 'Continue'}
               <ArrowRight size={14} />
             </button>
           </div>
