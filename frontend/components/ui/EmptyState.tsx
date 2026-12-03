@@ -33,7 +33,7 @@ export function EmptyState({
       <h2 className="fm-empty__title">{title}</h2>
       <p className="fm-empty__body">{description}</p>
       {actionLabel && actionHref && (
-        <Link href={actionHref} className="fm-btn fm-btn--primary">
+        <Link href={actionHref} className="fm-btn fm-btn--primary" style={{ color: '#fff' }}>
           {actionLabel}
         </Link>
       )}

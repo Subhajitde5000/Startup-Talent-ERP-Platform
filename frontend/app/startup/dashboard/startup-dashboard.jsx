@@ -229,7 +229,7 @@ export default function StartupDashboard() {
               title={greeting}
               subtitle="Here’s your startup’s progress and what’s next."
               actions={
-                <Link href="/startup/team" className="fm-btn fm-btn--dark">
+                <Link href="/startup/team" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                   <Icon name="add" size={16} />
                   Invite a teammate
                 </Link>
@@ -263,7 +263,7 @@ export default function StartupDashboard() {
                     placeholder="Filter tasks & activity…"
                     label="Filter tasks and activity"
                   />
-                  <Link href="/startup/team" className="fm-btn fm-btn--dark">
+                  <Link href="/startup/team" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                     <Icon name="add" size={16} />
                     Invite a teammate
                   </Link>
@@ -298,7 +298,7 @@ export default function StartupDashboard() {
                       )}
                     </p>
                   </div>
-                  <Link href="/startup/stage" className="fm-btn fm-btn--light">
+                  <Link href="/startup/stage" className="fm-btn fm-btn--light" style={{ color: 'var(--fm-green-deep)' }}>
                     View exit criteria
                     <Icon name="openElsewhere" size={16} />
                   </Link>
