@@ -228,11 +228,21 @@ def _ordering(sort: str, order: str) -> list[Any]:
     return [primary, func.lower(User.display_name).asc(), User.id.asc()]
 
 
+def _match_mentor_key(handle: str) -> ColumnElement[bool]:
+    """Match a mentor by public handle, falling back to UUID when the user
+    has not set a handle yet."""
+    try:
+        parsed = uuid.UUID(handle)
+    except ValueError:
+        return User.handle == handle
+    return or_(User.handle == handle, User.id == parsed)
+
+
 def _card(
     user: User, profile: MentorProfile, stats: tuple[int, float | None] = (0, None)
 ) -> MentorDirectoryItem:
     return MentorDirectoryItem(
-        handle=user.handle or "",
+        handle=user.handle or str(user.id),
         display_name=user.display_name,
         avatar_initials=user.avatar_initials,
         avatar_url=user.avatar_url,
@@ -330,7 +340,7 @@ async def list_mentors(
 async def get_mentor(db: AsyncSession, handle: str) -> MentorDirectoryDetail | None:
     """One visible mentor. ``None`` for a hidden profile and for a missing
     one alike, so the caller cannot tell them apart (no existence oracle)."""
-    result = await db.execute(_base_query().where(User.handle == handle))
+    result = await db.execute(_base_query().where(_match_mentor_key(handle)))
     row = result.one_or_none()
     if row is None:
         return None
@@ -353,7 +363,7 @@ async def resolve_visible_mentor_id(db: AsyncSession, handle: str) -> uuid.UUID 
         await db.execute(
             select(User.id)
             .join(MentorProfile, MentorProfile.user_id == User.id)
-            .where(_is_visible(), User.handle == handle)
+            .where(_is_visible(), _match_mentor_key(handle))
         )
     ).scalar_one_or_none()
 
