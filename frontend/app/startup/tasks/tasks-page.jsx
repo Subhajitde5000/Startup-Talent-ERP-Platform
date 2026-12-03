@@ -14,6 +14,7 @@ import {
   EmptyState,
   FilterChips,
   Icon,
+  Modal,
   PageHeader,
   ProgressBar,
   SearchPill,
@@ -132,6 +133,7 @@ function TasksPageInner() {
   const [drawer, setDrawer] = useState(null);
   const [drawerErrs, setDrawerErrs] = useState({});
   const [deleting, setDeleting] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(null);
   const [creating, setCreating] = useState(false);
   const [newTitle, setNewTitle] = useState('');
   // Task create form fields (mapped onto TaskCreate).
@@ -300,15 +302,9 @@ function TasksPageInner() {
     setEditFormErr('');
   };
 
-  const removeMilestone = async m => {
-    if (!org || !window.confirm(`Delete "${m.name}"?`)) return;
-    try {
-      await api.milestones.remove(org.id, m.id);
-      notify('Milestone deleted.');
-      await loadMilestones(org.id);
-    } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not delete the milestone.');
-    }
+  const removeMilestone = m => {
+    if (!org) return;
+    setConfirmDelete({kind: 'milestone', item: m, title: m.name});
   };
 
   const toggleExpandMilestone = id => {
@@ -498,17 +494,35 @@ function TasksPageInner() {
     }
   };
 
-  const removeTask = async task => {
+  const removeTask = task => {
     if (!org || deleting) return;
-    if (!window.confirm(`Delete "${task.title}"? This cannot be undone.`)) return;
+    setConfirmDelete({kind: 'task', item: task, title: task.title});
+  };
+
+  const confirmDeleteAction = async () => {
+    if (!org || !confirmDelete || deleting) return;
     setDeleting(true);
     try {
-      await api.tasks.remove(org.id, task.id);
-      setTasks(prev => prev.filter(t => t.id !== task.id));
-      closeTask();
-      notify('Task deleted.');
+      if (confirmDelete.kind === 'milestone') {
+        await api.milestones.remove(org.id, confirmDelete.item.id);
+        notify('Milestone deleted.');
+        setConfirmDelete(null);
+        await loadMilestones(org.id);
+      } else {
+        await api.tasks.remove(org.id, confirmDelete.item.id);
+        setTasks(prev => prev.filter(t => t.id !== confirmDelete.item.id));
+        setConfirmDelete(null);
+        closeTask();
+        notify('Task deleted.');
+      }
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not delete the task.');
+      notify(
+        err instanceof ApiError
+          ? err.message
+          : confirmDelete.kind === 'milestone'
+          ? 'Could not delete the milestone.'
+          : 'Could not delete the task.'
+      );
     } finally {
       setDeleting(false);
     }
@@ -860,7 +874,7 @@ function TasksPageInner() {
       onClick={() => openTask(t)}
       className={`cursor-pointer rounded-xl border border-[#E5E1D8] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,27,45,.04)] transition hover:border-[#A0A7B4] hover:shadow-sm ${
         t.status === 'done' ? 'opacity-70' : ''
-      } ${busyMove === t.id ? 'animate-pulse' : ''}`}
+      } ${busyMove === t.id ? 'opacity-60' : ''}`}
     >
       <div className="flex items-start gap-2">
         <button
@@ -2742,6 +2756,28 @@ function TasksPageInner() {
           </Dialog.Portal>
         )}
       </Dialog.Root>
+
+      <Modal
+        open={Boolean(confirmDelete)}
+        onOpenChange={(open) => { if (!open) setConfirmDelete(null); }}
+        title={confirmDelete ? `Delete "${confirmDelete.title}"?` : 'Delete item?'}
+        description="This action cannot be undone."
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setConfirmDelete(null)}>Cancel</Button>
+            <Button variant="dark" loading={deleting} onClick={confirmDeleteAction}>Delete</Button>
+          </>
+        }
+      >
+        <div style={{display: 'flex', alignItems: 'center', gap: 10, color: 'var(--fm-amber-ink)'}}>
+          <Icon name="warning" size={20} />
+          <span style={{fontSize: 13}}>
+            {confirmDelete?.kind === 'milestone'
+              ? 'Tasks linked to this milestone will remain on the board.'
+              : 'All comments and details on this task will be removed.'}
+          </span>
+        </div>
+      </Modal>
     </AppShell>
   );
 }
