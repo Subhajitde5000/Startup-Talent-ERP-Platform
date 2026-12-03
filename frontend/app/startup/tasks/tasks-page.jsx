@@ -3,15 +3,26 @@ import {useEffect, useMemo, useRef, useState} from 'react';
 import Link from 'next/link';
 import * as Dialog from '@radix-ui/react-dialog';
 import '@/styles/forma.css';
-import { StartupSidebar, Btn } from '../../../components';
 import {useAuth} from '@/lib/auth-context';
 import {api, ApiError} from '@/lib/api/client';
 import {
-  Search,Bell,ChevronDown,ChevronUp,ChevronRight,Check,CheckCircle2,Plus,ArrowRight,CalendarDays,
-  Clock,MoreHorizontal,Flag,Filter,List,Columns3,Calendar,
-  Target,X,Trash2,Download,Upload,Milestone as MilestoneIcon,
-  Menu,AlertTriangle,AlertCircle,Tag,Send,MessageSquare,Pencil
-} from 'lucide-react';
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Icon,
+  PageHeader,
+  ProgressBar,
+  SearchPill,
+  SkeletonCard,
+  SkeletonTable,
+  StatCard,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 
 const columns = ['To do', 'In progress', 'In review', 'Done'];
 
@@ -105,12 +116,9 @@ function errorsFrom(err) {
   return out;
 }
 
-export default function TasksPage() {
+function TasksPageInner() {
   const {user} = useAuth();
-  const [mobile, setMobile] = useState(false);
-  const [compact, setCompact] = useState(false);
-  // Step 5c: tasks are real API data (TaskRead[]); the board is the source
-  // of truth and every mutation re-reads the row the API returns.
+  const {toast: showToast} = useToast();
   const [tasks, setTasks] = useState([]);
   const [taskStatus, setTaskStatus] = useState('loading'); // loading | ready | error | none
   const [taskError, setTaskError] = useState('');
@@ -125,7 +133,6 @@ export default function TasksPage() {
   const [drawerErrs, setDrawerErrs] = useState({});
   const [deleting, setDeleting] = useState(false);
   const [creating, setCreating] = useState(false);
-  const [toast, setToast] = useState('');
   const [newTitle, setNewTitle] = useState('');
   // Task create form fields (mapped onto TaskCreate).
   const [newAssignee, setNewAssignee] = useState('');
@@ -146,7 +153,14 @@ export default function TasksPage() {
   const [createFormErr, setCreateFormErr] = useState('');
   const [createBusy, setCreateBusy] = useState(false);
   const [editing, setEditing] = useState(null); // MilestoneRead under edit
-  const [editForm, setEditForm] = useState(null); // {name, description, target_date, status, progress, owner_id}
+  const [editForm, setEditForm] = useState({
+    name: '',
+    description: '',
+    target_date: '',
+    status: Object.keys(MS_STATUS_LABELS)[0],
+    progress: 0,
+    owner_id: ''
+  });
   const [editErrs, setEditErrs] = useState({});
   const [editFormErr, setEditFormErr] = useState('');
   const [editBusy, setEditBusy] = useState(false);
@@ -181,8 +195,7 @@ export default function TasksPage() {
   const today = isoToday();
 
   const notify = t => {
-    setToast(t);
-    setTimeout(() => setToast(''), 2600);
+    showToast({title: t});
   };
 
   // --- Step 5c: tasks ------------------------------------------------------
@@ -811,7 +824,7 @@ export default function TasksPage() {
     if (!t.due_on) {
       return (
         <span className="inline-flex items-center gap-1 rounded-full bg-[#F3F4F6] px-2 py-1 text-[10px] font-medium text-[#4A5568]">
-          <CalendarDays size={11} />
+          <Icon name="calendar" size={11} />
           No date
         </span>
       );
@@ -828,7 +841,7 @@ export default function TasksPage() {
             : 'bg-[#F3F4F6] text-[#4A5568]'
         }`}
       >
-        <CalendarDays size={11} />
+        <Icon name="calendar" size={11} />
         {overdue(t)
           ? 'Overdue'
           : t.due_on === today
@@ -861,7 +874,7 @@ export default function TasksPage() {
             t.status === 'done' ? 'border-ink bg-ink text-white' : 'border-[#A0A7B4]'
           }`}
         >
-          {t.status === 'done' && <Check size={11} />}
+          {t.status === 'done' && <Icon name="done" size={11} />}
         </button>
         <h3 className={`flex-1 text-sm font-semibold leading-5 ${t.status === 'done' ? 'text-[#A0A7B4] line-through' : ''}`}>
           {t.title}
@@ -874,7 +887,7 @@ export default function TasksPage() {
           }}
           aria-label="Task options"
         >
-          <MoreHorizontal size={17} className="text-[#4A5568]" />
+          <Icon name="more" size={17} />
         </button>
       </div>
       {(t.labels || []).length > 0 && (
@@ -908,19 +921,19 @@ export default function TasksPage() {
               t.priority === 'urgent' ? 'text-[#B42318]' : t.priority === 'high' ? 'text-[#8A5700]' : ''
             }`}
           >
-            <Flag size={12} />
+            <Icon name="warning" size={12} />
             {PRIORITY_LABEL[t.priority]}
           </span>
         )}
         {t.status === 'blocked' && (
           <span className="inline-flex items-center gap-1 text-[#B42318]">
-            <Clock size={12} />
+            <Icon name="runway" size={12} />
             Blocked
           </span>
         )}
         {milestoneName(t) && (
           <span className="ml-auto max-w-[130px] truncate text-[#9A7A45]" title={milestoneName(t)}>
-            <MilestoneIcon className="mr-1 inline" size={12} />
+            <Icon name="stageToolkit" size={12} className="mr-1 inline" />
             {milestoneName(t)}
           </span>
         )}
@@ -929,70 +942,19 @@ export default function TasksPage() {
   );
 
   return (
-    <div className="min-h-screen bg-[#FAF8F4] text-[#0F1B2D]">
-      <a href="#tasks-main" className="sr-only focus:not-sr-only">
-        Skip to content
-      </a>
-
-      {/* Shared Startup Sidebar */}
-      <StartupSidebar
-        active="Tasks & milestones"
-        compact={compact}
-        setCompact={setCompact}
-        mobileOpen={mobile}
-        setMobileOpen={setMobile}
-        onAction={notify}
-      />
-
-      {/* Header */}
-      <header className={`sticky top-0 z-10 flex h-[68px] items-center justify-between border-b border-[#E5E1D8] bg-[#FAF8F4]/95 px-4 backdrop-blur transition-[margin] duration-200 sm:px-7 ${compact ? 'lg:ml-[76px]' : 'lg:ml-[240px]'}`}>
-        <div className="flex items-center gap-3">
-          <button type="button" className="lg:hidden" onClick={() => setMobile(!mobile)} aria-label="Open menu">
-            {mobile ? <X size={20} /> : <Menu size={20} />}
-          </button>
-          <Link href="/startup/dashboard" className="text-sm font-semibold sm:hidden">
-            ← Dashboard
-          </Link>
-          <div className="relative hidden sm:block">
-            <Search className="absolute left-3 top-2.5 text-[#A0A7B4]" size={17} />
-            <input placeholder="Search workspace" className="h-10 w-64 rounded-lg border border-[#E5E1D8] bg-white pl-9 text-sm" />
-          </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <button type="button" onClick={() => notify('You’re all caught up.')} aria-label="Notifications" className="relative grid h-10 w-10 place-items-center">
-            <Bell size={19} />
-            <i className="absolute right-2 top-2 h-2 w-2 rounded-full bg-[#B8955A]" />
-          </button>
-          <span className="ml-3 flex items-center gap-2 text-xs">
-            <span className="grid h-8 w-8 place-items-center rounded-full bg-ink font-semibold text-white">
-              {myInitials}
-            </span>
-            <span className="hidden sm:block">{myName || '…'}</span>
-            <ChevronDown size={14} />
-          </span>
-        </div>
-      </header>
-
-      {/* Main Content */}
-      <main id="tasks-main" className={`mx-auto max-w-[1440px] px-4 pb-24 pt-7 transition-[margin] duration-200 sm:px-7 lg:px-8 ${compact ? 'lg:ml-[76px]' : 'lg:ml-[240px]'}`}>
-        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <p className="text-sm text-[#4A5568]">
-              {org?.name || 'Your startup'} <span className="mx-2 text-[#B8955A]">·</span> Workspace
-            </p>
-            <h1 className="serif mt-1 text-[30px] font-semibold">Tasks & milestones</h1>
-            <p className="mt-1 text-sm text-[#4A5568]">Plan the work, track the milestones.</p>
-          </div>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={() => notify('CSV import is ready to connect.')}
-              className="hidden min-h-10 items-center gap-2 rounded-lg border border-[#E5E1D8] bg-white px-3 text-sm font-semibold sm:inline-flex"
-            >
-              <Upload size={15} /> Import CSV
-            </button>
-            <button
-              type="button"
+    <AppShell role="startup" userName={myName} userAvatarUrl={user?.avatar_url}>
+      <PageHeader
+        breadcrumbs={[{label: `${org?.name || 'Your startup'} · Workspace`}]}
+        title="Tasks & milestones"
+        subtitle="Plan the work, track the milestones."
+        actions={
+          <>
+            <Button variant="ghost" onClick={() => notify('CSV import is ready to connect.')}>
+              <Icon name="upload" size={16} />
+              Import CSV
+            </Button>
+            <Button
+              variant="ghost"
               onClick={() => {
                 if (!tasks.length) {
                   notify('There are no tasks to export yet.');
@@ -1010,93 +972,96 @@ export default function TasksPage() {
                 a.click();
                 notify('Tasks exported as CSV.');
               }}
-              className="hidden min-h-10 items-center gap-2 rounded-lg border border-[#E5E1D8] bg-white px-3 text-sm font-semibold sm:inline-flex"
             >
-              <Download size={15} /> Export
-            </button>
-            <Btn onClick={() => setCreating(true)}>
-              <Plus size={17} /> New task
-            </Btn>
-          </div>
+              <Icon name="download" size={16} />
+              Export
+            </Button>
+            <Button variant="dark" onClick={() => setCreating(true)}>
+              <Icon name="add" size={16} />
+              New task
+            </Button>
+          </>
+        }
+      />
+
+      {/* Stats Row */}
+      <div className="fm-row">
+        <div style={{flex: '1 1 200px'}}>
+          <StatCard
+            label="Open tasks"
+            icon="tasks"
+            value={open}
+            actionLabel="View all"
+            onAction={() => setFilter('All tasks')}
+          />
         </div>
-
-        {/* Stats Strip */}
-        <section className="mb-5 overflow-hidden rounded-xl border border-[#E5E1D8] bg-white">
-          <div className="grid grid-cols-2 sm:grid-cols-4">
-            {[
-              ['Open tasks', open, ''],
-              ['Due this week', dueweek, 'warn'],
-              ['Overdue', late, 'error'],
-              ['Completed', done, 'success']
-            ].map(([a, b, c]) => (
-              <button
-                type="button"
-                key={a}
-                onClick={() => (c === 'error' ? setFilter('Overdue') : setFilter('All tasks'))}
-                className="border-b border-[#E5E1D8] p-4 text-left last:border-0 sm:border-b-0 sm:border-r sm:last:border-r-0 sm:px-6"
-              >
-                <span className="text-xs text-[#4A5568]">{a}</span>
-                <b className={`serif mt-1 block text-2xl ${c === 'error' ? 'text-[#B42318]' : c === 'warn' && b > 0 ? 'text-[#8A5700]' : c === 'success' ? 'text-[#2E7D5B]' : ''}`}>
-                  {b}
-                </b>
-              </button>
-            ))}
-          </div>
-          {/* No sprint entity exists in schema (approved): this is board
-              progress, done / total, never a fabricated number. */}
-          <div className="flex items-center gap-3 border-t border-[#E5E1D8] px-4 py-3 sm:px-6">
-            <span className="text-xs text-[#4A5568]">Board progress</span>
-            <div className="h-2 flex-1 rounded-full bg-[#E5E1D8]">
-              <div className="h-full rounded-full bg-[#B8955A]" style={{width: `${donePct}%`}} />
-            </div>
-            <b className="text-xs">{donePct}%</b>
-            <span className="hidden text-xs text-[#4A5568] sm:inline">
-              {done} of {tasks.length} done
-            </span>
-          </div>
-        </section>
-
-        {/* View Switcher */}
-        <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-[#E5E1D8] bg-white p-1">
-          {[
-            ['Board', Columns3],
-            ['List', List],
-            ['Milestones', MilestoneIcon],
-            ['Calendar', Calendar]
-          ].map(([n, I]) => (
-            <button
-              type="button"
-              key={n}
-              onClick={() => setView(n)}
-              role="tab"
-              aria-selected={view === n}
-              className={`flex min-h-10 shrink-0 items-center gap-2 rounded-lg px-4 text-sm ${
-                view === n ? 'bg-ink font-semibold text-white' : 'text-[#4A5568] hover:bg-[#FAF8F4]'
-              }`}
-            >
-              <I size={16} />
-              {n}
-            </button>
-          ))}
+        <div style={{flex: '1 1 200px'}}>
+          <StatCard
+            label="Due this week"
+            icon="calendar"
+            value={dueweek}
+            hint={dueweek > 0 ? 'Scheduled next 7 days' : 'Nothing due this week'}
+          />
         </div>
+        <div style={{flex: '1 1 200px'}}>
+          <StatCard
+            label="Overdue"
+            icon="warning"
+            value={late}
+            actionLabel={late > 0 ? 'Filter overdue' : undefined}
+            onAction={late > 0 ? () => setFilter('Overdue') : undefined}
+            hint={late === 0 ? 'All on schedule' : undefined}
+          />
+        </div>
+        <div style={{flex: '1 1 200px'}}>
+          <StatCard
+            label="Completed"
+            icon="done"
+            value={done}
+            hint={tasks.length > 0 ? `${donePct}% of board done` : 'Complete a task to track progress'}
+          />
+        </div>
+      </div>
 
-        {view !== 'Milestones' && (
-          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#E5E1D8] bg-white p-3">
-            <div className="relative min-w-[180px] flex-1">
-              <Search className="absolute left-3 top-2.5 text-[#A0A7B4]" size={16} />
-              <input
-                value={query}
-                onChange={e => setQuery(e.target.value)}
-                placeholder="Search tasks, labels, people…"
-                className="h-10 w-full rounded-lg border border-[#E5E1D8] pl-9 text-sm outline-none focus:border-[#B8955A]"
-              />
-            </div>
-            <Filter size={15} className="text-[#4A5568]" />
+      {tasks.length > 0 && (
+        <Card style={{padding: '14px 20px'}}>
+          <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', fontSize: 12, color: 'var(--fm-muted)', marginBottom: 8}}>
+            <span>Board progress</span>
+            <span style={{fontWeight: 600, color: 'var(--fm-ink)'}}>{donePct}% · {done} of {tasks.length} done</span>
+          </div>
+          <ProgressBar value={donePct} label="Board progress" />
+        </Card>
+      )}
+
+      {/* View Switcher */}
+      <FilterChips
+        ariaLabel="Task views"
+        options={[
+          {value: 'Board', label: 'Board'},
+          {value: 'List', label: 'List'},
+          {value: 'Milestones', label: 'Milestones'},
+          {value: 'Calendar', label: 'Calendar'}
+        ]}
+        value={view}
+        onChange={setView}
+      />
+
+      {view !== 'Milestones' && (
+        <Card style={{padding: 14}}>
+          <div style={{display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10}}>
+            <SearchPill
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+              placeholder="Search tasks, labels, people…"
+              label="Search tasks, labels, people"
+              style={{flex: '1 1 220px'}}
+            />
             <select
               aria-label="Filter tasks"
               value={filter}
               onChange={e => setFilter(e.target.value)}
-              className="h-10 rounded-lg border border-[#E5E1D8] bg-white px-2 text-xs"
+              className="fm-chip"
+              style={{minHeight: 44}}
             >
               <option>All tasks</option>
               <option>Assigned to me</option>
@@ -1115,27 +1080,26 @@ export default function TasksPage() {
               )}
             </select>
             {filter.startsWith('milestone:') && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-[#F3EBDD] px-2.5 py-1 text-xs text-[#806236]">
-                <MilestoneIcon size={12} />
-                <span className="max-w-[140px] truncate">
-                  {milestones.find(m => m.id === filter.slice('milestone:'.length))?.name || 'Milestone'}
-                </span>
+              <Badge variant="warn">
+                <Icon name="stageToolkit" size={12} />
+                <span>{milestones.find(m => m.id === filter.slice('milestone:'.length))?.name || 'Milestone'}</span>
                 <button
                   type="button"
                   onClick={() => setFilter('All tasks')}
-                  className="ml-0.5 font-bold text-[#806236] hover:text-ink"
                   aria-label="Clear milestone filter"
+                  style={{background: 'none', border: 0, cursor: 'pointer', padding: 0, color: 'inherit'}}
                 >
-                  ×
+                  <Icon name="close" size={12} />
                 </button>
-              </span>
+              </Badge>
             )}
             {view === 'List' && (
               <select
                 aria-label="Group tasks"
                 value={group}
                 onChange={e => setGroup(e.target.value)}
-                className="h-10 rounded-lg border border-[#E5E1D8] bg-white px-2 text-xs"
+                className="fm-chip"
+                style={{minHeight: 44}}
               >
                 <option>Status</option>
                 <option>Assignee</option>
@@ -1143,41 +1107,36 @@ export default function TasksPage() {
                 <option>Priority</option>
               </select>
             )}
-            <span className="text-xs text-[#4A5568]">{filtered.length} tasks</span>
+            <Badge variant="neutral">{filtered.length} tasks</Badge>
           </div>
-        )}
+        </Card>
+      )}
 
-        {/* Step 5c task states: loading / error / no startup */}
-        {view !== 'Milestones' && taskStatus === 'loading' && (
-          <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-4" aria-busy="true" role="status">
-            {columns.map(col => (
-              <div key={col} className="min-w-[255px] rounded-xl bg-[#F4F1EA] p-3">
-                <div className="mb-3 h-5 w-24 animate-pulse rounded bg-[#E5E1D8]" />
-                {[0, 1].map(i => (
-                  <div key={i} className="mb-2.5 h-24 animate-pulse rounded-xl bg-white" />
-                ))}
-              </div>
-            ))}
-            <span className="sr-only">Loading tasks…</span>
+      {/* Step 5c task states: loading / error / no startup */}
+      {view !== 'Milestones' && taskStatus === 'loading' && (
+        <div className="fm-row">
+          <div style={{flex: '1 1 240px'}}><SkeletonCard lines={4} /></div>
+          <div style={{flex: '1 1 240px'}}><SkeletonCard lines={4} /></div>
+          <div style={{flex: '1 1 240px'}}><SkeletonCard lines={4} /></div>
+        </div>
+      )}
+      {view !== 'Milestones' && taskStatus === 'error' && (
+        <Card variant="warn" role="alert">
+          <div style={{display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12}}>
+            <span>{taskError}</span>
+            <Button variant="dark" onClick={() => setReloadKey(k => k + 1)}>Retry</Button>
           </div>
-        )}
-        {view !== 'Milestones' && taskStatus === 'error' && (
-          <div className="rounded-xl border border-[#E5E1D8] bg-white p-8 text-center" role="alert">
-            <p className="text-sm text-[#4A5568]">{taskError}</p>
-            <button
-              type="button"
-              onClick={() => setReloadKey(k => k + 1)}
-              className="mt-3 min-h-9 rounded-lg bg-ink px-4 text-sm font-semibold text-white"
-            >
-              Retry
-            </button>
-          </div>
-        )}
-        {view !== 'Milestones' && taskStatus === 'none' && (
-          <div className="rounded-xl border border-[#E5E1D8] bg-white p-8 text-center text-sm text-[#4A5568]" role="status">
-            Create your startup first — tasks live in your startup workspace.
-          </div>
-        )}
+        </Card>
+      )}
+      {view !== 'Milestones' && taskStatus === 'none' && (
+        <EmptyState
+          icon="startupProfile"
+          title="No startup organization yet"
+          description="Create your startup first — tasks live in your startup workspace."
+          actionLabel="Go to profile"
+          actionHref="/startup/profile"
+        />
+      )}
 
         {/* Board View */}
         {view === 'Board' && taskStatus === 'ready' && (
@@ -1209,7 +1168,7 @@ export default function TasksPage() {
                       aria-label={`Add task to ${col}`}
                       className="grid h-8 w-8 place-items-center rounded-lg hover:bg-white"
                     >
-                      <Plus size={17} />
+                      <Icon name="add" size={17} />
                     </button>
                   </header>
                   <div className="space-y-2.5">
@@ -1248,7 +1207,7 @@ export default function TasksPage() {
         {view === 'List' && taskStatus === 'ready' && (
           <div className="overflow-x-auto rounded-xl border border-[#E5E1D8] bg-white">
             <form onSubmit={quickAdd} className="flex min-w-[760px] items-center gap-3 border-b border-[#E5E1D8] bg-[#FAF8F4] p-3">
-              <Plus size={16} className="text-[#9A7A45]" />
+              <Icon name="add" size={16} />
               <input
                 value={newTitle}
                 onChange={e => setNewTitle(e.target.value)}
@@ -1344,9 +1303,7 @@ export default function TasksPage() {
         {view === 'Milestones' && (
           <div className="space-y-5">
             {msStatus === 'loading' && (
-              <div className="rounded-xl border border-[#E5E1D8] bg-white p-8 text-center text-sm text-[#4A5568]" role="status">
-                Loading milestones…
-              </div>
+              <SkeletonTable rows={4} />
             )}
             {msStatus === 'error' && (
               <div className="rounded-xl border border-[#E5E1D8] bg-white p-8 text-center" role="alert">
@@ -1399,13 +1356,11 @@ export default function TasksPage() {
                                 title={`${m.name} (${statusLabel})`}
                               >
                                 {isAchieved ? (
-                                  <Check size={16} />
-                                ) : isMissed ? (
-                                  <AlertCircle size={16} />
-                                ) : isRisky ? (
-                                  <AlertTriangle size={16} />
+                                  <Icon name="done" size={16} />
+                                ) : isMissed || isRisky ? (
+                                  <Icon name="warning" size={16} />
                                 ) : (
-                                  <Target size={16} />
+                                  <Icon name="stageToolkit" size={16} />
                                 )}
                               </span>
                               <span className="mt-2 text-xs font-semibold group-hover:text-[#B8955A]">
@@ -1433,7 +1388,7 @@ export default function TasksPage() {
                           aria-label="New milestone"
                           className="ml-5 grid h-9 w-9 place-items-center rounded-full border border-dashed border-[#A0A7B4] hover:border-ink hover:text-ink"
                         >
-                          <Plus size={15} />
+                          <Icon name="add" size={15} />
                         </button>
                       )}
                     </div>
@@ -1441,9 +1396,9 @@ export default function TasksPage() {
                 )}
                 <div className="flex justify-end">
                   {canEdit && (
-                    <Btn onClick={openCreate}>
-                      <Plus size={15} /> New milestone
-                    </Btn>
+                    <Button variant="dark" onClick={openCreate}>
+                      <Icon name="add" size={15} /> New milestone
+                    </Button>
                   )}
                 </div>
                 {milestones.length === 0 && (
@@ -1517,7 +1472,7 @@ export default function TasksPage() {
                             title={isAchieved ? 'Mark incomplete (reopen)' : 'Mark milestone achieved'}
                           >
                             {isAchieved ? (
-                              <CheckCircle2 className="text-[#286749]" size={22} />
+                              <Icon name="done" size={20} />
                             ) : (
                               <div className="h-5 w-5 rounded-full border-2 border-[#A0A7B4] hover:border-[#286749]" />
                             )}
@@ -1606,7 +1561,7 @@ export default function TasksPage() {
                           onClick={() => toggleExpandMilestone(m.id)}
                           className="flex items-center gap-1.5 font-semibold text-[#9A7A45] hover:text-[#806236]"
                         >
-                          {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                          <Icon name="expand" size={15} style={{transform: isExpanded ? 'rotate(180deg)' : 'none'}} />
                           <span>{isExpanded ? 'Hide deliverables' : `Manage deliverables (${totalTasks})`}</span>
                         </button>
                         {totalTasks > 0 && (
@@ -1708,7 +1663,7 @@ export default function TasksPage() {
                                 disabled={!milestoneNewTasks[m.id]?.trim()}
                                 className="inline-flex h-9 items-center gap-1 rounded-lg bg-ink px-3 text-xs font-semibold text-white hover:bg-[#1C2B42] disabled:opacity-50"
                               >
-                                <Plus size={14} /> Add task
+                                <Icon name="add" size={14} /> Add task
                               </button>
                               <button
                                 type="button"
@@ -1740,7 +1695,7 @@ export default function TasksPage() {
                 onClick={() => setMonth(month === 0 ? 11 : month - 1)}
                 className="grid h-9 w-9 place-items-center rounded-lg border"
               >
-                <ChevronRight className="rotate-180" size={17} />
+                <Icon name="chevronRight" size={17} style={{transform: 'rotate(180deg)'}} />
               </button>
               <h2 className="serif text-xl font-semibold">
                 {new Date(Date.UTC(Number(today.slice(0, 4)), month, 1)).toLocaleDateString('en-IN', {month: 'long', year: 'numeric', timeZone: 'UTC'})}
@@ -1759,7 +1714,7 @@ export default function TasksPage() {
                   onClick={() => setMonth(month === 11 ? 0 : month + 1)}
                   className="grid h-9 w-9 place-items-center rounded-lg border"
                 >
-                  <ChevronRight size={17} />
+                  <Icon name="chevronRight" size={17} />
                 </button>
               </div>
             </div>
@@ -1828,7 +1783,7 @@ export default function TasksPage() {
               )}
             </div>
             <button type="button" onClick={() => setFilter('Assigned to me')} className="mt-3 text-xs font-semibold text-[#9A7A45]">
-              View my tasks <ArrowRight className="inline" size={13} />
+              View my tasks <Icon name="next" size={13} className="inline" />
             </button>
           </section>
 
@@ -1843,7 +1798,7 @@ export default function TasksPage() {
               {tasks.filter(t => t.status !== 'done').length} open tasks on this board
             </p>
             <Link href="/startup/stage" className="mt-3 inline-block text-xs font-semibold text-[#9A7A45]">
-              View stage toolkit <ArrowRight className="inline" size={13} />
+              View stage toolkit <Icon name="next" size={13} className="inline" />
             </Link>
           </section>
 
@@ -1869,7 +1824,6 @@ export default function TasksPage() {
             )}
           </section>
         </div>
-      </main>
 
       {/* Creation Modal */}
       <Dialog.Root open={Boolean(creating)} onOpenChange={(open) => { if (!open) setCreating(false); }}>
@@ -1886,7 +1840,7 @@ export default function TasksPage() {
               </div>
               <Dialog.Close asChild>
                 <button type="button" aria-label="Close">
-                  <X size={18} />
+                  <Icon name="close" size={18} />
                 </button>
               </Dialog.Close>
             </div>
@@ -2125,9 +2079,10 @@ export default function TasksPage() {
 
       {/* Milestone Editor (Step 5b) */}
       <Dialog.Root open={Boolean(editing && editForm)} onOpenChange={(open) => { if (!open) setEditing(null); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fm-overlay fixed inset-0 z-40 bg-[#0F1B2D]/45" />
-          <div className="fm-modal-positioner">
+        {editing && editForm && (
+          <Dialog.Portal>
+            <Dialog.Overlay className="fm-overlay fixed inset-0 z-40 bg-[#0F1B2D]/45" />
+            <div className="fm-modal-positioner">
             <Dialog.Content aria-modal="true" aria-labelledby="edit-heading" className="fm-modal w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
             <div className="mb-5 flex items-start justify-between">
               <div>
@@ -2136,7 +2091,7 @@ export default function TasksPage() {
               </div>
               <Dialog.Close asChild>
                 <button type="button" aria-label="Close">
-                  <X size={18} />
+                  <Icon name="close" size={18} />
                 </button>
               </Dialog.Close>
             </div>
@@ -2289,20 +2244,22 @@ export default function TasksPage() {
               </div>
             </form>
             </Dialog.Content>
-          </div>
-        </Dialog.Portal>
+            </div>
+          </Dialog.Portal>
+        )}
       </Dialog.Root>
 
       {/* Selected Task Details Drawer (Step 5c: real reads and writes) */}
       <Dialog.Root open={Boolean(selected)} onOpenChange={(open) => { if (!open) closeTask(); }}>
-        <Dialog.Portal>
-          <Dialog.Overlay className="fm-overlay fixed inset-0 z-40 bg-[#0F1B2D]/35" />
-          <Dialog.Content aria-modal="true" aria-label="Task details" className="fm-drawer fm-drawer--right fixed inset-y-0 right-0 z-40 w-full max-w-[480px] overflow-y-auto bg-[#FAF8F4] p-5 shadow-xl sm:p-7">
+        {selected && (
+          <Dialog.Portal>
+            <Dialog.Overlay className="fm-overlay fixed inset-0 z-40 bg-[#0F1B2D]/35" />
+            <Dialog.Content aria-modal="true" aria-label="Task details" className="fm-drawer fm-drawer--right fixed inset-y-0 right-0 z-40 w-full max-w-[480px] overflow-y-auto bg-[#FAF8F4] p-5 shadow-xl sm:p-7">
             <Dialog.Title className="sr-only">Task details</Dialog.Title>
             <div className="mb-5 flex justify-end">
               <Dialog.Close asChild>
                 <button type="button" aria-label="Close task details" className="grid h-10 w-10 place-items-center rounded-lg bg-white">
-                  <X size={18} />
+                  <Icon name="close" size={18} />
                 </button>
               </Dialog.Close>
             </div>
@@ -2316,7 +2273,7 @@ export default function TasksPage() {
                   selected.status === 'done' ? 'border-ink bg-ink text-white' : 'border-[#A0A7B4]'
                 }`}
               >
-                {selected.status === 'done' && <Check size={14} />}
+                {selected.status === 'done' && <Icon name="done" size={14} />}
               </button>
               <input
                 value={drawer?.title ?? selected.title}
@@ -2362,7 +2319,7 @@ export default function TasksPage() {
               </select>
               {selected.status === 'blocked' && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-[#FDECEC] px-3 text-xs font-medium text-[#9A3A3A]">
-                  <Clock size={12} /> Blocked
+                  <Icon name="runway" size={12} /> Blocked
                 </span>
               )}
             </div>
@@ -2475,7 +2432,7 @@ export default function TasksPage() {
             <div className="mt-4 rounded-xl border border-[#E5E1D8] bg-white p-4">
               <div className="flex items-center justify-between">
                 <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-                  <Tag size={14} /> Labels
+                  <Icon name="filter" size={14} /> Labels
                 </h3>
                 {canManageLabels && (
                   <button
@@ -2524,7 +2481,7 @@ export default function TasksPage() {
                           on ? 'border-transparent' : 'border-[#E5E1D8] bg-white text-[#4A5568] hover:border-[#A0A7B4]'
                         }`}
                       >
-                        {on && <Check size={11} className="mr-1 inline" />}
+                        {on && <Icon name="done" size={11} className="mr-1 inline" />}
                         {l.name}
                       </button>
                     );
@@ -2632,7 +2589,7 @@ export default function TasksPage() {
             {/* Step 5d: comments. Flat thread (Step 11 adds threading). */}
             <div className="mt-4 rounded-xl border border-[#E5E1D8] bg-white p-4">
               <h3 className="flex items-center gap-1.5 text-sm font-semibold">
-                <MessageSquare size={14} /> Comments
+                <Icon name="message" size={14} /> Comments
                 {commentStatus === 'ready' && comments.length > 0 && (
                   <span className="text-xs font-normal text-[#4A5568]">({comments.length})</span>
                 )}
@@ -2701,7 +2658,7 @@ export default function TasksPage() {
                               onClick={() => { setEditingComment({id: c.id, body: c.body}); setCommentErrs({}); }}
                               className="inline-flex items-center gap-0.5 underline"
                             >
-                              <Pencil size={10} /> Edit
+                              <Icon name="edit" size={10} /> Edit
                             </button>
                           )}
                           {c.can_delete && (
@@ -2710,7 +2667,7 @@ export default function TasksPage() {
                               onClick={() => deleteComment(c)}
                               className="inline-flex items-center gap-0.5 text-[#B42318] underline"
                             >
-                              <Trash2 size={10} /> Delete
+                              <Icon name="delete" size={10} /> Delete
                             </button>
                           )}
                         </div>
@@ -2749,7 +2706,7 @@ export default function TasksPage() {
                       disabled={commentBusy}
                       className="inline-flex items-center gap-1 rounded-lg bg-ink px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
                     >
-                      <Send size={11} /> {commentBusy ? 'Posting…' : 'Post'}
+                      <Icon name="next" size={11} /> {commentBusy ? 'Posting…' : 'Post'}
                     </button>
                   </div>
                 </form>
@@ -2767,7 +2724,7 @@ export default function TasksPage() {
                 onClick={() => removeTask(selected)}
                 className="text-xs font-semibold text-[#B42318] disabled:opacity-50"
               >
-                <Trash2 className="mr-1 inline" size={14} /> Delete task
+                <Icon name="delete" size={14} className="mr-1 inline" /> Delete task
               </button>
               <button
                 type="button"
@@ -2781,22 +2738,18 @@ export default function TasksPage() {
                 Mark complete
               </button>
             </div>
-          </Dialog.Content>
-        </Dialog.Portal>
+            </Dialog.Content>
+          </Dialog.Portal>
+        )}
       </Dialog.Root>
+    </AppShell>
+  );
+}
 
-      {/* Mobile Sticky Add Button */}
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t border-[#E5E1D8] bg-white p-3 lg:hidden">
-        <Btn onClick={() => setCreating(true)}>
-          <Plus size={16} /> New task
-        </Btn>
-      </div>
-
-      {toast && (
-        <div role="status" aria-live="polite" className="fixed bottom-20 left-1/2 z-[60] -translate-x-1/2 rounded-lg bg-ink px-4 py-3 text-sm text-white shadow-lg lg:bottom-6">
-          {toast}
-        </div>
-      )}
-    </div>
+export default function TasksPage() {
+  return (
+    <ToastProvider>
+      <TasksPageInner />
+    </ToastProvider>
   );
 }
