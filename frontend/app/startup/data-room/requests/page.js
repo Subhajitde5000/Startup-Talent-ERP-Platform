@@ -1,1 +1,5 @@
-import InvestorApp from '../../investors/investor-app';export default function Page(){return <InvestorApp page="access"/>}
+import StartupDataRoomRequestsPage from './requests-page';
+
+export default function Page() {
+  return <StartupDataRoomRequestsPage />;
+}
