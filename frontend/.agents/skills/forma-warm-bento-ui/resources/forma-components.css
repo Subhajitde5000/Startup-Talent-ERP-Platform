@@ -1,0 +1,170 @@
+/* ==========================================================
+   Forma UI kit: "Warm Bento"
+   Plain CSS: tokens + reusable components. Works in any
+   Next.js setup (import once in app/globals.css or layout).
+   Fonts: Plus Jakarta Sans (display) and Inter (UI), via next/font
+   or Google Fonts.
+   ========================================================== */
+
+/* ---------- 1. Design tokens ---------- */
+:root {
+  /* colour */
+  --fm-bg: #F5F1EA;            /* page */
+  --fm-surface: #FFFDF9;       /* cards */
+  --fm-border: #E6DFD2;
+  --fm-track: #EFE8DA;         /* empty bars / rings */
+  --fm-ink: #1D1B16;
+  --fm-muted: #6B665B;         /* 5:1 on --fm-bg */
+  --fm-faint: #8A8374;         /* empty values, large text only */
+  --fm-green: #1F5C46;         /* primary action */
+  --fm-green-deep: #1F3D33;    /* hero surface */
+  --fm-green-soft: #DCEBE3;
+  --fm-gold: #E9B44C;          /* current step */
+  --fm-amber-bg: #FBEBD0;      /* attention surface */
+  --fm-amber-border: #F0D8AE;
+  --fm-amber-ink: #7A4B00;
+  --fm-cream: #F6F1E7;        /* text on dark */
+
+  /* type */
+  --fm-font-display: "Plus Jakarta Sans", Inter, system-ui, sans-serif;  /* Inter covers the ₹ sign if a weight lacks it */
+  --fm-font-ui: Inter, system-ui, sans-serif;
+
+  /* shape + space */
+  --fm-r-sm: 10px;
+  --fm-r-md: 20px;
+  --fm-r-lg: 24px;
+  --fm-r-pill: 999px;
+  --fm-gap: 16px;
+  --fm-tap: 44px;              /* minimum touch target */
+}
+
+/* ---------- 2. Base ---------- */
+.fm-app {
+  background: var(--fm-bg);
+  color: var(--fm-ink);
+  font: 14px/1.5 var(--fm-font-ui);
+  font-variant-numeric: tabular-nums;          /* figures line up in tiles and tables */
+}
+.fm-app a { color: inherit; text-decoration: none; }
+.fm-app :is(a, button):focus-visible {
+  outline: 2px solid var(--fm-green);
+  outline-offset: 2px;
+}
+.fm-display { font-family: var(--fm-font-display); font-weight: 800; letter-spacing: -0.03em; }
+
+/* ---------- 3. Layout ---------- */
+.fm-shell { display: flex; min-height: 100vh; }
+.fm-main  { flex: 1 1 0; min-width: 0; max-width: 1300px; padding: 24px 32px 48px 8px;
+            display: flex; flex-direction: column; gap: var(--fm-gap); }
+.fm-row   { display: flex; flex-wrap: wrap; gap: var(--fm-gap); }
+.fm-row > * { min-width: 0; }                 /* set flex-basis per child, e.g. style="flex:2 1 520px" */
+
+/* ---------- 4. Navigation rail ---------- */
+.fm-rail { flex: 0 0 76px; padding: 20px 0; display: flex; flex-direction: column;
+           align-items: center; gap: 6px; }
+.fm-rail__item { width: var(--fm-tap); height: var(--fm-tap); border-radius: 14px; color: var(--fm-muted);
+                 display: flex; align-items: center; justify-content: center; }
+.fm-rail__item:hover { background: rgba(31, 92, 70, 0.08); }
+.fm-rail__item[aria-current="page"] { background: var(--fm-green-soft); color: var(--fm-green); }
+
+/* ---------- 5. Buttons ---------- */
+.fm-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+          min-height: var(--fm-tap); padding: 0 18px; border-radius: var(--fm-r-pill);
+          border: 1px solid transparent; font: 600 14px var(--fm-font-ui); cursor: pointer; }
+.fm-btn:hover { filter: brightness(0.96); }
+.fm-btn--primary { background: var(--fm-green); color: #fff; }
+.fm-btn--dark    { background: var(--fm-ink); color: var(--fm-cream); }
+.fm-btn--light   { background: var(--fm-cream); color: var(--fm-green-deep); }   /* on dark hero */
+.fm-btn--ghost   { background: var(--fm-surface); border-color: var(--fm-border); color: var(--fm-ink); }
+.fm-btn--sm      { min-height: 32px; padding: 0 14px; font-size: 13px;
+                   color: var(--fm-green); background: transparent; border-color: #CFE0D6; }
+.fm-link { color: var(--fm-green); font-weight: 600; }
+
+/* ---------- 6. Cards ---------- */
+.fm-card { background: var(--fm-surface); border: 1px solid var(--fm-border);
+           border-radius: var(--fm-r-md); padding: 22px; }
+.fm-card--lg   { border-radius: var(--fm-r-lg); padding: 26px 28px; }
+.fm-card--hero { background: var(--fm-green-deep); color: var(--fm-cream); border: 0;
+                 border-radius: var(--fm-r-lg); padding: 30px 32px; }
+.fm-card--soft { background: var(--fm-green-soft); border: 0; border-radius: var(--fm-r-lg); }
+.fm-card--warn { background: var(--fm-amber-bg); border-color: var(--fm-amber-border); color: #3A2A0A; }
+
+/* ---------- 7. Stat tile (inside .fm-card) ---------- */
+.fm-stat__label { display: flex; align-items: center; gap: 10px; color: var(--fm-muted); }
+.fm-stat__icon  { width: 32px; height: 32px; border-radius: var(--fm-r-sm); display: grid; place-items: center;
+                  background: var(--fm-green-soft); color: var(--fm-green); }
+.fm-stat__value { font: 700 36px/1.15 var(--fm-font-display); letter-spacing: -0.03em; margin: 14px 0 4px; }
+.fm-stat__value--empty { color: var(--fm-faint); }
+
+/* ---------- 8. Badges ---------- */
+.fm-badge { display: inline-block; padding: 0 10px; border-radius: var(--fm-r-pill);
+            font-size: 12px; font-weight: 600; background: var(--fm-green-soft); color: #14382B; }
+.fm-badge--warn   { background: var(--fm-amber-bg); color: var(--fm-amber-ink); }
+
+/* ---------- 9. Progress bar ---------- */
+.fm-progress { height: 8px; border-radius: 4px; background: var(--fm-track); overflow: hidden; }
+.fm-progress > span { display: block; height: 100%; border-radius: 4px; background: var(--fm-green);
+                      width: var(--value, 0%); }          /* <span style="--value:62%"> */
+.fm-card--hero .fm-progress { background: rgba(246, 241, 231, 0.18); }
+.fm-card--hero .fm-progress > span { background: var(--fm-gold); }
+
+/* ---------- 10. Stage stepper (5 steps) ---------- */
+.fm-stepper { display: flex; align-items: flex-start; }
+.fm-step { flex: 1 1 0; }
+.fm-step:last-child { flex: 0 0 auto; }
+.fm-step__track { display: flex; align-items: center; }
+.fm-step__dot { width: 30px; height: 30px; border-radius: 50%; flex: none; display: grid; place-items: center;
+                font-size: 13px; border: 2px solid rgba(246, 241, 231, 0.4); color: #BFD8CB; box-sizing: border-box; }
+.fm-step__line { flex: 1; height: 2px; margin: 0 8px; background: rgba(246, 241, 231, 0.25); }
+.fm-step__label { margin-top: 10px; color: #BFD8CB; }
+.fm-step--done .fm-step__dot  { background: var(--fm-cream); border-color: var(--fm-cream); color: var(--fm-green-deep); }
+.fm-step--done .fm-step__line { background: var(--fm-cream); }
+.fm-step--done .fm-step__label { color: var(--fm-green-soft); }
+.fm-step--current .fm-step__dot  { background: var(--fm-gold); border-color: var(--fm-gold); color: var(--fm-ink);
+                                   font-weight: 700; box-shadow: 0 0 0 6px rgba(233, 180, 76, 0.25); }
+.fm-step--current .fm-step__label { color: var(--fm-cream); font-weight: 600; }
+
+/* ---------- 11. Progress ring (SVG) ---------- */
+.fm-ring { position: relative; width: 150px; height: 150px; }
+.fm-ring__bg  { stroke: var(--fm-track); }
+.fm-ring__bar { stroke: var(--fm-green); stroke-linecap: round; }
+.fm-ring__label { position: absolute; inset: 0; display: flex; flex-direction: column;
+                  align-items: center; justify-content: center; }
+
+/* ---------- 12. Checklist row (empty states live here) ---------- */
+.fm-check { display: flex; align-items: center; gap: 12px; padding: 11px 0;
+            border-top: 1px solid var(--fm-track); flex-wrap: wrap; }
+.fm-check__box  { width: 22px; height: 22px; border-radius: 50%; flex: none; box-sizing: border-box;
+                  border: 2px solid #CFC6B3; }
+.fm-check--done .fm-check__box { background: var(--fm-green); border-color: var(--fm-green); }
+.fm-check__label { flex: 1 1 180px; font-weight: 500; }
+.fm-check--done .fm-check__label { color: var(--fm-muted); font-weight: 400; }
+
+/* ---------- 13. Switch ---------- */
+.fm-switch { display: inline-flex; align-items: center; gap: 10px; min-height: var(--fm-tap);
+             padding: 6px 8px 6px 16px; border-radius: var(--fm-r-pill); cursor: pointer;
+             background: var(--fm-surface); border: 1px solid var(--fm-border); font: 14px var(--fm-font-ui); }
+.fm-switch__track { width: 40px; height: 24px; border-radius: var(--fm-r-pill); background: #CFC6B3;
+                    position: relative; transition: background .15s; }
+.fm-switch__track::after { content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+                           border-radius: 50%; background: #fff; transition: transform .15s; }
+.fm-switch[aria-pressed="true"] { border-color: var(--fm-green); }
+.fm-switch[aria-pressed="true"] .fm-switch__track { background: var(--fm-green); }
+.fm-switch[aria-pressed="true"] .fm-switch__track::after { transform: translateX(16px); }
+
+/* ---------- 14. Banner ---------- */
+.fm-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px;
+             border-radius: 14px; background: var(--fm-amber-bg); border: 1px solid var(--fm-amber-border);
+             color: #5A3D08; }
+
+/* ---------- 15. Avatar + search ---------- */
+.fm-avatar { width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+             background: var(--fm-border); font-weight: 600; font-size: 12px; }
+.fm-search { display: flex; align-items: center; gap: 8px; min-height: var(--fm-tap); padding: 0 16px;
+             border-radius: var(--fm-r-pill); background: var(--fm-surface); border: 1px solid var(--fm-border);
+             color: var(--fm-muted); }
+
+/* ---------- 16. Motion preference ---------- */
+@media (prefers-reduced-motion: reduce) {
+  .fm-switch__track, .fm-switch__track::after { transition: none; }
+}
