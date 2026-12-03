@@ -149,6 +149,20 @@ class AuditTargetType(enum.StrEnum):
     processing_record = "processing_record"
     compliance_vendor = "compliance_vendor"
     dpia = "dpia"
+    # Step 15k
+    compliance_incident = "compliance_incident"
+    legal_hold = "legal_hold"
+    compliance_training = "compliance_training"
+    compliance_calendar_item = "compliance_calendar_item"
+    # Step 15l
+    feature_flag = "feature_flag"
+    platform_limit = "platform_limit"
+    # Step 15m
+    integration_provider = "integration_provider"
+    webhook_endpoint = "webhook_endpoint"
+    system_service = "system_service"
+    system_incident = "system_incident"
+    system_alert = "system_alert"
 
 
 class AuditAction(enum.StrEnum):
@@ -247,6 +261,38 @@ class AuditAction(enum.StrEnum):
     dpia_created = "compliance.dpia.created"
     dpia_updated = "compliance.dpia.updated"
     dpia_decided = "compliance.dpia.decided"
+    # Step 15k: compliance operations.
+    compliance_incident_reported = "compliance.incident.reported"
+    compliance_incident_updated = "compliance.incident.updated"
+    compliance_incident_closed = "compliance.incident.closed"
+    legal_hold_placed = "compliance.legal_hold.placed"
+    legal_hold_released = "compliance.legal_hold.released"
+    compliance_training_created = "compliance.training.created"
+    compliance_training_updated = "compliance.training.updated"
+    compliance_calendar_created = "compliance.calendar.created"
+    compliance_calendar_updated = "compliance.calendar.updated"
+    # Step 15l: platform configuration.
+    feature_flag_created = "config.flag.created"
+    feature_flag_updated = "config.flag.updated"
+    feature_flag_archived = "config.flag.archived"
+    platform_limit_created = "config.limit.created"
+    platform_limit_updated = "config.limit.updated"
+    admin_preferences_updated = "admin.preferences.updated"
+    # Step 15m: integrations and system status.
+    integration_provider_created = "integration.provider.created"
+    integration_provider_updated = "integration.provider.updated"
+    webhook_endpoint_created = "integration.webhook.created"
+    webhook_endpoint_updated = "integration.webhook.updated"
+    system_service_created = "system.service.created"
+    system_service_updated = "system.service.updated"
+    system_service_health_updated = "system.service.health_updated"
+    system_incident_opened = "system.incident.opened"
+    system_incident_updated = "system.incident.updated"
+    system_incident_resolved = "system.incident.resolved"
+    system_alert_raised = "system.alert.raised"
+    system_alert_updated = "system.alert.updated"
+    system_alert_acknowledged = "system.alert.acknowledged"
+    system_alert_resolved = "system.alert.resolved"
 
 
 class IntegrityStatus(enum.StrEnum):

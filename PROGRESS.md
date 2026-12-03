@@ -453,16 +453,16 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 - [x] B: /admin/compliance processing records, vendors, DPIAs and consent notices tabs, and /admin/compliance/[id]?kind=processing|vendor|dpia wired; their demo rows removed and moved to the dev seed. The summary strip is hidden until 15k; the overview, retention, incidents, legal holds, policies, reports and calendar tabs and the area dossier (links without `kind`) stay on demo data for 15k
 
 ### 15k Compliance operations
-- [ ] A: Incidents, legal holds, trainings, calendar, compliance reports
-- [ ] B: /admin/compliance (operations tabs) wired; demo data removed
+- [x] A: Incidents (72-hour regulator clock), legal holds (placed and released, records only), trainings, calendar, overview counts. `compliance_reports` deferred (no report generator). See `backend/COMPLIANCE_OPERATIONS.md`
+- [x] B: /admin/compliance (summary strip, incidents, legal holds with "Place new legal hold", policies & training, calendar) and the incident detail wired; demo data removed, sample incidents, holds, trainings and calendar items in the dev seed. Placing a hold needs manager; analyst and support see the registers read-only. Posture, retention and the area dossier (links without `kind`) show empty states (no backing data). `compliance-data.js` keeps only the tab lists
 
 ### 15l Platform configuration
-- [ ] A: Feature flags, platform limits, settings
-- [ ] B: /admin/config, /admin/config/new, /admin/settings wired; demo data removed
+- [x] A: Feature flags and platform limits (registries only), your own console preferences (/admin/me/preferences). Freeze windows deferred (no table). See `backend/PLATFORM_CONFIG.md`
+- [x] B: /admin/config (flag switch and Create Flag for manager+, Adjust Limit for super admin, every change with a reason), /admin/config/new (duplicate keys and 422s shown on the fields) and /admin/settings (profile, TOTP status, sessions, access, notification and display preferences with Save) wired; demo data removed, sample flags and limits in the dev seed. /admin/settings is now behind the admin sign-in like the other wired pages. Freeze windows and config drift show empty states (not tracked). Fixed the missing `Layout` import that crashed settings
 
 ### 15m Integrations, webhooks and system status
-- [ ] A: Integration providers, webhook endpoints and events (admin screens), service status, incidents, alerts
-- [ ] B: /admin/integrations, /admin/system wired; demo data removed
+- [x] A: Integration providers and webhook endpoints (staff-kept records), service status, incidents, alerts, summary. `webhook_events` deferred to 14c. See `backend/INTEGRATIONS_SYSTEM.md`
+- [x] B: /admin/integrations and /admin/system wired read-only; demo data removed, sample providers, webhooks, services, incidents and alerts in the dev seed. The banner shows the most severe open incident. Uptime shows "—" and the status page and maintenance tabs show empty states (no probes or history yet); the webhook "p95" column is now "Avg Latency". Test webhooks, diagnostics and Grafana buttons removed (nothing behind them). The system_status schemas are `SystemAlert*` to stop an OpenAPI name clash
 
 ### 15n Opportunities and matching
 - [ ] A: Opportunities (grants, programs), applications, matching rules, fairness metrics

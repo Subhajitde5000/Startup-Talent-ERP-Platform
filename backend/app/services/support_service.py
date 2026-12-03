@@ -26,7 +26,6 @@ Staff side:
   into the audit log (only its id, kind and length). Reads are not audited.
 """
 
-import secrets
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
@@ -82,6 +81,7 @@ from app.schemas.support import (
 from app.services import audit_service, moderation_service
 from app.services.admin_staff_service import write_guard
 from app.services.rate_limiter import rate_limiter
+from app.services.reference_numbers import new_reference
 
 ms = moderation_service
 
@@ -109,8 +109,6 @@ _DONE = [s.value for s in TICKET_DONE]
 # Waiting on staff: what claim-next picks from.
 _STAFF_TURN = [TicketStatus.new.value, TicketStatus.open.value, TicketStatus.escalated.value]
 _PRIORITY_RANK = {"low": 0, "normal": 1, "high": 2, "urgent": 3}
-# No 0/O/1/I: ticket numbers are read out over the phone.
-_NUMBER_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
 
 
 def _now() -> datetime:
@@ -199,22 +197,6 @@ def _sla_sql(state: TicketSlaState, now: datetime) -> ColumnElement[bool]:
 
 
 # ------------------------------------------------------------------ helpers
-
-
-def _ticket_number(now: datetime) -> str:
-    suffix = "".join(secrets.choice(_NUMBER_ALPHABET) for _ in range(6))
-    return f"TCK-{now.year}-{suffix}"
-
-
-async def _new_number(db: AsyncSession, now: datetime) -> str:
-    for _ in range(8):
-        number = _ticket_number(now)
-        taken = await db.scalar(
-            select(SupportTicket.id).where(SupportTicket.ticket_number == number)
-        )
-        if taken is None:
-            return number
-    raise conflict("Could not allocate a ticket number. Please try again.")  # pragma: no cover
 
 
 async def _primary_role(db: AsyncSession, user_id: uuid.UUID) -> str | None:
@@ -414,7 +396,7 @@ async def create_ticket(db: AsyncSession, user: User, payload: TicketCreate) -> 
     priority = TicketPriority.normal
     t = SupportTicket(
         id=uuid.uuid4(),
-        ticket_number=await _new_number(db, now),
+        ticket_number=await new_reference(db, SupportTicket.ticket_number, "TCK", now),
         requester_id=user.id,
         requester_org=payload.organization_id,
         requester_role=await _primary_role(db, user.id),
