@@ -1,288 +1,111 @@
+/**
+ * Labels and display helpers for /admin/dashboard (Step 15q). Every figure
+ * comes from GET /admin/dashboard; this file only names the cards and turns
+ * API times into "42h 18m" style text.
+ */
 import {
-  Building,
-  ShieldAlert,
-  AlertCircle,
-  Scale,
   Award,
-  MessageCircle,
-  FileText,
-  Monitor,
-  Banknote,
-  Users,
   Briefcase,
+  Building,
+  Fingerprint,
+  MessageCircle,
+  Scale,
+  ShieldAlert,
   UserCheck,
-  TrendingUp,
-  Clock,
-  CheckCircle2,
-  AlertTriangle,
-  Zap,
 } from 'lucide-react';
 
-export const kpiSummary = [
-  {
-    key: 'active_users',
-    label: 'Total Platform Users',
-    value: '14,820',
-    change: '+12.4%',
-    trend: 'up',
-    sub: 'Active across all 5 roles',
-    icon: Users,
-  },
-  {
-    key: 'active_jobs',
-    label: 'Active Job Openings',
-    value: '1,248',
-    change: '+8.2%',
-    trend: 'up',
-    sub: 'From 320 verified employers',
-    icon: Briefcase,
-  },
-  {
-    key: 'platform_gmv',
-    label: '24h Processed Volume',
-    value: '₹18,42,500',
-    change: '+14.6%',
-    trend: 'up',
-    sub: 'Platform ledger & escrow',
-    icon: Banknote,
-  },
-  {
-    key: 'pending_sla',
-    label: 'Open Action Tasks',
-    value: '32',
-    change: '4 near SLA',
-    trend: 'warning',
-    sub: 'Requires operator action',
-    icon: Clock,
-  },
+/** Queue cards in grid order, keyed by the API's `queues[].key`. */
+export const QUEUE_CARDS = [
+  { key: 'verifications_startup', label: 'Startup KYC Review', icon: Building },
+  { key: 'verifications_mentor', label: 'Mentor Accreditation', icon: Award },
+  { key: 'verifications_investor', label: 'Investor Accreditation', icon: UserCheck },
+  { key: 'verifications_employer', label: 'Employer Business KYC', icon: Briefcase },
+  { key: 'verifications_other', label: 'Identity & KYC Checks', icon: Fingerprint },
+  { key: 'moderation', label: 'Trust & Safety Reports', icon: ShieldAlert },
+  { key: 'support', label: 'Support Desk Tickets', icon: MessageCircle },
+  { key: 'data_requests', label: 'Statutory Data Requests', icon: Scale },
 ];
 
-export const nextUpTask = {
-  id: 'KYC-STU-8821',
-  title: 'Vertex AI Labs Pvt Ltd — Startup Entity KYC Review',
-  queue: 'Startup Verifications',
-  category: 'MCA Certificate of Incorporation & CIN 2024 attestation',
-  waitingTime: '42h 18m',
-  targetHours: 48,
-  timeLeft: '5h 42m remaining',
-  priority: 'High Priority',
-  applicant: 'Kavita Sundaram (Founder & CEO)',
-  link: '/admin/verifications?id=KYC-STU-8821',
+/** Member roles of `role_distribution`, in display order with bar colours. */
+export const ROLE_ROWS = {
+  jobseeker: { label: 'Job Seekers & Candidates', color: '#0F1B2D' },
+  startup: { label: 'Startup Founders', color: '#B8955A' },
+  investor: { label: 'Investors & Syndicates', color: '#2E7D5B' },
+  mentor: { label: 'Verified Mentors', color: '#2F5D8A' },
+  employer: { label: 'Employers & Enterprise Teams', color: '#7C3AED' },
 };
 
-export const roleQueues = [
-  {
-    key: 'verifications_startup',
-    label: 'Startup KYC Review',
-    icon: Building,
-    count: 7,
-    assignedToMe: 1,
-    status: 'atRisk',
-    statusLabel: 'Near SLA Limit',
-    link: '/admin/verifications?role=startup',
-    sub: 'Oldest: 42h (Target: 48h)',
-    progressPct: 88,
-  },
-  {
-    key: 'verifications_mentor',
-    label: 'Mentor Accreditation',
-    icon: Award,
-    count: 4,
-    assignedToMe: 0,
-    status: 'onTrack',
-    statusLabel: 'On Track',
-    link: '/admin/verifications?role=mentor',
-    sub: 'Oldest: 18h (Target: 72h)',
-    progressPct: 25,
-  },
-  {
-    key: 'verifications_investor',
-    label: 'Investor Accreditation',
-    icon: UserCheck,
-    count: 3,
-    assignedToMe: 0,
-    status: 'onTrack',
-    statusLabel: 'On Track',
-    link: '/admin/verifications?role=investor',
-    sub: 'Oldest: 12h (Target: 48h)',
-    progressPct: 25,
-  },
-  {
-    key: 'verifications_employer',
-    label: 'Employer Business KYC',
-    icon: Briefcase,
-    count: 5,
-    assignedToMe: 2,
-    status: 'atRisk',
-    statusLabel: 'Action Required',
-    link: '/admin/verifications?role=employer',
-    sub: 'Oldest: 40h (Target: 48h)',
-    progressPct: 83,
-  },
-  {
-    key: 'moderation',
-    label: 'Trust & Safety Reports',
-    icon: ShieldAlert,
-    count: 12,
-    assignedToMe: 3,
-    status: 'onTrack',
-    statusLabel: 'Within SLA',
-    link: '/admin/moderation',
-    sub: 'Oldest: 1.5h (Target: 4h)',
-    progressPct: 37,
-  },
-  {
-    key: 'support',
-    label: 'Support Desk Tickets',
-    icon: MessageCircle,
-    count: 14,
-    assignedToMe: 4,
-    status: 'atRisk',
-    statusLabel: '3 Near SLA Breach',
-    link: '/admin/support',
-    sub: 'Avg Response Time: 18m',
-    progressPct: 75,
-  },
-  {
-    key: 'payouts',
-    label: 'Escrow Payout Approvals',
-    icon: Banknote,
-    count: 5,
-    assignedToMe: 2,
-    status: 'onTrack',
-    statusLabel: '₹4,12,000 Volume',
-    link: '/admin/billing',
-    sub: 'Oldest: 3h (Target: 12h)',
-    progressPct: 25,
-  },
-  {
-    key: 'compliance',
-    label: 'Statutory Data Requests',
-    icon: Scale,
-    count: 2,
-    assignedToMe: 1,
-    status: 'onTrack',
-    statusLabel: 'DPDP Act',
-    link: '/admin/compliance',
-    sub: 'Due in 3 days',
-    progressPct: 30,
-  },
-];
+export const SEVERITY_LABEL = {
+  critical: 'Sev 1 Critical',
+  medium: 'Sev 2 Medium',
+  low: 'Sev 3 Notice',
+};
 
-export const priorityAlerts = [
-  {
-    id: 'AL-901',
-    severity: 'critical',
-    severityLabel: 'Sev 1 Critical',
-    title: 'Payment Gateway webhook timeout spike on UPI collection',
-    desc: 'Razorpay UPI webhook timeout elevated to 4.2% over the last 30 minutes. Automated retry worker active.',
-    link: '/admin/billing',
-    time: '18m ago',
-    source: 'Payment Infrastructure',
-  },
-  {
-    id: 'AL-902',
-    severity: 'critical',
-    severityLabel: 'Sev 1 Critical',
-    title: '2 Priority enterprise support tickets nearing 1-hour SLA breach',
-    desc: 'Candidate reported repeated debit failures during Job Application Pro pack checkout.',
-    link: '/admin/support',
-    time: '35m ago',
-    source: 'Support Queue',
-  },
-  {
-    id: 'AL-903',
-    severity: 'medium',
-    severityLabel: 'Sev 2 Medium',
-    title: 'External fee request flagged on active listing #JOB-4029',
-    desc: 'Candidate reported deposit solicitation on listing "Associate Data Scientist". Listing auto-quarantined.',
-    link: '/admin/moderation',
-    time: '1h 12m ago',
-    source: 'Trust & Safety',
-  },
-  {
-    id: 'AL-904',
-    severity: 'medium',
-    severityLabel: 'Sev 2 Medium',
-    title: '4 Startup entity KYC submissions awaiting review over 40 hours',
-    desc: 'Vertex AI Labs, NexaSolar, BioMedix, and CloudCraft incorporation deeds waiting in queue.',
-    link: '/admin/verifications',
-    time: '2h 45m ago',
-    source: 'Verification Desk',
-  },
-  {
-    id: 'AL-905',
-    severity: 'low',
-    severityLabel: 'Sev 3 Notice',
-    title: 'DPDP Act Statutory Data Subject Access Request due in 3 days',
-    desc: 'Data export package prepared for candidate Varun Anand; final legal officer sign-off required.',
-    link: '/admin/compliance',
-    time: '5h ago',
-    source: 'Legal Compliance',
-  },
-];
+/** Notification tab of an alert, shown where the mock had a "source". */
+export const CATEGORY_LABEL = {
+  approvals: 'Approvals',
+  security: 'Security & Access',
+  queues: 'Queues & SLAs',
+  compliance: 'Compliance & Incidents',
+  system: 'System & Maintenance',
+};
 
-export const roleDistribution = [
-  { role: 'Job Seekers & Candidates', count: 8420, pct: 57, color: '#0F1B2D' },
-  { role: 'Startup Founders', count: 3420, pct: 23, color: '#B8955A' },
-  { role: 'Investors & Syndicates', count: 1140, pct: 8, color: '#2E7D5B' },
-  { role: 'Verified Mentors', count: 890, pct: 6, color: '#2F5D8A' },
-  { role: 'Employers & Enterprise Teams', count: 950, pct: 6, color: '#7C3AED' },
-];
+const ACTOR_ROLE_LABEL = { admin: 'Admin', user: 'User', system: 'System', anonymous: 'Anonymous' };
+export const actorRoleLabel = (r) => ACTOR_ROLE_LABEL[r] || r || '—';
 
-export const systemServicesHealth = [
-  { service: 'Web & App Ingress (Cloudflare / Edge)', status: 'operational', metric: '99.98% uptime', latency: '38ms' },
-  { service: 'PostgreSQL Primary Cluster (AWS RDS Multi-AZ)', status: 'operational', metric: '100% healthy', latency: '1.2ms' },
-  { service: 'Redis Cache & Celery Background Workers', status: 'operational', metric: '18/18 pods', latency: '16ms' },
-  { service: 'Razorpay / UPI Settlement Gateway', status: 'degraded', metric: '4.2% timeout rate', latency: '310ms' },
-  { service: 'Transactional Email & SMS Transports', status: 'operational', metric: '99.92% delivery rate', latency: '142ms' },
-  { service: 'AWS S3 Document Storage (KYC / Resumes)', status: 'operational', metric: '100% available', latency: '24ms' },
-];
+/** "42h 18m" / "18m" / "3d 4h" for a length of time in milliseconds. */
+export function span(ms) {
+  const abs = Math.abs(ms);
+  const h = Math.floor(abs / 3_600_000);
+  const m = Math.floor((abs % 3_600_000) / 60_000);
+  if (h >= 48) return `${Math.floor(h / 24)}d ${h % 24}h`;
+  return h ? `${h}h ${m}m` : `${m}m`;
+}
 
-export const recentActivityFeed = [
-  {
-    id: 'ACT-501',
-    actor: 'Alex Kumar (Super Admin)',
-    action: 'Approved Startup Entity KYC verification',
-    subject: 'TechCorp Labs India Pvt Ltd',
-    role: 'Startup',
-    time: '12m ago',
-    link: '/admin/verifications',
-  },
-  {
-    id: 'ACT-502',
-    actor: 'Security Watchdog',
-    action: 'Auto-quarantined suspicious job listing',
-    subject: 'Job #JOB-4029 (Upfront Fee Violation)',
-    role: 'Employer',
-    time: '45m ago',
-    link: '/admin/moderation',
-  },
-  {
-    id: 'ACT-503',
-    actor: 'Finance Bot',
-    action: 'Approved batch escrow release of ₹2,80,000',
-    subject: '7 Mentorship milestone disbursements',
-    role: 'Mentor',
-    time: '1h 30m ago',
-    link: '/admin/billing',
-  },
-  {
-    id: 'ACT-504',
-    actor: 'Priya Sharma (Moderator)',
-    action: 'Resolved user dispute & issued warning',
-    subject: 'Case #DSP-9041 (Candidate No-Show)',
-    role: 'Job Seeker',
-    time: '3h ago',
-    link: '/admin/moderation',
-  },
-  {
-    id: 'ACT-505',
-    actor: 'System Cron',
-    action: 'Executed automated compliance audit report',
-    subject: 'ISO-27001 & DPDP Weekly Snapshot',
-    role: 'System',
-    time: '6h ago',
-    link: '/admin/compliance',
-  },
-];
+/** Time since an ISO timestamp, e.g. "42h 18m". */
+export const since = (value, now = Date.now()) =>
+  value ? span(now - new Date(value).getTime()) : '—';
+
+/** "48h" / "1.5h" for an SLA window. */
+export const hoursText = (h) =>
+  h === null || h === undefined ? '—' : `${Number(h).toLocaleString('en-IN', { maximumFractionDigits: 1 })}h`;
+
+/** Countdown to a due time: "5h 42m remaining" or "Overdue by 2h 10m". */
+export function dueText(dueAt, now = Date.now()) {
+  if (!dueAt) return null;
+  const diff = new Date(dueAt).getTime() - now;
+  return diff < 0
+    ? { text: `Overdue by ${span(diff)}`, overdue: true }
+    : { text: `${span(diff)} remaining`, overdue: false };
+}
+
+/** Share of the next item's SLA window already used, 0–100. */
+export function windowUsedPct(card, now = Date.now()) {
+  if (!card.next_due_at || !card.target_hours) return 0;
+  const left = new Date(card.next_due_at).getTime() - now;
+  const used = 1 - left / (card.target_hours * 3_600_000);
+  return Math.round(Math.min(1, Math.max(0, used)) * 100);
+}
+
+/** "verification.approved" -> "Verification approved". */
+export function actionText(action) {
+  if (!action) return '—';
+  const s = String(action).replace(/[._]/g, ' ');
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
+/** Quote a CSV cell when it holds a comma, quote or line break. */
+const cell = (v) => {
+  const s = v === null || v === undefined ? '' : String(v);
+  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+};
+
+/** Build a CSV from rows and hand it to the browser as a download. */
+export function downloadCsv(filename, rows) {
+  const blob = new Blob([rows.map((r) => r.map(cell).join(',')).join('\n')], { type: 'text/csv' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 0);
+}

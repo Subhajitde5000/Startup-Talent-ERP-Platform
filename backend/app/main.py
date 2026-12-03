@@ -17,18 +17,23 @@ from app.core.logging import RequestIDMiddleware, configure_logging
 from app.db.session import engine
 from app.routers import (
     admin,
+    admin_ai_quality,
     admin_appeals,
     admin_audit,
     admin_compliance,
     admin_compliance_ops,
     admin_config,
     admin_consents,
+    admin_content,
     admin_data_requests,
     admin_disputes,
     admin_fraud,
     admin_help,
+    admin_insights,
     admin_integrations,
+    admin_matching,
     admin_moderation,
+    admin_opportunities,
     admin_policies,
     admin_support,
     admin_system,
@@ -204,6 +209,14 @@ def create_app() -> FastAPI:
     # Step 15m: integrations (providers, webhook endpoints) and system status.
     app.include_router(admin_integrations.router, prefix=settings.API_V1_PREFIX)
     app.include_router(admin_system.router, prefix=settings.API_V1_PREFIX)
+    # Step 15n
+    app.include_router(admin_opportunities.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_matching.router, prefix=settings.API_V1_PREFIX)
+    # Step 15o
+    app.include_router(admin_ai_quality.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_insights.router, prefix=settings.API_V1_PREFIX)
+    # Step 15p
+    app.include_router(admin_content.router, prefix=settings.API_V1_PREFIX)
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(skills.router, prefix=settings.API_V1_PREFIX)
     app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)

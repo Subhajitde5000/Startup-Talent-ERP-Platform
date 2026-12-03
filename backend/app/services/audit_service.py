@@ -178,6 +178,31 @@ ACTION_CATEGORY: dict[AuditAction, AuditCategory] = {
     AuditAction.system_alert_updated: AuditCategory.system,
     AuditAction.system_alert_acknowledged: AuditCategory.system,
     AuditAction.system_alert_resolved: AuditCategory.system,
+    # Step 15n
+    AuditAction.opportunity_created: AuditCategory.admin_action,
+    AuditAction.opportunity_updated: AuditCategory.admin_action,
+    AuditAction.opportunity_archived: AuditCategory.admin_action,
+    AuditAction.matching_rule_created: AuditCategory.configuration,
+    AuditAction.matching_rule_updated: AuditCategory.configuration,
+    AuditAction.matching_rule_calibrated: AuditCategory.configuration,
+    AuditAction.fairness_metric_recorded: AuditCategory.configuration,
+    # Step 15o
+    AuditAction.ai_model_created: AuditCategory.configuration,
+    AuditAction.ai_model_updated: AuditCategory.configuration,
+    AuditAction.ai_model_audited: AuditCategory.configuration,
+    AuditAction.ai_review_opened: AuditCategory.admin_action,
+    AuditAction.ai_review_claimed: AuditCategory.admin_action,
+    AuditAction.ai_review_decided: AuditCategory.admin_action,
+    AuditAction.ai_review_closed: AuditCategory.admin_action,
+    AuditAction.ai_review_subject_viewed: AuditCategory.sensitive_access,
+    # Step 15p
+    AuditAction.content_created: AuditCategory.admin_action,
+    AuditAction.content_updated: AuditCategory.admin_action,
+    AuditAction.content_published: AuditCategory.admin_action,
+    AuditAction.content_archived: AuditCategory.admin_action,
+    AuditAction.content_version_added: AuditCategory.admin_action,
+    # Step 15q
+    AuditAction.admin_notifications_read: AuditCategory.admin_action,
 }
 
 # Categories counted as "privileged actions" on the summary KPI.

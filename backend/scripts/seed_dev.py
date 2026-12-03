@@ -5343,6 +5343,360 @@ async def seed_step15b(db) -> tuple[int, int]:
     return events + 1, exports
 
 
+# Step 15n phase B: /admin/opportunities and /admin/matching used to
+# hardcode rows (opportunities-data.js, matching-data.js). Same records in
+# the API's vocabulary. Referral counts are not stored (no apply flow yet).
+# (name, category, provider, support summary, amount, currency, stages,
+#  deadline, verification, url, description)
+STEP15N_OPPORTUNITIES = [
+    ("Startup India Seed Fund Scheme (SISFS)", "government_grant",
+     "DPIIT, Ministry of Commerce & Industry", "Up to ₹50 Lakhs", "5000000", "INR",
+     ["prototype"], date(2026, 12, 31), "government", "https://seedfund.startupindia.gov.in",
+     "Financial assistance to startups for proof of concept, prototype development, product "
+     "trials, market entry and commercialization."),
+    ("BIG (Biotechnology Ignition Grant)", "biotech_healthtech_grant",
+     "BIRAC / Department of Biotechnology", "Up to ₹50 Lakhs (Equity-Free)", "5000000", "INR",
+     ["idea", "prototype"], date(2026, 11, 30), "government", "https://birac.nic.in/big.php",
+     "Fosters generation of ideas with commercialisation potential for medtech, biotech, and "
+     "bio-informatics startups."),
+    ("Y Combinator Winter 2027 Batch", "global_accelerator", "Y Combinator",
+     "$500,000 for 7% + uncapped SAFE", "500000", "USD",
+     ["idea", "prototype", "early_revenue"], date(2026, 11, 20), "partner",
+     "https://ycombinator.com/apply",
+     "12-week intensive accelerator program ending in global Demo Day with top venture capital "
+     "investors."),
+    ("T-Hub Lab32 Incubation Cohort 15", "regional_incubator", "T-Hub Hyderabad",
+     "Mentorship + Lab Infrastructure + ₹15L Seed Support", "1500000", "INR",
+     ["prototype"], date(2026, 12, 15), "state_government", "https://t-hub.co/lab32",
+     "Market readiness program for seed-stage startups in SaaS, AI, and Hardware."),
+]
+# (key, name, surface, kind, weight, description, fairness check)
+STEP15N_RULES = [
+    ("investor-mentor-verified-boost", "Investor Discover Priority: Mentor-Verified Boost",
+     "investor_discover", "weight", "35",
+     "Elevates startups with completed and signed mentor readiness milestones to the top of the "
+     "investor discover pipeline.", "Passed (No pedigree bias)"),
+    ("job-fit-verified-skills", "Job Candidate Fit: Verified Skills & Experience Vector",
+     "job_recommendations", "weight", "40",
+     "Matches candidate demonstrated skills from AI drills & ATS profile to employer job "
+     "requirements without indexing on age/location proxies.",
+     "Passed (Blind to demographic attributes)"),
+    ("mentor-startup-advisory-match", "Mentor-Startup Advisory Matching Algorithm",
+     "mentor_matching", "weight", "50",
+     "Pairs founders with mentors based on industry domain expertise, fundraising stage, and "
+     "business model compatibility.", "Passed"),
+    ("sponsored-job-exposure-cap", "Sponsored Job Placement Exposure Cap", "job_search", "cap",
+     "20",
+     "Limits featured employer jobs to at most 1 in every 5 listings in search feeds to maintain "
+     "organic relevance.", "Strict Cap Enforced"),
+]
+# (metric key, label, surface, status, value, unit, note)
+STEP15N_METRICS = [
+    ("prohibited-proxy-scan", "Prohibited Proxy Scan (Zipcodes, Graduation Years)", None, "ok",
+     "0", "count", "Clean (Zero Proxies in Model Vectors)"),
+    ("tier23-startup-exposure", "Tier-2/3 Regional Startup Exposure Rate", "investor_discover",
+     "ok", "42.8", "percent", "of Total Impressions"),
+    ("first-time-founder-visibility", "First-Time Founder Dealflow Visibility",
+     "investor_discover", "watch", "38.4", "percent", "of Investor Discover Slates"),
+]
+
+
+async def seed_step15n(db) -> tuple[int, int, int]:
+    """Idempotent: each table is filled only while it is empty."""
+    from app.models.matching import FairnessMetric, MatchingRule
+    from app.models.opportunities import Opportunity, stages_value
+    from app.models.startup import StartupStage
+    from app.services.reference_numbers import new_reference
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Opportunity and matching samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+    manager = (
+        await db.execute(select(User).where(User.primary_email == "admin-manager@forma.dev"))
+    ).scalar_one_or_none()
+    manager_id = manager.id if manager else None
+
+    opps_added = rules_added = metrics_added = 0
+    if not (await db.execute(select(Opportunity.id).limit(1))).first():
+        for (name, category, provider, summary, amount, currency, stages, deadline, source, url,
+             description) in STEP15N_OPPORTUNITIES:
+            db.add(Opportunity(
+                reference=await new_reference(db, Opportunity.reference, "OPP", now),
+                name=name, category=category, provider=provider, support_summary=summary,
+                grant_amount=Decimal(amount), currency=currency,
+                stages=stages_value([StartupStage(s) for s in stages]), deadline=deadline,
+                verification_source=source, url=url, description=description, status="active",
+                created_by=manager_id,
+            ))
+            await db.flush()  # so the next reference check sees this one
+            opps_added += 1
+    if not (await db.execute(select(MatchingRule.id).limit(1))).first():
+        for key, name, surface, kind, weight, description, check in STEP15N_RULES:
+            db.add(MatchingRule(
+                key=key, name=name, surface=surface, kind=kind, weight=Decimal(weight),
+                status="active", description=description, fairness_check=check,
+                updated_by=manager_id,
+            ))
+            rules_added += 1
+    if not (await db.execute(select(FairnessMetric.id).limit(1))).first():
+        for i, (key, label, metric_surface, status, value, unit, note) in enumerate(STEP15N_METRICS):
+            db.add(FairnessMetric(
+                metric_key=key, label=label, surface=metric_surface, status=status, value=Decimal(value),
+                unit=unit, note=note, measured_at=now - timedelta(days=3, hours=i),
+                recorded_by=manager_id,
+            ))
+            metrics_added += 1
+    await db.commit()
+    return opps_added, rules_added, metrics_added
+
+
+# Step 15o phase B: /admin/ai-quality used to hardcode its queue and model
+# list (ai-quality-data.js). Models use the names the AI features really log
+# (GROQ_MODEL) so usage lines up; reviews point at the seeded completed
+# practice sessions, with the AI score taken from the session. The demo
+# "Readiness Score" review is not seeded: that feature is not an AI output.
+# (feature, provider, last audited days ago)
+STEP15O_MODELS = [
+    ("practice_score", "Groq (hosted Llama 3.3 70B)", 34),
+    ("resume_tailor", "Groq (hosted Llama 3.3 70B)", 27),
+    ("practice_turn", "Groq (hosted Llama 3.3 70B)", 29),
+]
+
+
+async def seed_step15o(db) -> tuple[int, int]:
+    """Idempotent: models and reviews are filled only while each table is empty."""
+    from app.models.ai_quality import AiModel, AiReview
+    from app.models.practice import PracticeSession
+    from app.services.ai_quality_service import SLA_BUSINESS_DAYS, add_business_days
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("AI quality samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+
+    async def user_by(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    manager = await user_by("admin-manager@forma.dev")
+    support = await user_by("admin-support@forma.dev")
+    models_added = reviews_added = 0
+    if not (await db.execute(select(AiModel.id).limit(1))).first():
+        for feature, provider, audited_days in STEP15O_MODELS:
+            db.add(AiModel(
+                model_name=get_settings().GROQ_MODEL, feature=feature, provider=provider,
+                status="active", last_audited_at=now - timedelta(days=audited_days),
+                updated_by=manager.id if manager else None,
+            ))
+            models_added += 1
+    if not (await db.execute(select(AiReview.id).limit(1))).first():
+        sessions = (
+            await db.execute(
+                select(PracticeSession)
+                .where(PracticeSession.status == "completed", PracticeSession.score.is_not(None))
+                .order_by(PracticeSession.completed_at.desc())
+                .limit(2)
+            )
+        ).scalars().all()
+        specs = [
+            # (source, status, category, rubric, disputed dimension, submitted days ago)
+            ("user_appeal", "open", "Mock Interview Score Appeal", "Rubric-Practice-v4.1",
+             "Technical rigor: credit for naming engineering constraints", 2),
+            ("qa_sample", "in_review", "Behavioral Leadership Quality Sample",
+             "Rubric-Behavioral-v2.4", "Structure: STAR completeness on the launch retrospective",
+             3),
+        ]
+        for session, (source, status, category, rubric, dimension, ago) in zip(
+            sessions, specs, strict=False
+        ):
+            submitted = now - timedelta(days=ago)
+            db.add(AiReview(
+                feature="practice_score", category=category, source=source,
+                requested_by=support.id if support else None, subject_type="practice_session",
+                subject_id=session.id, submitted_at=submitted,
+                sla_deadline=add_business_days(submitted, SLA_BUSINESS_DAYS), status=status,
+                rubric_version=rubric, ai_score=session.score, disputed_dimension=dimension,
+                reviewer_id=(manager.id if manager and status == "in_review" else None),
+            ))
+            reviews_added += 1
+    await db.commit()
+    return models_added, reviews_added
+
+
+# (type, category, title, audiences, status, owner email, updated days ago, description, tags, body)
+STEP15P_CONTENT = [
+    (
+        "template", 'offer_letters', 'Standard Executive Founder Offer Letter with Vesting Schedule',
+        ['startup', 'employer'], 'published', 'admin-manager@forma.dev', 31,
+        'Bespoke executive appointment contract featuring customizable cliff periods, accelerated single/double trigger vesting terms, and IP assignment clauses.',
+        ['Executive', 'ESOP', 'Founder Stage', 'Offer Letter'],
+        '### EXECUTIVE FOUNDER APPOINTMENT & OFFER AGREEMENT\n\n**PARTIES**: This agreement is entered into as of {{EFFECTIVE_DATE}} by and between {{COMPANY_NAME}}, a registered entity under the Companies Act ("Company"), and {{CANDIDATE_NAME}} ("Executive").\n\n1. **APPOINTMENT & POSITION**\n   The Executive is appointed to the role of **{{ROLE_TITLE}}**, reporting directly to the Board of Directors / Chief Executive Officer.\n\n2. **COMPENSATION & EQUITY VESTING**\n   - **Base Salary**: ₹{{ANNUAL_CTC}} per annum, disbursed in equal monthly instalments subject to statutory tax deductions.\n   - **Equity Grant**: {{EQUITY_PERCENTAGE}}% of common equity pool subject to standard 4-year vesting schedule with a 1-year cliff.\n   - **Acceleration**: Accelerated double-trigger clause in case of bona-fide platform acquisition.\n\n3. **CONFIDENTIALITY & INTELLECTUAL PROPERTY**\n   All inventions, designs, platform source codes, and documentation produced during the tenure shall irrevocably vest with {{COMPANY_NAME}}.\n\n4. **GOVERNING LAW**\n   This agreement is governed by the laws of India and subject to arbitration in Bangalore/Mumbai jurisdiction.',
+    ),
+    (
+        "template", 'employment_contracts', 'Full-Stack Senior Software Engineer Employment Contract',
+        ['startup', 'employer'], 'published', 'admin-support@forma.dev', 26,
+        'Comprehensive employment agreement for core technology contributors with remote work stipulations, open-source policy compliance, and data security mandates.',
+        ['Tech Hiring', 'Full-Stack', 'Engineering', 'Employment'],
+        '### FULL-STACK SENIOR SOFTWARE ENGINEER EMPLOYMENT CONTRACT\n\n**DATE OF JOINING**: {{JOINING_DATE}}\n**REPORTING MANAGER**: VP of Engineering / Tech Lead\n\n1. **DUTIES & RESPONSIBILITIES**\n   The Employee shall contribute to platform architecture, microservices engineering, and AI system integration at {{COMPANY_NAME}}.\n\n2. **REMOTE WORK & EQUIPMENT**\n   A standard remote equipment stipend of ₹{{STIPEND_AMOUNT}} is allocated for verified workstation ergonomics and high-speed broadband.\n\n3. **INFORMATION SECURITY & COMPLIANCE**\n   Employee agrees to abide by ISO/IEC 27001 guidelines, DPDP statutory standards, and zero-leak platform data storage constraints.',
+    ),
+    (
+        "template", 'consulting_advisory', 'Startup Advisory Board Member FAST Agreement',
+        ['startup', 'investor'], 'published', 'admin-manager@forma.dev', 44,
+        'Founder Advisor Standard Template (FAST) with customizable strategic advisory commitment tiers, quarterly meeting cadence, and stock option grants.',
+        ['Advisory', 'FAST', 'Venture', 'Mentorship'],
+        '### FOUNDER ADVISOR STANDARD TEMPLATE (FAST)\n\nThis Advisory Agreement is dated {{AGREEMENT_DATE}} between {{COMPANY_NAME}} and {{ADVISOR_NAME}} ("Advisor").\n\n1. **ADVISORY SERVICES**\n   Advisor agrees to provide strategic mentoring in product growth, institutional fundraising, and market penetration, dedicating approximately {{HOURS_PER_MONTH}} hours per month.\n\n2. **ADVISOR EQUITY COMPENSATION**\n   In consideration of advisory services, Advisor shall receive {{ADVISOR_EQUITY}}% stock options vesting monthly over a 24-month horizon.',
+    ),
+    (
+        "template", 'internship_trainee', 'Engineering & Product Design Internship Agreement',
+        ['startup', 'jobseeker'], 'published', 'admin-manager@forma.dev', 34,
+        'Standardized 3 to 6-month stipend-backed internship agreement featuring clear conversion milestones, mentor pairing, and NDA protections.',
+        ['Internship', 'PPO', 'Campus', 'Junior Talent'],
+        '### INTERNSHIP & APPRENTICESHIP OFFER LETTER\n\nDear {{INTERN_NAME}},\n\n{{COMPANY_NAME}} is pleased to offer you the position of **{{INTERN_ROLE}} Intern** for a term of {{DURATION_MONTHS}} months.\n\n- **Stipend**: ₹{{MONTHLY_STIPEND}} per month (all-inclusive).\n- **Mentorship**: Direct pairing with Lead Product Architect.\n- **PPO Evaluation**: Performance assessment at {{PPO_REVIEW_WEEK}} weeks for full-time conversion consideration.',
+    ),
+    (
+        "template", 'confidentiality_nda', 'Mutual Non-Disclosure & Intellectual Property Assignment Agreement',
+        ['startup', 'mentor', 'investor', 'jobseeker', 'employer'], 'published', 'admin-manager@forma.dev', 41,
+        'Bilateral confidentiality agreement safeguarding proprietary codebase, pre-market startup pitch decks, investor cap tables, and prospective hiring pipelines.',
+        ['NDA', 'Confidentiality', 'IP', 'Legal Standard'],
+        '### BILATERAL NON-DISCLOSURE AGREEMENT (NDA)\n\nThis Non-Disclosure Agreement is executed between {{PARTY_A}} and {{PARTY_B}}.\n\n1. **CONFIDENTIAL INFORMATION**\n   Includes all technical data, trade secrets, prototype designs, customer lists, and financial forecasts shared under code names.\n\n2. **OBLIGATIONS OF RECEIVING PARTY**\n   Receiving party shall maintain strict confidentiality using the same standard of care used for its own proprietary records, but not less than reasonable care.',
+    ),
+    (
+        "template", 'contractor_freelance', 'Independent Contractor Services Statement of Work (SOW)',
+        ['startup', 'employer'], 'draft', 'admin-support@forma.dev', 23,
+        'Standard freelance engagement schedule with milestone-driven disbursement, deliverable inspection windows, and tax compliance representations.',
+        ['Freelance', 'SOW', 'Contractor', 'Milestones'],
+        '### STATEMENT OF WORK (SOW) - INDEPENDENT CONTRACTOR\n\n**CONTRACTOR**: {{CONTRACTOR_NAME}}\n**PROJECT / SOW REF**: {{SOW_NUMBER}}\n\n1. **MILESTONE DELIVERABLES & FEES**\n   - Milestone 1: Design Specification Approval - ₹{{M1_AMOUNT}}\n   - Milestone 2: Code Integration & Test Coverage > 85% - ₹{{M2_AMOUNT}}\n   - Milestone 3: Production Release & Acceptance - ₹{{M3_AMOUNT}}\n\n2. **WARRANTY & DEFECT REMEDIATION**\n   Contractor provides a 30-day bug warranty post-deployment.',
+    ),
+    (
+        "announcement", None, 'Scheduled Cloud Infrastructure Maintenance Window',
+        ['startup', 'mentor', 'investor', 'jobseeker', 'employer'], 'published', 'admin-manager@forma.dev', 26,
+        'Planned read-only window while the primary database cluster is upgraded.',
+        ['Maintenance', 'Downtime'],
+        '### Scheduled Cloud Infrastructure Maintenance Window\n\nThe platform will be in read-only mode on {{MAINTENANCE_DATE}} from {{START_TIME}} to {{END_TIME}} IST while we upgrade the primary database cluster.\n\n- Messages, applications and uploads are paused during the window.\n- Scheduled mentor sessions keep their video links.\n- No action is needed from you.',
+    ),
+    (
+        "rubric", None, 'AI Behavioral Interview Readiness Evaluation Matrix',
+        ['mentor', 'jobseeker'], 'published', 'admin-manager@forma.dev', 27,
+        'Dimensions and weights used to score practice interview answers.',
+        ['Practice', 'Behavioral', 'Scoring'],
+        '### AI Behavioral Interview Readiness Evaluation Matrix\n\nEach answer is scored 0-100 on four dimensions; the session score is their weighted mean.\n\n1. **Clarity (25%)**: the answer is easy to follow and free of filler.\n2. **Structure (25%)**: situation, task, action and result are all present (STAR).\n3. **Empathy (20%)**: the candidate considers users, teammates and stakeholders.\n4. **Technical rigor (30%)**: trade-offs and constraints are named and reasoned about.\n\nScores below 60 on any dimension come with one concrete improvement tip.',
+    ),
+]
+
+
+async def seed_step15p(db) -> int:
+    """Idempotent: content items are filled only while the table is empty.
+    Each item gets its body as version v1. Views, usage and feedback are not
+    stored, so the old demo numbers are dropped."""
+    from app.models.content import (
+        CONTENT_PREFIX,
+        ContentAudience,
+        ContentItem,
+        ContentType,
+        ContentVersion,
+        audiences_value,
+    )
+    from app.services.reference_numbers import new_reference
+
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Content and template samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+    if (await db.execute(select(ContentItem.id).limit(1))).first():
+        return 0
+    added = 0
+    for (ctype, category, title, audiences, status, owner_email, ago, description, tags,
+         body) in STEP15P_CONTENT:
+        owner = (
+            await db.execute(select(User).where(User.primary_email == owner_email))
+        ).scalar_one_or_none()
+        owner_id = owner.id if owner else None
+        when = now - timedelta(days=ago)
+        item = ContentItem(
+            reference=await new_reference(db, ContentItem.reference, CONTENT_PREFIX[ContentType(ctype)], now),
+            content_type=ctype, title=title, description=description, category=category,
+            audiences=audiences_value([ContentAudience(a) for a in audiences]), tags=tags,
+            status=status, version="v1", owner_id=owner_id,
+            published_at=when if status == "published" else None,
+            created_at=when, updated_at=when,
+        )
+        db.add(item)
+        await db.flush()
+        db.add(ContentVersion(
+            content_id=item.id, version="v1", body=body, created_by=owner_id, created_at=when,
+        ))
+        added += 1
+    await db.commit()
+    return added
+
+
+# Step 15q phase B: the dashboard and analytics pages used to hardcode their
+# figures (dashboard-data.js / analytics-data.js: "14,820 users", "38% M3
+# retention", three insight sentences). They are now computed from real rows,
+# but two need older sign-ups than a fresh seed has: the insights compare the
+# range with the period before it (at least 10 cases each) and M3 retention
+# looks at accounts created 90-180 days ago. These synthetic member accounts
+# fill those cohorts with backdated sign-up and last-active times. No figure
+# is stored; everything on the pages is still worked out from the tables.
+STEP15Q_COHORT = [
+    # email local part, display name, role, days since sign-up, verified,
+    # days since last active (None: never signed in again)
+    ("aarav.kulkarni", "Aarav Kulkarni", "jobseeker", 36, True, 30),
+    ("diya.menon", "Diya Menon", "jobseeker", 38, False, None),
+    ("kabir.sethi", "Kabir Sethi", "startup", 40, True, 12),
+    ("isha.raman", "Isha Raman", "jobseeker", 41, False, 40),
+    ("vihaan.bose", "Vihaan Bose", "mentor", 43, True, 5),
+    ("anaya.pillai", "Anaya Pillai", "jobseeker", 45, False, None),
+    ("reyansh.gupta", "Reyansh Gupta", "employer", 47, True, 20),
+    ("myra.iyer", "Myra Iyer", "jobseeker", 49, False, 44),
+    ("arjun.nair", "Arjun Nair", "investor", 51, False, None),
+    ("saanvi.joshi", "Saanvi Joshi", "startup", 53, True, 33),
+    ("vivaan.das", "Vivaan Das", "jobseeker", 55, False, 50),
+    ("kiara.shah", "Kiara Shah", "jobseeker", 57, False, None),
+    ("ayaan.chopra", "Ayaan Chopra", "jobseeker", 100, True, 3),
+    ("navya.reddy", "Navya Reddy", "startup", 108, True, 9),
+    ("dhruv.malhotra", "Dhruv Malhotra", "jobseeker", 115, False, 70),
+    ("tara.krishnan", "Tara Krishnan", "mentor", 122, True, 14),
+    ("rohan.verma", "Rohan Verma", "jobseeker", 130, True, 21),
+    ("meera.agarwal", "Meera Agarwal", "employer", 138, True, 2),
+    ("ishaan.rao", "Ishaan Rao", "jobseeker", 145, False, 95),
+    ("avni.saxena", "Avni Saxena", "investor", 152, True, 26),
+    ("yash.banerjee", "Yash Banerjee", "jobseeker", 160, False, None),
+    ("pari.mehta", "Pari Mehta", "jobseeker", 168, False, 120),
+]
+
+
+async def seed_step15q(db) -> int:
+    """Idempotent: creates the missing cohort accounts (by email), never
+    edits or resurrects existing ones."""
+    if get_settings().ENVIRONMENT != "development":
+        raise RuntimeError("Analytics cohort samples require ENVIRONMENT=development")
+    now = datetime.now(UTC)
+    added = 0
+    for local, name, role, signed_up, verified, last_active in STEP15Q_COHORT:
+        email = f"{local}.cohort@forma.dev"
+        if (await db.execute(select(User.id).where(User.primary_email == email))).first():
+            continue
+        joined = now - timedelta(days=signed_up)
+        user = User(
+            primary_email=email, display_name=name, password_hash=hash_password(DEV_PASSWORD),
+            status=AccountStatus.active,
+            verification=ReviewState.verified if verified else ReviewState.unverified,
+            onboarding_step="completed" if verified else None,
+            email_verified_at=joined,
+            last_active_at=now - timedelta(days=last_active) if last_active is not None else None,
+            created_at=joined, updated_at=joined,
+            bio="Synthetic development account for the admin analytics cohorts; not a real person.",
+        )
+        db.add(user)
+        await db.flush()
+        db.add(UserRoleRow(
+            user_id=user.id, role=UserRole(role), is_primary=True, granted_at=joined, created_at=joined,
+        ))
+        added += 1
+    await db.commit()
+    return added
+
+
 async def seed() -> None:
     settings = get_settings()
     if settings.ENVIRONMENT != "development":
@@ -7317,6 +7671,20 @@ async def seed() -> None:
         (providers_15m_added, webhooks_15m_added, services_15m_added,
          incidents_15m_added, alerts_15m_added) = await seed_step15m(db)
 
+        # Step 15n: opportunities, matching rules and fairness metrics.
+        opps_15n_added, rules_15n_added, metrics_15n_added = await seed_step15n(db)
+
+        # Step 15o: AI models and reviews (after 7p/7q so the completed
+        # practice sessions exist, and 15a for the admin accounts).
+        models_15o_added, reviews_15o_added = await seed_step15o(db)
+
+        # Step 15p: templates, an announcement and a rubric, each with v1.
+        content_15p_added = await seed_step15p(db)
+
+        # Step 15q: backdated sign-ups for the analytics insights and M3
+        # retention (the dashboard and analytics figures are computed).
+        cohort_15q_added = await seed_step15q(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -7346,6 +7714,11 @@ async def seed() -> None:
     print(f"  + feature flags / platform limits (15l): {flags_15l_added} / {limits_15l_added}")
     print(f"  + providers / webhooks / services / incidents / alerts (15m): {providers_15m_added} / "
           f"{webhooks_15m_added} / {services_15m_added} / {incidents_15m_added} / {alerts_15m_added}")
+    print(f"  + opportunities / matching rules / fairness metrics (15n): {opps_15n_added} / "
+          f"{rules_15n_added} / {metrics_15n_added}")
+    print(f"  + AI models / AI reviews (15o): {models_15o_added} / {reviews_15o_added}")
+    print(f"  + content items (templates, announcements, rubrics) (15p): {content_15p_added}")
+    print(f"  + backdated analytics cohort accounts (15q): {cohort_15q_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

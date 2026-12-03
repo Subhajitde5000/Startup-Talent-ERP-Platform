@@ -163,6 +163,15 @@ class AuditTargetType(enum.StrEnum):
     system_service = "system_service"
     system_incident = "system_incident"
     system_alert = "system_alert"
+    # Step 15n
+    opportunity = "opportunity"
+    matching_rule = "matching_rule"
+    fairness_metric = "fairness_metric"
+    # Step 15o
+    ai_model = "ai_model"
+    ai_review = "ai_review"
+    # Step 15p
+    content_item = "content_item"
 
 
 class AuditAction(enum.StrEnum):
@@ -293,6 +302,31 @@ class AuditAction(enum.StrEnum):
     system_alert_updated = "system.alert.updated"
     system_alert_acknowledged = "system.alert.acknowledged"
     system_alert_resolved = "system.alert.resolved"
+    # Step 15n: opportunities and matching.
+    opportunity_created = "opportunity.created"
+    opportunity_updated = "opportunity.updated"
+    opportunity_archived = "opportunity.archived"
+    matching_rule_created = "matching.rule.created"
+    matching_rule_updated = "matching.rule.updated"
+    matching_rule_calibrated = "matching.rule.calibrated"
+    fairness_metric_recorded = "matching.fairness.recorded"
+    # Step 15o: AI quality.
+    ai_model_created = "ai.model.created"
+    ai_model_updated = "ai.model.updated"
+    ai_model_audited = "ai.model.audited"
+    ai_review_opened = "ai.review.opened"
+    ai_review_claimed = "ai.review.claimed"
+    ai_review_decided = "ai.review.decided"
+    ai_review_closed = "ai.review.closed"
+    ai_review_subject_viewed = "ai.review.subject_viewed"
+    # Step 15p: content and templates.
+    content_created = "content.created"
+    content_updated = "content.updated"
+    content_published = "content.published"
+    content_archived = "content.archived"
+    content_version_added = "content.version.added"
+    # Step 15q: an admin marked their own console notifications read.
+    admin_notifications_read = "admin.notifications.read"
 
 
 class IntegrityStatus(enum.StrEnum):

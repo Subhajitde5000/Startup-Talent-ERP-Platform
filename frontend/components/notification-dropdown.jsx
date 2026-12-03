@@ -32,6 +32,9 @@ import {
   getUnreadNotificationsCount,
   NOTIFICATIONS_UPDATED_EVENT,
 } from '@/lib/notifications-data';
+import { api } from '@/lib/api/client';
+import { useAdminAuth } from '@/lib/auth-context';
+import { ADMIN_NOTIFICATIONS_EVENT } from '@/lib/admin-notifications';
 
 // Dynamic icon mapping
 const ICON_MAP = {
@@ -50,6 +53,38 @@ const ICON_MAP = {
   CheckCircle2,
 };
 
+// Step 15q: the admin bell reads GET /admin/notifications (counts only, no
+// personal data). Every other role keeps the Step 12 demo feed above.
+const ADMIN_CATEGORY_ICON = {
+  approvals: 'UserCheck',
+  security: 'ShieldAlert',
+  queues: 'Briefcase',
+  compliance: 'FileText',
+  system: 'Bell',
+};
+
+function agoText(value) {
+  const ms = Math.max(0, Date.now() - new Date(value).getTime());
+  if (ms < 60_000) return 'just now';
+  if (ms < 3_600_000) return `${Math.floor(ms / 60_000)}m ago`;
+  if (ms < 86_400_000) return `${Math.floor(ms / 3_600_000)}h ago`;
+  return `${Math.floor(ms / 86_400_000)}d ago`;
+}
+
+function adminItem(n) {
+  return {
+    id: n.key,
+    title: n.count > 1 ? `${n.title} (${n.count})` : n.title,
+    detail: n.detail,
+    time: agoText(n.occurred_at),
+    unread: n.unread,
+    urgent: n.severity === 'critical',
+    icon: n.severity === 'critical' ? 'AlertTriangle' : ADMIN_CATEGORY_ICON[n.category],
+    actionUrl: n.link,
+    actionLabel: 'Take action',
+  };
+}
+
 export default function NotificationDropdown({
   role = 'all', // 'startup' | 'mentor' | 'investor' | 'employer' | 'jobseeker' | 'admin' | 'all'
   align = 'right', // 'right' | 'left'
@@ -58,6 +93,38 @@ export default function NotificationDropdown({
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState(() => INITIAL_NOTIFICATIONS);
   const dropdownRef = useRef(null);
+  const adminAuth = useAdminAuth();
+  const isAdminFeed = role === 'admin' && Boolean(adminAuth?.admin);
+  const [adminPage, setAdminPage] = useState(null);
+  const [adminError, setAdminError] = useState('');
+  const [adminReload, setAdminReload] = useState(0);
+
+  // Admin feed: load when signed in, again on each open and after "Mark all read".
+  useEffect(() => {
+    if (!isAdminFeed) return undefined;
+    const controller = new AbortController();
+    api.admin.insights
+      .notifications(undefined, controller.signal)
+      .then((page) => {
+        setAdminPage(page);
+        setAdminError('');
+      })
+      .catch((err) => {
+        if (err?.name !== 'AbortError') setAdminError(err?.message || 'Could not load notifications.');
+      });
+    return () => controller.abort();
+  }, [isAdminFeed, adminReload]);
+
+  useEffect(() => {
+    if (open && isAdminFeed) setAdminReload((k) => k + 1);
+  }, [open, isAdminFeed]);
+
+  useEffect(() => {
+    if (!isAdminFeed) return undefined;
+    const onUpdate = () => setAdminReload((k) => k + 1);
+    window.addEventListener(ADMIN_NOTIFICATIONS_EVENT, onUpdate);
+    return () => window.removeEventListener(ADMIN_NOTIFICATIONS_EVENT, onUpdate);
+  }, [isAdminFeed]);
 
   // Sync with localStorage & listen for updates
   useEffect(() => {
@@ -107,6 +174,7 @@ export default function NotificationDropdown({
 
   // Filter notifications for this role (or all) & take last 5 to 10 (8 items)
   const roleFilteredItems = useMemo(() => {
+    if (isAdminFeed) return (adminPage?.items ?? []).slice(0, 8).map(adminItem);
     let list = items;
     if (role && role !== 'all') {
       list = items.filter((n) => n.role === role || n.role === 'all');
@@ -118,12 +186,13 @@ export default function NotificationDropdown({
     }
     // Return last 5-10 notifications (slice latest 8)
     return list.slice(0, 8);
-  }, [items, role]);
+  }, [items, role, isAdminFeed, adminPage]);
 
   // Unread count for this role
   const unreadCount = useMemo(() => {
+    if (isAdminFeed) return adminPage?.unread ?? 0;
     return getUnreadNotificationsCount(items, role);
-  }, [items, role]);
+  }, [items, role, isAdminFeed, adminPage]);
 
   const roleMeta = useMemo(() => {
     return NOTIFICATION_ROLES.find((r) => r.id === role) || NOTIFICATION_ROLES[0];
@@ -131,6 +200,12 @@ export default function NotificationDropdown({
 
   const handleMarkItemRead = (e, item) => {
     e.stopPropagation();
+    if (isAdminFeed) {
+      // Admin items are counts that clear in their queue; there is no per-item read.
+      setOpen(false);
+      router.push(item.actionUrl);
+      return;
+    }
     markNotificationAsRead(item.id);
     if (item.actionUrl) {
       setOpen(false);
@@ -138,8 +213,18 @@ export default function NotificationDropdown({
     }
   };
 
-  const handleMarkAllRead = (e) => {
+  const handleMarkAllRead = async (e) => {
     e.stopPropagation();
+    if (isAdminFeed) {
+      try {
+        setAdminPage(await api.admin.insights.markAllRead());
+        setAdminError('');
+        window.dispatchEvent(new Event(ADMIN_NOTIFICATIONS_EVENT));
+      } catch (err) {
+        setAdminError(err?.message || 'Could not mark notifications read.');
+      }
+      return;
+    }
     markAllNotificationsAsRead(role);
   };
 
@@ -200,7 +285,14 @@ export default function NotificationDropdown({
 
           {/* Body: Last 5 to 10 Notifications */}
           <div className="max-h-[380px] overflow-y-auto divide-y divide-[#F2EFE9]">
-            {roleFilteredItems.length === 0 ? (
+            {isAdminFeed && adminError && (
+              <p role="alert" className="px-4 py-2.5 text-[11px] text-[#B42318] bg-[#FEF3F2]">
+                {adminError}
+              </p>
+            )}
+            {isAdminFeed && !adminPage && !adminError ? (
+              <p className="p-6 text-center text-[11px] text-[#5A6E85]">Loading…</p>
+            ) : roleFilteredItems.length === 0 ? (
               <div className="p-8 text-center">
                 <CheckCircle2 size={32} className="mx-auto text-[#B8955A] mb-2" />
                 <p className="text-xs font-bold text-[#0F1B2D]">No notifications right now</p>
@@ -274,7 +366,13 @@ export default function NotificationDropdown({
           {/* Bottom Button to Navigate to Role-Wise / All Notifications */}
           <div className="border-t border-[#E5E1D8] bg-[#FAF8F4] p-2.5">
             <Link
-              href={role && role !== 'all' ? `/notifications?role=${role}` : '/notifications'}
+              href={
+                isAdminFeed
+                  ? '/admin/notifications'
+                  : role && role !== 'all'
+                  ? `/notifications?role=${role}`
+                  : '/notifications'
+              }
               onClick={() => setOpen(false)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0F1B2D] py-2 text-xs font-bold text-white shadow-xs hover:bg-[#1C2B42] transition"
             >
