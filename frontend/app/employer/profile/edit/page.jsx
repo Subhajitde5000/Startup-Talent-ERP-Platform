@@ -42,22 +42,18 @@ export default function EmployerProfileEditPage() {
   };
 
   const [formData, setFormData] = useState({
-    recruiterName: 'Sarah Jenkins',
-    recruiterTitle: 'Head of People & Talent Acquisition',
-    companyName: 'Northstar Labs Pvt Ltd',
-    industry: 'Enterprise Developer Infrastructure & AI Tools',
-    stage: 'Series A ($12M Raised)',
-    teamSize: '85 team members across Bengaluru & Remote',
-    headquarters: 'Indiranagar, Bengaluru, India',
-    email: 'sarah@northstarlabs.in',
+    recruiterName: '',
+    recruiterTitle: '',
+    companyName: '',
+    headquarters: '',
+    foundedYear: '',
+    email: '',
     avatarUrl: '',
-    avatarInitials: 'SJ',
+    avatarInitials: '',
     avatarBg: '#0F1B2D',
-    responseSla: '< 24 Hours candidate turnaround',
-    companyBio: `Northstar Labs builds next-generation distributed compilation tools and observability orchestration for high-velocity software engineering squads. Backed by top tier enterprise VCs, we are an engineering-driven team obsessed with developer ergonomics and developer productivity.`,
-    hiringPhilosophy: `We believe in radical compensation transparency. Every job posting includes transparent salary bands and ESOP grants up front. We don't conduct whiteboard riddles; our technical assessments reflect actual day-to-day codebases with compensation for candidates' time.`,
-    linkedin: 'https://linkedin.com/company/northstarlabs',
-    website: 'https://northstarlabs.in',
+    companyBio: '',
+    linkedin: '',
+    website: '',
   });
 
   // Step 3b: hydrate editable fields from the employer org + session user.
@@ -70,19 +66,23 @@ export default function EmployerProfileEditPage() {
         if (cancelled) return;
         if (employer) {
           setOrgId(employer.id);
-          setFormData((prev) => ({
-            ...prev,
-            companyName: employer.name || prev.companyName,
-            companyBio: employer.summary || prev.companyBio,
-            headquarters: employer.city || prev.headquarters,
-            website: employer.website || prev.website,
-            foundedYear: employer.founded_year ? String(employer.founded_year) : prev.foundedYear,
-            linkedin: user?.linkedin_url || prev.linkedin,
-            recruiterName: user?.display_name || prev.recruiterName,
-            recruiterTitle: user?.headline || prev.recruiterTitle,
-            email: user?.email || prev.email,
-          }));
         }
+        setFormData((prev) => ({
+          ...prev,
+          companyName: employer?.name || '',
+          companyBio: employer?.summary || '',
+          headquarters: employer?.city || '',
+          website: employer?.website || '',
+          foundedYear: employer?.founded_year ? String(employer.founded_year) : '',
+          linkedin: user?.linkedin_url || '',
+          recruiterName: user?.display_name || '',
+          recruiterTitle: user?.headline || '',
+          email: user?.email || '',
+          avatarInitials:
+            user?.avatar_initials ||
+            employer?.logo_initials ||
+            (employer?.name || user?.display_name || user?.email || 'E').slice(0, 2).toUpperCase(),
+        }));
       } catch (err) {
         if (!cancelled) {
           notify(err instanceof ApiError ? err.message : 'Could not load your organization.');
@@ -317,12 +317,15 @@ export default function EmployerProfileEditPage() {
 
               <div>
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Industry / Domain
+                  Founded Year
                 </label>
                 <input
-                  type="text"
-                  value={formData.industry}
-                  onChange={(e) => setFormData({ ...formData, industry: e.target.value })}
+                  type="number"
+                  min={1900}
+                  max={2100}
+                  placeholder="e.g. 2022"
+                  value={formData.foundedYear}
+                  onChange={(e) => setFormData({ ...formData, foundedYear: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
                 />
               </div>
@@ -346,90 +349,44 @@ export default function EmployerProfileEditPage() {
                 </label>
                 <input
                   type="text"
+                  placeholder="e.g. Head of Talent Acquisition"
                   value={formData.recruiterTitle}
                   onChange={(e) => setFormData({ ...formData, recruiterTitle: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
                 />
               </div>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Funding Stage
-                </label>
-                <input
-                  type="text"
-                  value={formData.stage}
-                  onChange={(e) => setFormData({ ...formData, stage: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Team Size & Model
-                </label>
-                <input
-                  type="text"
-                  value={formData.teamSize}
-                  onChange={(e) => setFormData({ ...formData, teamSize: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
+              <div className="sm:col-span-2">
                 <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
                   Office Headquarters
                 </label>
                 <input
                   type="text"
+                  placeholder="e.g. Bengaluru, India"
                   value={formData.headquarters}
                   onChange={(e) => setFormData({ ...formData, headquarters: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Candidate Response SLA
-                </label>
-                <input
-                  type="text"
-                  value={formData.responseSla}
-                  onChange={(e) => setFormData({ ...formData, responseSla: e.target.value })}
                   className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
                 />
               </div>
             </div>
           </div>
 
-          {/* SECTION 3: CULTURE & PHILOSOPHY */}
+          {/* SECTION 3: CULTURE & OVERVIEW */}
           <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
             <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
               <Sparkles size={18} className="text-[#B8955A]" />
-              Company Mission & Hiring SLA
+              Company Overview
             </h2>
 
             <div>
               <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Company Overview & Engineering Culture
+                Company Overview & Culture
               </label>
               <textarea
                 rows={4}
-                required
+                placeholder="Describe your company mission, products, and engineering culture..."
                 value={formData.companyBio}
                 onChange={(e) => setFormData({ ...formData, companyBio: e.target.value })}
-                className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Hiring Philosophy & Candidate Experience Commitments
-              </label>
-              <textarea
-                rows={3}
-                value={formData.hiringPhilosophy}
-                onChange={(e) => setFormData({ ...formData, hiringPhilosophy: e.target.value })}
                 className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
               />
             </div>
