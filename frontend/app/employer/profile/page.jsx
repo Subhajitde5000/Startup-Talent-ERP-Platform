@@ -41,61 +41,67 @@ export default function EmployerProfilePage() {
   };
 
   const [profile, setProfile] = useState({
-    recruiterName: 'Sarah Jenkins',
-    recruiterTitle: 'Head of People & Talent Acquisition',
-    companyName: 'Northstar Labs Pvt Ltd',
-    industry: 'Enterprise Developer Infrastructure & AI Tools',
-    stage: 'Series A ($12M Raised)',
-    teamSize: '85 team members across Bengaluru & Remote',
-    headquarters: 'Indiranagar, Bengaluru, India',
-    foundedYear: '2022',
-    email: 'sarah@northstarlabs.in',
-    avatar: 'SJ',
-    verified: true,
-    fastResponder: true,
-    responseSla: '< 24 Hours candidate turnaround',
-    activeJobsCount: 8,
-    candidatesScreenedCount: 420,
-    hiresCount: 28,
-    offerAcceptanceRate: '94%',
-    companyBio: `Northstar Labs builds next-generation distributed compilation tools and observability orchestration for high-velocity software engineering squads. Backed by top tier enterprise VCs, we are an engineering-driven team obsessed with developer ergonomics and developer productivity.`,
-    hiringPhilosophy: `We believe in radical compensation transparency. Every job posting includes transparent salary bands and ESOP grants up front. We don't conduct whiteboard riddles; our technical assessments reflect actual day-to-day codebases with compensation for candidates' time.`,
-    benefits: [
-      { title: 'Generous ESOP Pool', desc: '4-year vesting with 1-year cliff and generous 10-year exercise window post-exit.' },
-      { title: 'Comprehensive Health Cover', desc: '₹10 Lakhs family medical insurance + 100% covered mental health therapy sessions.' },
-      { title: 'Annual Learning Stipend', desc: '₹1,50,000 yearly budget for technical conferences, courses, books, and home office gear.' },
-      { title: 'Flexible / Hybrid Freedom', desc: 'Work from our Bengaluru tech hub or asynchronously from anywhere in India.' },
-    ],
-    activeJobs: [
-      { id: 'job_1', title: 'Senior Product Designer', dept: 'Design Systems', ctc: '₹28L – ₹38L CTC + ESOPs', type: 'Full-time • Hybrid' },
-      { id: 'job_2', title: 'Lead Fullstack Engineer (Next.js/Node)', dept: 'Platform Core', ctc: '₹36L – ₹50L CTC + ESOPs', type: 'Full-time • Remote' },
-      { id: 'job_3', title: 'Site Reliability Engineer (Kubernetes)', dept: 'Infrastructure', ctc: '₹32L – ₹45L CTC + ESOPs', type: 'Full-time • Bengaluru' },
-    ],
+    recruiterName: '',
+    recruiterTitle: '',
+    companyName: '',
+    headquarters: '',
+    foundedYear: '',
+    teamCount: null,
+    email: '',
+    avatar: '',
+    verified: false,
+    activeJobsCount: 0,
+    candidatesScreenedCount: 0,
+    hiresCount: 0,
+    offerAcceptanceRate: '—',
+    companyBio: '',
+    benefits: [],
+    activeJobs: [],
     social: {
-      linkedin: 'https://linkedin.com/company/northstarlabs',
-      website: 'https://northstarlabs.in',
+      linkedin: '',
+      website: '',
     },
   });
 
-  // Step 3b: hydrate from the employer ORGANIZATION + session user.
-  // Industry/stage/team-size/metrics/openings/benefits stay demo until
-  // Steps 5/7 ship their tables.
-  const hydrate = (org, me) => {
+  const initialsFor = (name, email) => {
+    const src = (name || email || 'E').trim();
+    const parts = src.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return src.slice(0, 2).toUpperCase();
+  };
+
+  const formatJobSalary = (job) => {
+    if (!job.show_salary_publicly || (job.salary_min == null && job.salary_max == null)) {
+      return 'Compensation undisclosed';
+    }
+    const cur = job.currency || 'INR';
+    const fmt = (v) => `${cur} ${Number(v).toLocaleString('en-IN')}`;
+    if (job.salary_min != null && job.salary_max != null) {
+      return `${fmt(job.salary_min)} – ${fmt(job.salary_max)}`;
+    }
+    return job.salary_min != null ? `From ${fmt(job.salary_min)}` : `Up to ${fmt(job.salary_max)}`;
+  };
+
+  const hydrate = (org, me, metrics = null) => {
     setProfile((prev) => ({
       ...prev,
-      companyName: org?.name || prev.companyName,
-      companyBio: org?.summary || prev.companyBio,
-      headquarters: org?.city || prev.headquarters,
-      foundedYear: org?.founded_year ? String(org.founded_year) : prev.foundedYear,
-      email: me?.email || prev.email,
-      recruiterName: me?.display_name || prev.recruiterName,
-      recruiterTitle: me?.headline || prev.recruiterTitle,
-      avatar: me?.avatar_initials || prev.avatar,
+      companyName: org ? org.name || '' : prev.companyName,
+      companyBio: org ? org.summary || '' : prev.companyBio,
+      headquarters: org ? org.city || '' : prev.headquarters,
+      foundedYear: org ? (org.founded_year ? String(org.founded_year) : '') : prev.foundedYear,
+      verified: org ? Boolean(org.verified_at) : prev.verified,
+      email: me?.email || '',
+      recruiterName: me?.display_name || me?.email || '',
+      recruiterTitle: me?.headline || '',
+      avatar:
+        me?.avatar_initials ||
+        org?.logo_initials ||
+        initialsFor(org?.name || me?.display_name, me?.email),
       social: {
-        ...prev.social,
-        website: org?.website || prev.social.website,
-        linkedin: me?.linkedin_url || prev.social.linkedin,
+        website: org ? org.website || '' : prev.social.website,
+        linkedin: me?.linkedin_url || '',
       },
+      ...(metrics || {}),
     }));
   };
 
@@ -106,7 +112,59 @@ export default function EmployerProfilePage() {
       const employer = orgs.find((o) => o.type === 'employer');
       if (employer) {
         setOrgId(employer.id);
-        hydrate(employer, user);
+        const [membersRes, jobsRes, applicantsRes, hiresRes, offersRes] = await Promise.allSettled([
+          api.organizations.members(employer.id, { limit: 1 }),
+          api.jobs.list(employer.id, { status: 'published', limit: 20 }),
+          api.applicants.listOrg(employer.id, { limit: 1 }),
+          api.hires.list(employer.id, { limit: 1 }),
+          api.jobOffers.list(employer.id, { limit: 100 }),
+        ]);
+
+        const teamCount =
+          membersRes.status === 'fulfilled' ? membersRes.value.total : null;
+        const jobsPage = jobsRes.status === 'fulfilled' ? jobsRes.value : null;
+        const activeJobs = (jobsPage?.items || []).map((job) => ({
+          id: job.id,
+          title: job.title,
+          dept: job.department || 'General',
+          ctc: formatJobSalary(job),
+          type: [job.employment_type, job.work_mode].filter(Boolean).join(' • '),
+          benefits: job.benefits || [],
+        }));
+
+        const benefitMap = new Map();
+        for (const job of activeJobs) {
+          for (const b of job.benefits) {
+            if (b?.title && !benefitMap.has(b.title)) {
+              benefitMap.set(b.title, {
+                title: b.title,
+                desc: b.description || '',
+              });
+            }
+          }
+        }
+
+        let offerAcceptanceRate = '—';
+        if (offersRes.status === 'fulfilled') {
+          const items = offersRes.value.items || [];
+          const accepted = items.filter((o) => o.status === 'accepted').length;
+          const declined = items.filter((o) => o.status === 'declined').length;
+          const decided = accepted + declined;
+          if (decided > 0) {
+            offerAcceptanceRate = `${Math.round((accepted / decided) * 100)}%`;
+          }
+        }
+
+        hydrate(employer, user, {
+          teamCount,
+          activeJobsCount: jobsPage?.total ?? activeJobs.length,
+          activeJobs,
+          benefits: Array.from(benefitMap.values()),
+          candidatesScreenedCount:
+            applicantsRes.status === 'fulfilled' ? applicantsRes.value.total : 0,
+          hiresCount: hiresRes.status === 'fulfilled' ? hiresRes.value.total : 0,
+          offerAcceptanceRate,
+        });
         setOrgStatus('ready');
       } else {
         setOrgStatus('none');
@@ -205,29 +263,45 @@ export default function EmployerProfilePage() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-[#0F1B2D] sm:text-2xl">
-                    {profile.companyName}
+                    {profile.companyName || 'Employer Organization'}
                   </h2>
-                  <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                    <CheckCircle2 size={13} /> Verified Employer
-                  </span>
-                  <span className="flex items-center gap-1 rounded-full bg-[#B8955A]/15 px-2.5 py-0.5 text-xs font-semibold text-[#8C6D37] border border-[#B8955A]/30">
-                    <Clock size={13} /> {profile.responseSla}
-                  </span>
+                  {profile.verified ? (
+                    <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
+                      <CheckCircle2 size={13} /> Verified Employer
+                    </span>
+                  ) : (
+                    <Link
+                      href="/employer/trust"
+                      className="flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-0.5 text-xs font-semibold text-[#5A6E85] border border-[#E5E1D8] hover:border-[#0F1B2D]"
+                    >
+                      <ShieldCheck size={13} /> Unverified — Request Verification
+                    </Link>
+                  )}
                 </div>
 
                 <p className="text-sm font-medium text-[#4A5568]">
-                  {profile.recruiterName} • {profile.recruiterTitle}
+                  {[profile.recruiterName, profile.recruiterTitle].filter(Boolean).join(' • ') || profile.email}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[#5A6E85]">
                   <span className="flex items-center gap-1">
                     <MapPin size={13} className="text-[#7B8CA3]" />
-                    {profile.headquarters}
+                    {profile.headquarters || 'Location not set'}
                   </span>
-                  <span>•</span>
-                  <span>{profile.stage}</span>
-                  <span>•</span>
-                  <span>{profile.teamSize}</span>
+                  {profile.foundedYear && (
+                    <>
+                      <span>•</span>
+                      <span>Founded {profile.foundedYear}</span>
+                    </>
+                  )}
+                  {profile.teamCount !== null && (
+                    <>
+                      <span>•</span>
+                      <span>
+                        {profile.teamCount} {profile.teamCount === 1 ? 'team member' : 'team members'}
+                      </span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -293,41 +367,59 @@ export default function EmployerProfilePage() {
               <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
                 <h3 className="font-serif text-base font-bold text-[#0F1B2D] mb-3 flex items-center gap-2">
                   <Building2 size={16} className="text-[#B8955A]" />
-                  About {profile.companyName}
+                  About {profile.companyName || 'Organization'}
                 </h3>
-                <p className="text-xs leading-relaxed text-[#4A5568] whitespace-pre-line">
-                  {profile.companyBio}
-                </p>
+                {profile.companyBio ? (
+                  <p className="text-xs leading-relaxed text-[#4A5568] whitespace-pre-line">
+                    {profile.companyBio}
+                  </p>
+                ) : (
+                  <p className="text-xs text-[#7B8CA3]">
+                    No company overview added yet.{' '}
+                    <Link href="/employer/profile/edit" className="font-semibold text-[#0F1B2D] underline">
+                      Add one in Edit Profile
+                    </Link>
+                    .
+                  </p>
+                )}
               </div>
             </div>
 
             <div className="space-y-6">
               <div className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm space-y-3 text-xs">
                 <h4 className="font-serif font-bold text-[#0F1B2D]">Company Links</h4>
-                <div className="space-y-2">
-                  <a
-                    href={profile.social.website}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
-                  >
-                    <span className="flex items-center gap-2 text-[#0F1B2D]">
-                      <Globe size={15} className="text-[#B8955A]" /> Careers Website
-                    </span>
-                    <ExternalLink size={12} className="text-[#7B8CA3]" />
-                  </a>
-                  <a
-                    href={profile.social.linkedin}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
-                  >
-                    <span className="flex items-center gap-2 text-[#0F1B2D]">
-                      <Linkedin size={15} className="text-[#0077b5]" /> LinkedIn Page
-                    </span>
-                    <ExternalLink size={12} className="text-[#7B8CA3]" />
-                  </a>
-                </div>
+                {profile.social.website || profile.social.linkedin ? (
+                  <div className="space-y-2">
+                    {profile.social.website && (
+                      <a
+                        href={profile.social.website}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
+                      >
+                        <span className="flex items-center gap-2 text-[#0F1B2D]">
+                          <Globe size={15} className="text-[#B8955A]" /> Careers Website
+                        </span>
+                        <ExternalLink size={12} className="text-[#7B8CA3]" />
+                      </a>
+                    )}
+                    {profile.social.linkedin && (
+                      <a
+                        href={profile.social.linkedin}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
+                      >
+                        <span className="flex items-center gap-2 text-[#0F1B2D]">
+                          <Linkedin size={15} className="text-[#0077b5]" /> LinkedIn Page
+                        </span>
+                        <ExternalLink size={12} className="text-[#7B8CA3]" />
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#7B8CA3]">No website or LinkedIn links added yet.</p>
+                )}
               </div>
             </div>
           </div>
@@ -335,13 +427,29 @@ export default function EmployerProfilePage() {
 
         {/* Tab 2: Recruiter */}
         {activeTab === 'recruiter' && (
-          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-            <h3 className="font-serif text-base font-bold text-[#0F1B2D] mb-3 flex items-center gap-2">
+          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-3">
+            <h3 className="font-serif text-base font-bold text-[#0F1B2D] flex items-center gap-2">
               <HeartHandshake size={16} className="text-[#B8955A]" />
-              Candidate Experience & SLA
+              Recruiter Contact & Fair Hiring
             </h3>
-            <p className="text-xs leading-relaxed text-[#4A5568] whitespace-pre-line">
-              {profile.hiringPhilosophy}
+            <div className="text-xs text-[#4A5568] space-y-1">
+              <p>
+                <span className="font-semibold text-[#0F1B2D]">Lead Recruiter:</span>{' '}
+                {profile.recruiterName || 'Not set'}
+              </p>
+              {profile.recruiterTitle && (
+                <p>
+                  <span className="font-semibold text-[#0F1B2D]">Title:</span> {profile.recruiterTitle}
+                </p>
+              )}
+              {profile.email && (
+                <p>
+                  <span className="font-semibold text-[#0F1B2D]">Email:</span> {profile.email}
+                </p>
+              )}
+            </div>
+            <p className="text-xs text-[#7B8CA3]">
+              Per-job fair hiring commitments and screening settings are configured on each job posting.
             </p>
           </div>
         )}
@@ -349,40 +457,55 @@ export default function EmployerProfilePage() {
         {/* Tab 3: Openings */}
         {activeTab === 'openings' && (
           <div className="mt-6 space-y-3">
-            {profile.activeJobs.map((job) => (
-              <div key={job.id} className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h4 className="font-serif text-base font-bold text-[#0F1B2D]">{job.title}</h4>
-                  <p className="text-xs text-[#5A6E85]">{job.dept} • {job.type}</p>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="rounded bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
-                    {job.ctc}
-                  </span>
-                  <Link href="/employer/jobs">
-                    <button className="rounded-lg border border-[#0F1B2D] px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition">
-                      Manage Applicants
-                    </button>
-                  </Link>
-                </div>
+            {profile.activeJobs.length === 0 ? (
+              <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 text-center text-xs text-[#7B8CA3]">
+                No published job openings yet.{' '}
+                <Link href="/employer/jobs/new" className="font-semibold text-[#0F1B2D] underline">
+                  Post a New Job
+                </Link>
               </div>
-            ))}
+            ) : (
+              profile.activeJobs.map((job) => (
+                <div key={job.id} className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h4 className="font-serif text-base font-bold text-[#0F1B2D]">{job.title}</h4>
+                    <p className="text-xs text-[#5A6E85]">{job.dept} • {job.type}</p>
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span className="rounded bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
+                      {job.ctc}
+                    </span>
+                    <Link href={`/employer/jobs/${job.id}`}>
+                      <button className="rounded-lg border border-[#0F1B2D] px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition">
+                        Manage Applicants
+                      </button>
+                    </Link>
+                  </div>
+                </div>
+              ))
+            )}
           </div>
         )}
 
         {/* Tab 4: Benefits */}
         {activeTab === 'benefits' && (
-          <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
-            {profile.benefits.map((b, i) => (
-              <div key={i} className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm space-y-1.5 text-xs">
-                <h4 className="font-bold text-[#0F1B2D] text-sm flex items-center gap-2">
-                  <Sparkles size={15} className="text-[#B8955A]" />
-                  {b.title}
-                </h4>
-                <p className="text-[#5A6E85] leading-relaxed">{b.desc}</p>
-              </div>
-            ))}
-          </div>
+          profile.benefits.length === 0 ? (
+            <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 text-center text-xs text-[#7B8CA3]">
+              No benefits listed yet. Benefits added to your published job postings will appear here.
+            </div>
+          ) : (
+            <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {profile.benefits.map((b, i) => (
+                <div key={i} className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm space-y-1.5 text-xs">
+                  <h4 className="font-bold text-[#0F1B2D] text-sm flex items-center gap-2">
+                    <Sparkles size={15} className="text-[#B8955A]" />
+                    {b.title}
+                  </h4>
+                  {b.desc && <p className="text-[#5A6E85] leading-relaxed">{b.desc}</p>}
+                </div>
+              ))}
+            </div>
+          )
         )}
         </>
         )}
