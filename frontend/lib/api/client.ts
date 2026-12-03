@@ -92,6 +92,7 @@ export type AdminSessionRead = components["schemas"]["AdminSessionRead"];
 export type AdminSessionPage = components["schemas"]["AdminSessionPage"];
 export type AdminStaffRead = components["schemas"]["AdminStaffRead"];
 export type AdminStaffUpdate = components["schemas"]["AdminStaffUpdate"];
+export type AdminStaffPage = components["schemas"]["AdminStaffPage"];
 export type RecoveryCodesRegenerateRequest =
   components["schemas"]["RecoveryCodesRegenerateRequest"];
 export type RecoveryCodesResponse = components["schemas"]["RecoveryCodesResponse"];
@@ -366,6 +367,76 @@ export type SystemAlertPage = components["schemas"]["SystemAlertPage"];
 export type SystemAlertDetail = components["schemas"]["SystemAlertDetail"];
 export type SystemAlertCreate = components["schemas"]["SystemAlertCreate"];
 export type SystemAlertUpdate = components["schemas"]["SystemAlertUpdate"];
+// Step 15n: opportunities (grants, programs), matching rules, fairness metrics.
+export type OpportunityCategory = components["schemas"]["OpportunityCategory"];
+export type OpportunityStatus = components["schemas"]["OpportunityStatus"];
+export type VerificationSource = components["schemas"]["VerificationSource"];
+export type OpportunityRead = components["schemas"]["OpportunityRead"];
+export type OpportunityDetail = components["schemas"]["OpportunityDetail"];
+export type OpportunityPage = components["schemas"]["OpportunityPage"];
+export type OpportunityCounts = components["schemas"]["OpportunityCounts"];
+export type OpportunityCreate = components["schemas"]["OpportunityCreate"];
+export type OpportunityUpdate = components["schemas"]["OpportunityUpdate"];
+export type MatchingSurface = components["schemas"]["MatchingSurface"];
+export type MatchingRuleKind = components["schemas"]["MatchingRuleKind"];
+export type MatchingRuleStatus = components["schemas"]["MatchingRuleStatus"];
+export type MatchingRuleRead = components["schemas"]["MatchingRuleRead"];
+export type MatchingRuleDetail = components["schemas"]["MatchingRuleDetail"];
+export type MatchingRulePage = components["schemas"]["MatchingRulePage"];
+export type MatchingRuleCreate = components["schemas"]["MatchingRuleCreate"];
+export type MatchingRuleUpdate = components["schemas"]["MatchingRuleUpdate"];
+export type MatchingCalibration = components["schemas"]["MatchingCalibration"];
+export type MatchingCalibrationResult = components["schemas"]["MatchingCalibrationResult"];
+export type FairnessStatus = components["schemas"]["FairnessStatus"];
+export type FairnessUnit = components["schemas"]["FairnessUnit"];
+export type FairnessMetricRead = components["schemas"]["FairnessMetricRead"];
+export type FairnessMetricPage = components["schemas"]["FairnessMetricPage"];
+export type FairnessMetricCreate = components["schemas"]["FairnessMetricCreate"];
+// Step 15o: AI model registry and the human review queue.
+export type AiFeature = components["schemas"]["AiFeature"];
+export type AiModelStatus = components["schemas"]["AiModelStatus"];
+export type AiModelRead = components["schemas"]["AiModelRead"];
+export type AiModelPage = components["schemas"]["AiModelPage"];
+export type AiModelCreate = components["schemas"]["AiModelCreate"];
+export type AiModelUpdate = components["schemas"]["AiModelUpdate"];
+export type AiReviewStatus = components["schemas"]["AiReviewStatus"];
+export type AiReviewSource = components["schemas"]["AiReviewSource"];
+export type AiReviewSubject = components["schemas"]["AiReviewSubject"];
+export type AiReviewDecision = components["schemas"]["AiReviewDecision"];
+export type AiReviewRead = components["schemas"]["AiReviewRead"];
+export type AiReviewDetail = components["schemas"]["AiReviewDetail"];
+export type AiReviewPage = components["schemas"]["AiReviewPage"];
+export type AiReviewCreate = components["schemas"]["AiReviewCreate"];
+export type AiReviewDecide = components["schemas"]["AiReviewDecide"];
+export type AiReviewSubjectView = components["schemas"]["AiReviewSubjectView"];
+export type AiQualityOverview = components["schemas"]["AiQualityOverview"];
+// Step 15p: content library (announcements, rubrics, templates) with versions.
+export type ContentType = components["schemas"]["ContentType"];
+export type ContentStatus = components["schemas"]["ContentStatus"];
+export type ContentAudience = components["schemas"]["ContentAudience"];
+export type TemplateCategory = components["schemas"]["TemplateCategory"];
+export type ContentItemRead = components["schemas"]["ContentItemRead"];
+export type ContentItemDetail = components["schemas"]["ContentItemDetail"];
+export type ContentItemPage = components["schemas"]["ContentItemPage"];
+export type ContentItemCreate = components["schemas"]["ContentItemCreate"];
+export type ContentItemUpdate = components["schemas"]["ContentItemUpdate"];
+export type ContentVersionCreate = components["schemas"]["ContentVersionCreate"];
+export type ContentVersionRead = components["schemas"]["ContentVersionRead"];
+// Step 15q: admin dashboard, analytics and notifications (read-only totals).
+export type AdminDashboard = components["schemas"]["AdminDashboard"];
+export type AdminQueueCard = components["schemas"]["AdminQueueCard"];
+export type AdminQueueKey = components["schemas"]["AdminQueueKey"];
+export type AdminNextUpItem = components["schemas"]["AdminNextUpItem"];
+export type AdminActivityItem = components["schemas"]["AdminActivityItem"];
+export type AdminRoleShare = components["schemas"]["AdminRoleShare"];
+export type AdminAnalytics = components["schemas"]["AdminAnalytics"];
+export type AdminAnalyticsRange = components["schemas"]["AdminAnalyticsRange"];
+export type AdminAnalyticsSection = components["schemas"]["AdminAnalyticsSection"];
+export type AdminSectionMetric = components["schemas"]["AdminSectionMetric"];
+export type AdminFunnelRow = components["schemas"]["AdminFunnelRow"];
+export type AdminNotification = components["schemas"]["AdminNotification"];
+export type AdminNotificationPage = components["schemas"]["AdminNotificationPage"];
+export type AdminNotificationTab = components["schemas"]["AdminNotificationTab"];
 
 /** Query for GET /admin/users. */
 export interface AdminUserQuery {
@@ -710,6 +781,68 @@ export interface SystemIncidentQuery {
   state?: SystemIncidentState;
   severity?: SystemSeverity;
   open?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/opportunities (Step 15n; `expired` = the deadline has passed). */
+export interface OpportunityQuery {
+  status?: OpportunityStatus;
+  category?: OpportunityCategory;
+  verification_source?: VerificationSource;
+  stage?: StartupStage;
+  expired?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/matching/rules (Step 15n). */
+export interface MatchingRuleQuery {
+  surface?: MatchingSurface;
+  status?: MatchingRuleStatus;
+  kind?: MatchingRuleKind;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/matching/fairness-metrics (Step 15n; `latest` ignores paging). */
+export interface FairnessMetricQuery {
+  metric_key?: string;
+  surface?: MatchingSurface;
+  status?: FairnessStatus;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/ai-quality/reviews (Step 15o; sorted by SLA deadline). */
+export interface AiReviewQuery {
+  status?: AiReviewStatus;
+  feature?: AiFeature;
+  source?: AiReviewSource;
+  subject_type?: AiReviewSubject;
+  overdue?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/ai-quality/models (Step 15o). */
+export interface AiModelQuery {
+  feature?: AiFeature;
+  status?: AiModelStatus;
+  limit?: number;
+  offset?: number;
+}
+
+/** Query for GET /admin/content (Step 15p; `type` is the content type). */
+export interface ContentQuery {
+  type?: ContentType;
+  status?: ContentStatus;
+  audience?: ContentAudience;
+  category?: TemplateCategory;
   q?: string;
   limit?: number;
   offset?: number;
@@ -4611,6 +4744,15 @@ export const api = {
      * self-editable through /admin/me, so the edit page saves them here
      * against the admin's own id (the server keeps the current IP allowed).
      */
+    /**
+     * Manager+: active admin staff (Step 15a endpoint; first used by the 15p
+     * template owner picker). `level` filters one permission level.
+     */
+    listStaff: (
+      query: { level?: AdminPermissionLevel; q?: string; limit?: number; offset?: number } = {},
+      signal?: AbortSignal,
+    ) => adminRequest<AdminStaffPage>("/admin/staff", { query: { ...query }, signal }),
+
     updateStaff: (userId: string, body: AdminStaffUpdate) =>
       adminRequest<AdminStaffRead>(`/admin/staff/${userId}`, { method: "PATCH", body }),
 
@@ -5222,6 +5364,153 @@ export const api = {
       /** firing -> acknowledged -> resolved (or firing -> resolved); resolved is final. */
       updateAlert: (id: string, body: SystemAlertUpdate) =>
         adminRequest<SystemAlertDetail>(`/admin/system/alerts/${id}`, { method: "PATCH", body }),
+    },
+
+    /**
+     * Step 15n: grants and programmes. Analyst+ reads; support+ creates and
+     * edits drafts / items under review; manager+ publishes (active), pauses,
+     * archives and changes live listings. No deletes.
+     */
+    opportunities: {
+      list: (query: OpportunityQuery = {}, signal?: AbortSignal) =>
+        adminRequest<OpportunityPage>("/admin/opportunities", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<OpportunityDetail>(`/admin/opportunities/${id}`, { signal }),
+
+      /** Starts as `draft` or `under_review`; a manager then sets `status: active`. */
+      create: (body: OpportunityCreate) =>
+        adminRequest<OpportunityDetail>("/admin/opportunities", { method: "POST", body }),
+
+      update: (id: string, body: OpportunityUpdate) =>
+        adminRequest<OpportunityDetail>(`/admin/opportunities/${id}`, { method: "PATCH", body }),
+    },
+
+    /**
+     * Step 15n: matching rules and fairness measurements. Analyst+ reads;
+     * manager+ writes. A registry only: nothing re-ranks from these yet.
+     */
+    matching: {
+      listRules: (query: MatchingRuleQuery = {}, signal?: AbortSignal) =>
+        adminRequest<MatchingRulePage>("/admin/matching/rules", { query: { ...query }, signal }),
+
+      getRule: (id: string, signal?: AbortSignal) =>
+        adminRequest<MatchingRuleDetail>(`/admin/matching/rules/${id}`, { signal }),
+
+      createRule: (body: MatchingRuleCreate) =>
+        adminRequest<MatchingRuleDetail>("/admin/matching/rules", { method: "POST", body }),
+
+      updateRule: (id: string, body: MatchingRuleUpdate) =>
+        adminRequest<MatchingRuleDetail>(`/admin/matching/rules/${id}`, { method: "PATCH", body }),
+
+      /** All or nothing; unchanged weights are skipped; 409 when nothing changes. */
+      calibrate: (body: MatchingCalibration) =>
+        adminRequest<MatchingCalibrationResult>("/admin/matching/rules/calibrate", {
+          method: "POST",
+          body,
+        }),
+
+      listMetrics: (query: FairnessMetricQuery = {}, signal?: AbortSignal) =>
+        adminRequest<FairnessMetricPage>("/admin/matching/fairness-metrics", {
+          query: { ...query },
+          signal,
+        }),
+
+      recordMetric: (body: FairnessMetricCreate) =>
+        adminRequest<FairnessMetricRead>("/admin/matching/fairness-metrics", { method: "POST", body }),
+    },
+
+    /**
+     * Step 15o: AI quality. Analyst+ reads; support+ opens reviews; manager+
+     * claims, decides, closes, views the blinded output (audited on every
+     * call) and manages the model registry. Decisions are recorded only.
+     */
+    aiQuality: {
+      overview: (signal?: AbortSignal) =>
+        adminRequest<AiQualityOverview>("/admin/ai-quality/overview", { signal }),
+
+      listReviews: (query: AiReviewQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AiReviewPage>("/admin/ai-quality/reviews", { query: { ...query }, signal }),
+
+      getReview: (id: string, signal?: AbortSignal) =>
+        adminRequest<AiReviewDetail>(`/admin/ai-quality/reviews/${id}`, { signal }),
+
+      openReview: (body: AiReviewCreate) =>
+        adminRequest<AiReviewDetail>("/admin/ai-quality/reviews", { method: "POST", body }),
+
+      /** Writes a sensitive-access audit row each time; call only on an explicit request. */
+      reviewSubject: (id: string, signal?: AbortSignal) =>
+        adminRequest<AiReviewSubjectView>(`/admin/ai-quality/reviews/${id}/subject`, { signal }),
+
+      claim: (id: string, reason: string) =>
+        adminRequest<AiReviewDetail>(`/admin/ai-quality/reviews/${id}/claim`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      decide: (id: string, body: AiReviewDecide) =>
+        adminRequest<AiReviewDetail>(`/admin/ai-quality/reviews/${id}/decision`, {
+          method: "POST",
+          body,
+        }),
+
+      close: (id: string, reason: string) =>
+        adminRequest<AiReviewDetail>(`/admin/ai-quality/reviews/${id}/close`, {
+          method: "POST",
+          body: { reason },
+        }),
+
+      listModels: (query: AiModelQuery = {}, signal?: AbortSignal) =>
+        adminRequest<AiModelPage>("/admin/ai-quality/models", { query: { ...query }, signal }),
+
+      createModel: (body: AiModelCreate) =>
+        adminRequest<AiModelRead>("/admin/ai-quality/models", { method: "POST", body }),
+
+      updateModel: (id: string, body: AiModelUpdate) =>
+        adminRequest<AiModelRead>(`/admin/ai-quality/models/${id}`, { method: "PATCH", body }),
+    },
+
+    /**
+     * Step 15p: content library. Analyst+ reads; support+ creates, edits
+     * drafts / items under review and adds versions; manager+ publishes,
+     * archives and changes published items. Bodies change only by versions.
+     */
+    content: {
+      list: (query: ContentQuery = {}, signal?: AbortSignal) =>
+        adminRequest<ContentItemPage>("/admin/content", { query: { ...query }, signal }),
+
+      get: (id: string, signal?: AbortSignal) =>
+        adminRequest<ContentItemDetail>(`/admin/content/${id}`, { signal }),
+
+      create: (body: ContentItemCreate) =>
+        adminRequest<ContentItemDetail>("/admin/content", { method: "POST", body }),
+
+      update: (id: string, body: ContentItemUpdate) =>
+        adminRequest<ContentItemDetail>(`/admin/content/${id}`, { method: "PATCH", body }),
+
+      addVersion: (id: string, body: ContentVersionCreate) =>
+        adminRequest<ContentVersionRead>(`/admin/content/${id}/versions`, { method: "POST", body }),
+
+      getVersion: (id: string, versionId: string, signal?: AbortSignal) =>
+        adminRequest<ContentVersionRead>(`/admin/content/${id}/versions/${versionId}`, { signal }),
+    },
+
+    /**
+     * Step 15q: dashboard, analytics and notifications (analyst+). Totals are
+     * computed on request; the only write is "Mark all read", which takes an
+     * empty body (the read time is the server's, the row the caller's).
+     */
+    insights: {
+      dashboard: (signal?: AbortSignal) => adminRequest<AdminDashboard>("/admin/dashboard", { signal }),
+
+      analytics: (range?: AdminAnalyticsRange, signal?: AbortSignal) =>
+        adminRequest<AdminAnalytics>("/admin/analytics", { query: { range }, signal }),
+
+      notifications: (category?: AdminNotificationTab, signal?: AbortSignal) =>
+        adminRequest<AdminNotificationPage>("/admin/notifications", { query: { category }, signal }),
+
+      markAllRead: () =>
+        adminRequest<AdminNotificationPage>("/admin/notifications/read-all", { method: "POST", body: {} }),
     },
 
     /** Step 15c organizations: reads support+, writes manager+ (reason required). */

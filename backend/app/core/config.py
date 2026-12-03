@@ -147,6 +147,10 @@ class Settings(BaseSettings):
     # Step 15i: consent decisions (POST /consents/{id}) per user per window.
     CONSENT_CHANGE_LIMIT: int = Field(default=30, ge=1)
     CONSENT_CHANGE_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    # Step 15q: GET /admin/analytics per admin per window (it runs about 40
+    # count queries, so a stuck refresh loop must not hammer the database).
+    ADMIN_ANALYTICS_LIMIT: int = Field(default=30, ge=1)
+    ADMIN_ANALYTICS_WINDOW_SECONDS: int = Field(default=60, ge=1)
 
     # Proxies whose X-Forwarded-For / X-Forwarded-Host we believe (IPs or
     # CIDRs). Anyone else's forwarded headers are ignored, so a client cannot

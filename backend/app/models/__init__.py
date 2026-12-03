@@ -1,5 +1,6 @@
 from app.models.activity import ActivityEvent, ActivityEventType
 from app.models.admin import AdminMember, AdminPermissionLevel, MfaFactorKind, UserMfaFactor
+from app.models.ai_quality import AiModel, AiReview
 from app.models.ai_usage import AiUsageEvent
 from app.models.appeal import Dispute, ModerationAppeal
 from app.models.application_note import ApplicationNote
@@ -13,6 +14,7 @@ from app.models.compliance_ops import (
     LegalHold,
 )
 from app.models.consent import ConsentRecord, UserConsent
+from app.models.content import ContentItem, ContentVersion
 from app.models.data_room import DataRoom, DataRoomDocument, DataRoomDocumentVersion, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
 from app.models.file import File
@@ -32,8 +34,10 @@ from app.models.integrations import IntegrationProvider, WebhookEndpoint
 from app.models.job import Job, JobBenefit, JobSkill
 from app.models.job_alert import AlertFrequency, JobAlert
 from app.models.job_application import ApplicationStageEvent, JobApplication
+from app.models.matching import FairnessMetric, MatchingRule
 from app.models.moderation import ModerationCase, UserReport
 from app.models.offer import JobOffer, JobOfferStatus, OfferDeclineReason
+from app.models.opportunities import Opportunity
 from app.models.platform_config import AdminPreferences, FeatureFlag, PlatformLimit
 from app.models.policy import PolicyBlocklist, PolicyRule, TrustPolicy
 from app.models.practice import PracticeDrill, PracticeSession, PracticeTranscriptTurn
@@ -84,6 +88,13 @@ __all__ = [
     "SystemAlert",
     "SystemIncident",
     "SystemService",
+    "Opportunity",
+    "MatchingRule",
+    "FairnessMetric",
+    "AiModel",
+    "AiReview",
+    "ContentItem",
+    "ContentVersion",
     "ModerationCase",
     "UserReport",
     "AdminMember",

@@ -142,6 +142,17 @@ async def test_me_shows_level_permissions_and_current_session(
         "config.read",
         "integrations.read",
         "system.read",
+        # Step 15n
+        "opportunities.read",
+        "matching.read",
+        # Step 15o
+        "ai_quality.read",
+        # Step 15p
+        "content.read",
+        # Step 15q
+        "dashboard.read",
+        "analytics.read",
+        "notifications.read",
     }
     # Step 15c (+ 15d, 15e, 15f, 15g)
     assert keys["support"] == keys["analyst"] | {
@@ -166,6 +177,12 @@ async def test_me_shows_level_permissions_and_current_session(
         "compliance.incidents.report",
         # Step 15m
         "system.operate",
+        # Step 15n
+        "opportunities.edit",
+        # Step 15o
+        "ai_quality.open",
+        # Step 15p
+        "content.edit",
     }
     assert keys["manager"] == keys["support"] | {
         "users.verify",
@@ -186,6 +203,14 @@ async def test_me_shows_level_permissions_and_current_session(
         "flags.manage",
         "integrations.manage",
         "system.manage",
+        # Step 15n
+        "opportunities.publish",
+        "matching.manage",
+        # Step 15o
+        "ai_quality.review",
+        "ai_quality.models.manage",
+        # Step 15p
+        "content.publish",
         "admin.profile.manage_own",
         "admin.staff.read",
         "readiness.review",

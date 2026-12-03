@@ -3375,6 +3375,481 @@ export interface paths {
         patch: operations["update_alert_api_v1_admin_system_alerts__alert_id__patch"];
         trace?: never;
     };
+    "/api/v1/admin/opportunities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Opportunities (analyst and above)
+         * @description Newest first. `q` matches name, provider, reference or an exact id. `expired` filters on the deadline having passed. `counts` are per status over all listings, plus `expired` = active listings past their deadline.
+         */
+        get: operations["list_opportunities_api_v1_admin_opportunities_get"];
+        put?: never;
+        /**
+         * Create an opportunity (support and above)
+         * @description Starts as `draft` or `under_review`; a manager makes it live.
+         */
+        post: operations["create_opportunity_api_v1_admin_opportunities_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/opportunities/{opportunity_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One opportunity with history (analyst and above) */
+        get: operations["get_opportunity_api_v1_admin_opportunities__opportunity_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change, publish, pause or archive an opportunity (support and above)
+         * @description Support may edit drafts and listings under review. Moving to `active`, `paused` or `archived`, or changing an active or paused listing, needs a manager (403). Archiving is final.
+         */
+        patch: operations["update_opportunity_api_v1_admin_opportunities__opportunity_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/matching/rules": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Matching rules (analyst and above)
+         * @description By surface, then key. `q` matches key, name, description or an exact id. `counts` are per status over all rules.
+         */
+        get: operations["list_rules_api_v1_admin_matching_rules_get"];
+        put?: never;
+        /** Add a matching rule (manager and above) */
+        post: operations["create_rule_api_v1_admin_matching_rules_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/matching/rules/calibrate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set several rule weights at once (manager and above)
+         * @description All or nothing. One audit row per rule whose weight changes; 409 if none changes; 422 if a rule id is unknown.
+         */
+        post: operations["calibrate_api_v1_admin_matching_rules_calibrate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/matching/rules/{rule_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One matching rule with history (analyst and above) */
+        get: operations["get_rule_api_v1_admin_matching_rules__rule_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change or pause a matching rule (manager and above)
+         * @description The key cannot change.
+         */
+        patch: operations["update_rule_api_v1_admin_matching_rules__rule_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/matching/fairness-metrics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Fairness measurements (analyst and above)
+         * @description `items`: newest first, paged. `latest`: the newest measurement of each metric under the same filters.
+         */
+        get: operations["list_metrics_api_v1_admin_matching_fairness_metrics_get"];
+        put?: never;
+        /**
+         * Record a fairness measurement (manager and above)
+         * @description Append-only. `measured_at` defaults to now and cannot be in the future.
+         */
+        post: operations["record_metric_api_v1_admin_matching_fairness_metrics_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Queue and decision metrics (analyst and above)
+         * @description Waiting and overdue now; median turnaround and overturn rate over reviews decided in the last 30 days.
+         */
+        get: operations["overview_api_v1_admin_ai_quality_overview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/reviews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI review queue (analyst and above)
+         * @description By SLA deadline. `q` matches category, disputed dimension, rubric version or an exact id. `counts` are per status over all reviews, plus `overdue`.
+         */
+        get: operations["list_reviews_api_v1_admin_ai_quality_reviews_get"];
+        put?: never;
+        /**
+         * Open a review of an AI output (support and above)
+         * @description A completed practice session or a resume tailoring run. The server sets the feature, the AI score and the SLA deadline (5 business days).
+         */
+        post: operations["open_review_api_v1_admin_ai_quality_reviews_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/reviews/{review_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One review with history (analyst and above) */
+        get: operations["get_review_api_v1_admin_ai_quality_reviews__review_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/reviews/{review_id}/subject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI output under review, blinded (manager and above, audited)
+         * @description No user id, name or email. Every call is audited as sensitive access. 404 if the user has deleted the output.
+         */
+        get: operations["review_subject_api_v1_admin_ai_quality_reviews__review_id__subject_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/reviews/{review_id}/claim": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Claim a review (manager and above)
+         * @description Open, or a colleague's in-review one. Not a review you opened.
+         */
+        post: operations["claim_review_api_v1_admin_ai_quality_reviews__review_id__claim_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/reviews/{review_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record the decision (manager and above, the claiming reviewer)
+         * @description Recorded only: the user's score is not changed and nobody is notified.
+         */
+        post: operations["decide_review_api_v1_admin_ai_quality_reviews__review_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/reviews/{review_id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Close a review without a decision (manager and above) */
+        post: operations["close_review_api_v1_admin_ai_quality_reviews__review_id__close_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/models": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * AI model registry with 30-day usage (analyst and above)
+         * @description By feature, then name. `unregistered` lists models the code used in the last 30 days that are not in the registry.
+         */
+        get: operations["list_models_api_v1_admin_ai_quality_models_get"];
+        put?: never;
+        /** Register an AI model (manager and above) */
+        post: operations["create_model_api_v1_admin_ai_quality_models_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/ai-quality/models/{model_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change an AI model or mark it audited (manager and above)
+         * @description Name and feature cannot change. `mark_audited: true` sets `last_audited_at` to now.
+         */
+        patch: operations["update_model_api_v1_admin_ai_quality_models__model_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/dashboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Admin dashboard (analyst and above)
+         * @description Platform totals, queue cards, alerts, role split and service health for every level; the next tasks for support and above (null for analysts); the latest platform audit events for managers and above (your own actions otherwise).
+         */
+        get: operations["get_dashboard_api_v1_admin_dashboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Platform analytics for a date range (analyst and above)
+         * @description Anonymous totals: accounts, verification, activity, activation, retention, the per-role funnel, insights compared with the previous period and per-area figures. Quarters and years follow the Indian financial year (April-March, India time).
+         */
+        get: operations["get_analytics_api_v1_admin_analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Your admin notifications (analyst and above)
+         * @description Worked out on request from the admin queues, security, compliance, approvals and system status, limited to what your level may act on and to the tabs you have not switched off in your notification settings. One item per source and state, with a count; ``counts`` covers every tab whatever ``category`` filters.
+         */
+        get: operations["list_notifications_api_v1_admin_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/notifications/read-all": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark all your notifications read (analyst and above)
+         * @description Sets your own read time to the server's current time; items that change afterwards show as unread again. No body is needed; any field sent is rejected. Audited.
+         */
+        post: operations["mark_all_read_api_v1_admin_notifications_read_all_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Announcements, rubrics and templates (analyst and above)
+         * @description Recently changed first. `q` matches title, description, reference, tags or an exact id. `counts` are per status over the requested type; `by_type` over everything; `by_category` counts all templates per category.
+         */
+        get: operations["list_items_api_v1_admin_content_get"];
+        put?: never;
+        /**
+         * Create content with its first version (support and above)
+         * @description Starts as `draft` or `under_review`; a manager publishes it.
+         */
+        post: operations["create_item_api_v1_admin_content_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One item with its current body, versions and history (analyst and above) */
+        get: operations["get_item_api_v1_admin_content__item_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change, publish or archive an item (support and above)
+         * @description Publishing, archiving or changing a published item needs a manager (403). Archiving is final. The type cannot change; the body changes through a new version.
+         */
+        patch: operations["update_item_api_v1_admin_content__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/content/{item_id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a version (support and above; manager for published items)
+         * @description The server assigns the next label and makes it current.
+         */
+        post: operations["add_version_api_v1_admin_content__item_id__versions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/content/{item_id}/versions/{version_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One version's body (analyst and above)
+         * @description 404 if the version belongs to another item.
+         */
+        get: operations["get_version_api_v1_admin_content__item_id__versions__version_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/users/me": {
         parameters: {
             query?: never;
@@ -9027,6 +9502,37 @@ export interface components {
         AddRoleRequest: {
             role: components["schemas"]["UserRole"];
         };
+        /** AdminActivityFeed */
+        AdminActivityFeed: {
+            /**
+             * Scope
+             * @enum {string}
+             */
+            scope: "platform" | "own";
+            /** Items */
+            items: components["schemas"]["AdminActivityItem"][];
+        };
+        /** AdminActivityItem */
+        AdminActivityItem: {
+            /** Id */
+            id: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Actor Name */
+            actor_name: string | null;
+            actor_role: components["schemas"]["AuditActorRole"];
+            category: components["schemas"]["AuditCategory"];
+            /** Action */
+            action: string;
+            /** Target Type */
+            target_type: string | null;
+            /** Target Id */
+            target_id: string | null;
+            outcome: components["schemas"]["AuditOutcome"];
+        };
         /** AdminAlertCounts */
         AdminAlertCounts: {
             /** Total */
@@ -9090,6 +9596,86 @@ export interface components {
             offset: number;
             counts: components["schemas"]["AdminAlertCounts"];
         };
+        /** AdminAnalytics */
+        AdminAnalytics: {
+            range: components["schemas"]["AdminAnalyticsRange"];
+            /**
+             * Start
+             * Format: date-time
+             */
+            start: string;
+            /**
+             * End
+             * Format: date-time
+             */
+            end: string;
+            /**
+             * Previous Start
+             * Format: date-time
+             */
+            previous_start: string;
+            kpis: components["schemas"]["AdminAnalyticsKpis"];
+            /** Funnel */
+            funnel: components["schemas"]["AdminFunnelRow"][];
+            /** Insights */
+            insights: components["schemas"]["AdminAnalyticsInsight"][];
+            /** Sections */
+            sections: components["schemas"]["AdminAnalyticsSection"][];
+            /** Unavailable */
+            unavailable: string[];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
+        /** AdminAnalyticsInsight */
+        AdminAnalyticsInsight: {
+            /** Key */
+            key: string;
+            /**
+             * Type
+             * @enum {string}
+             */
+            type: "positive" | "warning";
+            /** Text */
+            text: string;
+        };
+        /** AdminAnalyticsKpis */
+        AdminAnalyticsKpis: {
+            /** Registered Accounts */
+            registered_accounts: number;
+            /** Verified Startups Pct */
+            verified_startups_pct: number | null;
+            /** Verified Mentors Pct */
+            verified_mentors_pct: number | null;
+            /** Active 28D */
+            active_28d: number;
+            /** Activation Pct */
+            activation_pct: number | null;
+            /** Activation Cohort */
+            activation_cohort: number;
+            /** Retention M3 Pct */
+            retention_m3_pct: number | null;
+            /** Retention M3 Cohort */
+            retention_m3_cohort: number;
+        };
+        /**
+         * AdminAnalyticsRange
+         * @enum {string}
+         */
+        AdminAnalyticsRange: "7-days" | "30-days" | "90-days" | "this-quarter" | "this-year";
+        /** AdminAnalyticsSection */
+        AdminAnalyticsSection: {
+            key: components["schemas"]["AdminAnalyticsSectionKey"];
+            /** Metrics */
+            metrics: components["schemas"]["AdminSectionMetric"][];
+        };
+        /**
+         * AdminAnalyticsSectionKey
+         * @enum {string}
+         */
+        AdminAnalyticsSectionKey: "startups" | "mentors" | "investors" | "jobs" | "marketplace-health";
         /**
          * AdminAppealCounts
          * @description Registry-wide totals (not affected by the list filters).
@@ -9221,6 +9807,11 @@ export interface components {
             /** Statement */
             statement: string;
         };
+        /**
+         * AdminAttentionSeverity
+         * @enum {string}
+         */
+        AdminAttentionSeverity: "critical" | "medium" | "low";
         /** AdminCaseDetail */
         AdminCaseDetail: {
             /**
@@ -9467,6 +10058,45 @@ export interface components {
             limit: number;
             /** Offset */
             offset: number;
+        };
+        /** AdminDashboard */
+        AdminDashboard: {
+            kpis: components["schemas"]["AdminDashboardKpis"];
+            /** Queues */
+            queues: components["schemas"]["AdminQueueCard"][];
+            /** Next Up */
+            next_up: components["schemas"]["AdminNextUpItem"][] | null;
+            /** Alerts */
+            alerts: components["schemas"]["AdminNotification"][];
+            /** Role Distribution */
+            role_distribution: components["schemas"]["AdminRoleShare"][];
+            /** Services */
+            services: components["schemas"]["ServiceRead"][];
+            /** Services Total */
+            services_total: number;
+            activity: components["schemas"]["AdminActivityFeed"];
+            /** Unavailable */
+            unavailable: string[];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
+        /** AdminDashboardKpis */
+        AdminDashboardKpis: {
+            /** Platform Users */
+            platform_users: number;
+            /** New Users 7D */
+            new_users_7d: number;
+            /** Open Jobs */
+            open_jobs: number;
+            /** Verified Employers Hiring */
+            verified_employers_hiring: number;
+            /** Open Tasks */
+            open_tasks: number;
+            /** Open Tasks Near Sla */
+            open_tasks_near_sla: number;
         };
         /**
          * AdminDataRequestCounts
@@ -9824,6 +10454,19 @@ export interface components {
              */
             state: "available" | "not_ready" | "deleted";
         };
+        /** AdminFunnelRow */
+        AdminFunnelRow: {
+            /** Role */
+            role: string;
+            /** Registered */
+            registered: number;
+            /** Profile Completed */
+            profile_completed: number;
+            /** Verified */
+            verified: number;
+            /** First Key Action */
+            first_key_action: number;
+        };
         /**
          * AdminHelpArticleCounts
          * @description Library-wide totals (not affected by the list filters).
@@ -10073,6 +10716,91 @@ export interface components {
              */
             open_disputes?: number;
         };
+        /** AdminNextUpItem */
+        AdminNextUpItem: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "verification" | "moderation_case" | "support_ticket" | "appeal" | "dispute" | "data_request" | "ai_review";
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Queue */
+            queue: string;
+            /** Title */
+            title: string;
+            /** Subject */
+            subject: string | null;
+            /** Priority */
+            priority: string | null;
+            /**
+             * Waiting Since
+             * Format: date-time
+             */
+            waiting_since: string;
+            /** Due At */
+            due_at: string | null;
+            /** Target Hours */
+            target_hours: number | null;
+            /** Assigned To Me */
+            assigned_to_me: boolean;
+            /** Link */
+            link: string;
+        };
+        /** AdminNotification */
+        AdminNotification: {
+            /** Key */
+            key: string;
+            category: components["schemas"]["AdminNotificationTab"];
+            severity: components["schemas"]["AdminAttentionSeverity"];
+            /** Title */
+            title: string;
+            /** Detail */
+            detail: string;
+            /** Count */
+            count: number;
+            /** Link */
+            link: string;
+            /**
+             * Occurred At
+             * Format: date-time
+             */
+            occurred_at: string;
+            /** Unread */
+            unread: boolean;
+        };
+        /** AdminNotificationPage */
+        AdminNotificationPage: {
+            /** Items */
+            items: components["schemas"]["AdminNotification"][];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Unread */
+            unread: number;
+            /** Read At */
+            read_at: string | null;
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
+        };
+        /**
+         * AdminNotificationTab
+         * @description The tabs of /admin/notifications (``system`` shows under "All").
+         * @enum {string}
+         */
+        AdminNotificationTab: "approvals" | "security" | "queues" | "compliance" | "system";
+        /**
+         * AdminNotificationsReadAll
+         * @description Empty on purpose: the time is the server's, the row is yours.
+         */
+        AdminNotificationsReadAll: Record<string, never>;
         /** AdminOrgDetail */
         AdminOrgDetail: {
             /**
@@ -10245,6 +10973,31 @@ export interface components {
             /** Reduce Motion */
             reduce_motion?: boolean | null;
         };
+        /** AdminQueueCard */
+        AdminQueueCard: {
+            key: components["schemas"]["AdminQueueKey"];
+            /** Count */
+            count: number;
+            /** Assigned To Me */
+            assigned_to_me: number | null;
+            /** Oldest Waiting Since */
+            oldest_waiting_since: string | null;
+            /** Next Due At */
+            next_due_at: string | null;
+            /** Target Hours */
+            target_hours: number | null;
+            /** Breached */
+            breached: number;
+            /** At Risk */
+            at_risk: number;
+            /** Link */
+            link: string;
+        };
+        /**
+         * AdminQueueKey
+         * @enum {string}
+         */
+        AdminQueueKey: "verifications_startup" | "verifications_mentor" | "verifications_investor" | "verifications_employer" | "verifications_other" | "moderation" | "support" | "data_requests";
         /** AdminReasonRequest */
         AdminReasonRequest: {
             /** Reason */
@@ -10348,6 +11101,31 @@ export interface components {
             display_name: string;
             /** Email */
             email: string;
+        };
+        /** AdminRoleShare */
+        AdminRoleShare: {
+            /** Role */
+            role: string;
+            /** Count */
+            count: number;
+            /** Pct */
+            pct: number;
+        };
+        /** AdminSectionMetric */
+        AdminSectionMetric: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /** Value */
+            value: number | null;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "count" | "percent" | "hours" | "ratio";
+            /** In Range */
+            in_range: boolean;
         };
         /** AdminSessionPage */
         AdminSessionPage: {
@@ -11385,6 +12163,385 @@ export interface components {
             change_reason?: string | null;
         };
         /**
+         * AiFeature
+         * @enum {string}
+         */
+        AiFeature: "practice_turn" | "practice_score" | "resume_tailor";
+        /**
+         * AiModelCreate
+         * @description ``model_name`` is the name the code reports in ``ai_usage_events``
+         *     (e.g. ``llama-3.3-70b-versatile``). It and ``feature`` are fixed after
+         *     creation; together they are unique (409 ``KEY_TAKEN``).
+         */
+        AiModelCreate: {
+            /** Reason */
+            reason: string;
+            /** Model Name */
+            model_name: string;
+            feature: components["schemas"]["AiFeature"];
+            /** Provider */
+            provider?: string | null;
+            /** @default active */
+            status?: components["schemas"]["AiModelStatus"];
+        };
+        /** AiModelPage */
+        AiModelPage: {
+            /** Items */
+            items: components["schemas"]["AiModelRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Unregistered */
+            unregistered: components["schemas"]["AiUnregisteredModel"][];
+        };
+        /** AiModelRead */
+        AiModelRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Model Name */
+            model_name: string;
+            feature: components["schemas"]["AiFeature"];
+            /** Provider */
+            provider: string | null;
+            status: components["schemas"]["AiModelStatus"];
+            /** Last Audited At */
+            last_audited_at: string | null;
+            usage_30d: components["schemas"]["AiUsage"];
+            updated_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AiModelStatus
+         * @enum {string}
+         */
+        AiModelStatus: "active" | "degraded" | "disabled" | "retired";
+        /**
+         * AiModelUpdate
+         * @description ``mark_audited: true`` sets ``last_audited_at`` to now.
+         */
+        AiModelUpdate: {
+            /** Reason */
+            reason: string;
+            /** Provider */
+            provider?: string | null;
+            status?: components["schemas"]["AiModelStatus"] | null;
+            /** Mark Audited */
+            mark_audited?: true | null;
+        };
+        /** AiPracticeOutput */
+        AiPracticeOutput: {
+            /** Title */
+            title: string | null;
+            /** Target Role */
+            target_role: string | null;
+            /** Focus Area */
+            focus_area: string | null;
+            /** Difficulty */
+            difficulty: string;
+            /** Score */
+            score: number | null;
+            /** Clarity */
+            clarity: number | null;
+            /** Structure */
+            structure: number | null;
+            /** Empathy */
+            empathy: number | null;
+            /** Technical Rigor */
+            technical_rigor: number | null;
+            /** Feedback */
+            feedback: string | null;
+            /** Duration Sec */
+            duration_sec: number | null;
+            /** Completed At */
+            completed_at: string | null;
+            /** Turns */
+            turns: components["schemas"]["AiPracticeTurn"][];
+        };
+        /** AiPracticeTurn */
+        AiPracticeTurn: {
+            /** Speaker */
+            speaker: string;
+            /** Content */
+            content: string;
+            /** Question Index */
+            question_index: number | null;
+        };
+        /** AiQualityOverview */
+        AiQualityOverview: {
+            /** Waiting */
+            waiting: number;
+            /** Overdue */
+            overdue: number;
+            /** Median Turnaround Hours */
+            median_turnaround_hours: number | null;
+            /** Decided 30D */
+            decided_30d: number;
+            /** Overturned 30D */
+            overturned_30d: number;
+            /** Overturn Rate 30D */
+            overturn_rate_30d: number | null;
+        };
+        /** AiReviewCounts */
+        AiReviewCounts: {
+            /** Open */
+            open: number;
+            /** In Review */
+            in_review: number;
+            /** Resolved */
+            resolved: number;
+            /** Closed */
+            closed: number;
+            /** Overdue */
+            overdue: number;
+        };
+        /**
+         * AiReviewCreate
+         * @description The subject must exist and be a stored AI output: a completed
+         *     practice session, or a resume tailoring run of a resume that is not
+         *     deleted (422 at ``subject_id`` otherwise). One open or in-review review
+         *     per subject (409 ``INVALID_STATE``).
+         */
+        AiReviewCreate: {
+            /** Reason */
+            reason: string;
+            subject_type: components["schemas"]["AiReviewSubject"];
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            source: components["schemas"]["AiReviewSource"];
+            /** Category */
+            category?: string | null;
+            /** Rubric Version */
+            rubric_version?: string | null;
+            /** Disputed Dimension */
+            disputed_dimension?: string | null;
+        };
+        /** AiReviewDecide */
+        AiReviewDecide: {
+            /** Reason */
+            reason: string;
+            decision: components["schemas"]["AiReviewDecision"];
+            /** Human Score */
+            human_score: number;
+            /** Decision Notes */
+            decision_notes: string;
+        };
+        /**
+         * AiReviewDecision
+         * @enum {string}
+         */
+        AiReviewDecision: "confirm" | "overturn" | "recalibrate";
+        /** AiReviewDetail */
+        AiReviewDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            feature: components["schemas"]["AiFeature"];
+            /** Category */
+            category: string | null;
+            source: components["schemas"]["AiReviewSource"];
+            subject_type: components["schemas"]["AiReviewSubject"];
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /**
+             * Sla Deadline
+             * Format: date-time
+             */
+            sla_deadline: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            status: components["schemas"]["AiReviewStatus"];
+            /** Rubric Version */
+            rubric_version: string | null;
+            /** Ai Score */
+            ai_score: number | null;
+            /** Disputed Dimension */
+            disputed_dimension: string | null;
+            requested_by: components["schemas"]["ModerationPersonRef"] | null;
+            reviewer: components["schemas"]["ModerationPersonRef"] | null;
+            /** Human Score */
+            human_score: number | null;
+            decision: components["schemas"]["AiReviewDecision"] | null;
+            /** Decision Notes */
+            decision_notes: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** AiReviewPage */
+        AiReviewPage: {
+            /** Items */
+            items: components["schemas"]["AiReviewRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["AiReviewCounts"];
+        };
+        /** AiReviewRead */
+        AiReviewRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            feature: components["schemas"]["AiFeature"];
+            /** Category */
+            category: string | null;
+            source: components["schemas"]["AiReviewSource"];
+            subject_type: components["schemas"]["AiReviewSubject"];
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /**
+             * Submitted At
+             * Format: date-time
+             */
+            submitted_at: string;
+            /**
+             * Sla Deadline
+             * Format: date-time
+             */
+            sla_deadline: string;
+            /** Is Overdue */
+            is_overdue: boolean;
+            status: components["schemas"]["AiReviewStatus"];
+            /** Rubric Version */
+            rubric_version: string | null;
+            /** Ai Score */
+            ai_score: number | null;
+            /** Disputed Dimension */
+            disputed_dimension: string | null;
+            requested_by: components["schemas"]["ModerationPersonRef"] | null;
+            reviewer: components["schemas"]["ModerationPersonRef"] | null;
+            /** Human Score */
+            human_score: number | null;
+            decision: components["schemas"]["AiReviewDecision"] | null;
+            /** Decision Notes */
+            decision_notes: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * AiReviewSource
+         * @enum {string}
+         */
+        AiReviewSource: "user_appeal" | "escalation" | "qa_sample";
+        /**
+         * AiReviewStatus
+         * @enum {string}
+         */
+        AiReviewStatus: "open" | "in_review" | "resolved" | "closed";
+        /**
+         * AiReviewSubject
+         * @enum {string}
+         */
+        AiReviewSubject: "practice_session" | "resume_ats_run";
+        /** AiReviewSubjectView */
+        AiReviewSubjectView: {
+            /**
+             * Review Id
+             * Format: uuid
+             */
+            review_id: string;
+            subject_type: components["schemas"]["AiReviewSubject"];
+            feature: components["schemas"]["AiFeature"];
+            practice: components["schemas"]["AiPracticeOutput"] | null;
+            tailor: components["schemas"]["AiTailorOutput"] | null;
+        };
+        /** AiTailorOutput */
+        AiTailorOutput: {
+            /** Job Title */
+            job_title: string | null;
+            /** Resume Target Role */
+            resume_target_role: string | null;
+            /** Matched Keywords */
+            matched_keywords: string[];
+            /** Missing Keywords */
+            missing_keywords: string[];
+            /** Suggestions */
+            suggestions: {
+                [key: string]: unknown;
+            }[];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * AiUnregisteredModel
+         * @description A model the code used in the last 30 days that is not registered.
+         */
+        AiUnregisteredModel: {
+            /** Model Name */
+            model_name: string;
+            /** Feature */
+            feature: string;
+            usage_30d: components["schemas"]["AiUsage"];
+        };
+        /** AiUsage */
+        AiUsage: {
+            /** Calls */
+            calls: number;
+            /** Input Tokens */
+            input_tokens: number;
+            /** Output Tokens */
+            output_tokens: number;
+        };
+        /**
          * AlertFrequency
          * @enum {string}
          */
@@ -11800,7 +12957,7 @@ export interface components {
          *     so a caller cannot file a login under "money" by mistake.
          * @enum {string}
          */
-        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed" | "moderation.appeal.recorded" | "moderation.appeal.assigned" | "moderation.appeal.decided" | "dispute.opened" | "dispute.updated" | "dispute.resolved" | "policy.created" | "policy.updated" | "policy.rule.created" | "policy.rule.updated" | "policy.blocklist.created" | "policy.blocklist.updated" | "fraud.detection.reviewed" | "security.alert.updated" | "support.ticket.updated" | "support.ticket.replied" | "help.article.created" | "help.article.updated" | "data_request.created" | "data_request.updated" | "data_request.closed" | "consent.record.created" | "consent.record.updated" | "compliance.processing_record.created" | "compliance.processing_record.updated" | "compliance.vendor.created" | "compliance.vendor.updated" | "compliance.dpia.created" | "compliance.dpia.updated" | "compliance.dpia.decided" | "compliance.incident.reported" | "compliance.incident.updated" | "compliance.incident.closed" | "compliance.legal_hold.placed" | "compliance.legal_hold.released" | "compliance.training.created" | "compliance.training.updated" | "compliance.calendar.created" | "compliance.calendar.updated" | "config.flag.created" | "config.flag.updated" | "config.flag.archived" | "config.limit.created" | "config.limit.updated" | "admin.preferences.updated" | "integration.provider.created" | "integration.provider.updated" | "integration.webhook.created" | "integration.webhook.updated" | "system.service.created" | "system.service.updated" | "system.service.health_updated" | "system.incident.opened" | "system.incident.updated" | "system.incident.resolved" | "system.alert.raised" | "system.alert.updated" | "system.alert.acknowledged" | "system.alert.resolved";
+        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed" | "moderation.appeal.recorded" | "moderation.appeal.assigned" | "moderation.appeal.decided" | "dispute.opened" | "dispute.updated" | "dispute.resolved" | "policy.created" | "policy.updated" | "policy.rule.created" | "policy.rule.updated" | "policy.blocklist.created" | "policy.blocklist.updated" | "fraud.detection.reviewed" | "security.alert.updated" | "support.ticket.updated" | "support.ticket.replied" | "help.article.created" | "help.article.updated" | "data_request.created" | "data_request.updated" | "data_request.closed" | "consent.record.created" | "consent.record.updated" | "compliance.processing_record.created" | "compliance.processing_record.updated" | "compliance.vendor.created" | "compliance.vendor.updated" | "compliance.dpia.created" | "compliance.dpia.updated" | "compliance.dpia.decided" | "compliance.incident.reported" | "compliance.incident.updated" | "compliance.incident.closed" | "compliance.legal_hold.placed" | "compliance.legal_hold.released" | "compliance.training.created" | "compliance.training.updated" | "compliance.calendar.created" | "compliance.calendar.updated" | "config.flag.created" | "config.flag.updated" | "config.flag.archived" | "config.limit.created" | "config.limit.updated" | "admin.preferences.updated" | "integration.provider.created" | "integration.provider.updated" | "integration.webhook.created" | "integration.webhook.updated" | "system.service.created" | "system.service.updated" | "system.service.health_updated" | "system.incident.opened" | "system.incident.updated" | "system.incident.resolved" | "system.alert.raised" | "system.alert.updated" | "system.alert.acknowledged" | "system.alert.resolved" | "opportunity.created" | "opportunity.updated" | "opportunity.archived" | "matching.rule.created" | "matching.rule.updated" | "matching.rule.calibrated" | "matching.fairness.recorded" | "ai.model.created" | "ai.model.updated" | "ai.model.audited" | "ai.review.opened" | "ai.review.claimed" | "ai.review.decided" | "ai.review.closed" | "ai.review.subject_viewed" | "content.created" | "content.updated" | "content.published" | "content.archived" | "content.version.added" | "admin.notifications.read";
         /**
          * AuditActorRole
          * @enum {string}
@@ -12108,7 +13265,7 @@ export interface components {
          * AuditTargetType
          * @enum {string}
          */
-        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report" | "moderation_appeal" | "dispute" | "trust_policy" | "policy_rule" | "policy_blocklist" | "fraud_detection" | "security_alert" | "support_ticket" | "help_article" | "data_request" | "consent_record" | "processing_record" | "compliance_vendor" | "dpia" | "compliance_incident" | "legal_hold" | "compliance_training" | "compliance_calendar_item" | "feature_flag" | "platform_limit" | "integration_provider" | "webhook_endpoint" | "system_service" | "system_incident" | "system_alert";
+        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report" | "moderation_appeal" | "dispute" | "trust_policy" | "policy_rule" | "policy_blocklist" | "fraud_detection" | "security_alert" | "support_ticket" | "help_article" | "data_request" | "consent_record" | "processing_record" | "compliance_vendor" | "dpia" | "compliance_incident" | "legal_hold" | "compliance_training" | "compliance_calendar_item" | "feature_flag" | "platform_limit" | "integration_provider" | "webhook_endpoint" | "system_service" | "system_incident" | "system_alert" | "opportunity" | "matching_rule" | "fairness_metric" | "ai_model" | "ai_review" | "content_item";
         /**
          * AvailabilityMode
          * @enum {string}
@@ -13230,6 +14387,240 @@ export interface components {
          * @enum {string}
          */
         ConsentStatus: "draft" | "active" | "retired";
+        /**
+         * ContentAudience
+         * @description The non-admin roles (``UserRole`` without ``admin``).
+         * @enum {string}
+         */
+        ContentAudience: "startup" | "mentor" | "investor" | "jobseeker" | "employer";
+        /**
+         * ContentItemCounts
+         * @description Per status, over the items of the requested ``type`` (all types if
+         *     none was given).
+         */
+        ContentItemCounts: {
+            /** Draft */
+            draft: number;
+            /** Under Review */
+            under_review: number;
+            /** Published */
+            published: number;
+            /** Archived */
+            archived: number;
+        };
+        /**
+         * ContentItemCreate
+         * @description Creates the item and its first version (``v1``). ``category`` is
+         *     required for templates and not allowed otherwise. ``owner_id`` defaults
+         *     to you and must be active support staff or above.
+         */
+        ContentItemCreate: {
+            /** Reason */
+            reason: string;
+            content_type: components["schemas"]["ContentType"];
+            /** Title */
+            title: string;
+            /** Description */
+            description?: string | null;
+            category?: components["schemas"]["TemplateCategory"] | null;
+            /** Audiences */
+            audiences: components["schemas"]["ContentAudience"][];
+            /** Tags */
+            tags?: string[];
+            /** Owner Id */
+            owner_id?: string | null;
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status?: "draft" | "under_review";
+            /** Body */
+            body: string;
+        };
+        /** ContentItemDetail */
+        ContentItemDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference */
+            reference: string;
+            content_type: components["schemas"]["ContentType"];
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            category: components["schemas"]["TemplateCategory"] | null;
+            /** Audiences */
+            audiences: components["schemas"]["ContentAudience"][];
+            /** Tags */
+            tags: string[];
+            status: components["schemas"]["ContentStatus"];
+            /** Version */
+            version: string;
+            owner: components["schemas"]["ModerationPersonRef"] | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** Body */
+            body: string;
+            /** Versions */
+            versions: components["schemas"]["ContentVersionSummary"][];
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** ContentItemPage */
+        ContentItemPage: {
+            /** Items */
+            items: components["schemas"]["ContentItemRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["ContentItemCounts"];
+            by_type: components["schemas"]["ContentTypeCounts"];
+            by_category: components["schemas"]["TemplateCategoryCounts"];
+        };
+        /** ContentItemRead */
+        ContentItemRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference */
+            reference: string;
+            content_type: components["schemas"]["ContentType"];
+            /** Title */
+            title: string;
+            /** Description */
+            description: string | null;
+            category: components["schemas"]["TemplateCategory"] | null;
+            /** Audiences */
+            audiences: components["schemas"]["ContentAudience"][];
+            /** Tags */
+            tags: string[];
+            status: components["schemas"]["ContentStatus"];
+            /** Version */
+            version: string;
+            owner: components["schemas"]["ModerationPersonRef"] | null;
+            /** Published At */
+            published_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * ContentItemUpdate
+         * @description Publishing, archiving and any change to a published item need a
+         *     manager. Archived is final. The body changes through a new version.
+         */
+        ContentItemUpdate: {
+            /** Reason */
+            reason: string;
+            /** Title */
+            title?: string | null;
+            /** Description */
+            description?: string | null;
+            category?: components["schemas"]["TemplateCategory"] | null;
+            /** Audiences */
+            audiences?: components["schemas"]["ContentAudience"][] | null;
+            /** Tags */
+            tags?: string[] | null;
+            /** Owner Id */
+            owner_id?: string | null;
+            status?: components["schemas"]["ContentStatus"] | null;
+        };
+        /**
+         * ContentStatus
+         * @enum {string}
+         */
+        ContentStatus: "draft" | "under_review" | "published" | "archived";
+        /**
+         * ContentType
+         * @enum {string}
+         */
+        ContentType: "announcement" | "rubric" | "template";
+        /** ContentTypeCounts */
+        ContentTypeCounts: {
+            /** Announcement */
+            announcement: number;
+            /** Rubric */
+            rubric: number;
+            /** Template */
+            template: number;
+        };
+        /**
+         * ContentVersionCreate
+         * @description A new body. The server assigns the next label (``v2``, ``v3``…).
+         */
+        ContentVersionCreate: {
+            /** Reason */
+            reason: string;
+            /** Body */
+            body: string;
+        };
+        /** ContentVersionRead */
+        ContentVersionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Content Id
+             * Format: uuid
+             */
+            content_id: string;
+            /** Version */
+            version: string;
+            /** Body */
+            body: string;
+            created_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** ContentVersionSummary */
+        ContentVersionSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Version */
+            version: string;
+            /** Body Length */
+            body_length: number;
+            created_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
         /** CriterionCreate */
         CriterionCreate: {
             /** Name */
@@ -14570,6 +15961,86 @@ export interface components {
          * @enum {string}
          */
         ExportStatus: "pending" | "approved" | "processing" | "ready" | "expired" | "denied" | "failed";
+        /**
+         * FairnessMetricCreate
+         * @description ``value`` and ``unit`` go together; a percent is at most 100.
+         *     ``measured_at`` defaults to now and cannot be in the future.
+         */
+        FairnessMetricCreate: {
+            /** Reason */
+            reason: string;
+            /** Metric Key */
+            metric_key: string;
+            /** Label */
+            label: string;
+            surface?: components["schemas"]["MatchingSurface"] | null;
+            /** @default ok */
+            status?: components["schemas"]["FairnessStatus"];
+            /** Value */
+            value?: number | string | null;
+            unit?: components["schemas"]["FairnessUnit"] | null;
+            /** Note */
+            note?: string | null;
+            /** Measured At */
+            measured_at?: string | null;
+        };
+        /**
+         * FairnessMetricPage
+         * @description ``items``: measurements newest first (filtered, paged). ``latest``:
+         *     the newest measurement of every metric (same filters, not paged).
+         */
+        FairnessMetricPage: {
+            /** Items */
+            items: components["schemas"]["FairnessMetricRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            /** Latest */
+            latest: components["schemas"]["FairnessMetricRead"][];
+        };
+        /** FairnessMetricRead */
+        FairnessMetricRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Metric Key */
+            metric_key: string;
+            /** Label */
+            label: string;
+            surface: components["schemas"]["MatchingSurface"] | null;
+            status: components["schemas"]["FairnessStatus"];
+            /** Value */
+            value: string | null;
+            unit: components["schemas"]["FairnessUnit"] | null;
+            /** Note */
+            note: string | null;
+            /**
+             * Measured At
+             * Format: date-time
+             */
+            measured_at: string;
+            recorded_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /**
+         * FairnessStatus
+         * @enum {string}
+         */
+        FairnessStatus: "ok" | "watch" | "breach";
+        /**
+         * FairnessUnit
+         * @enum {string}
+         */
+        FairnessUnit: "percent" | "count";
         /**
          * FeatureFlagCreate
          * @description ``value`` defaults by type (false, 0, "" or {}). A new flag cannot
@@ -18059,6 +19530,173 @@ export interface components {
             /** Has More */
             has_more: boolean;
         };
+        /**
+         * MatchingCalibration
+         * @description New weights for several rules at once: all or nothing, one audit row
+         *     per rule that changes. Rules whose weight is already the given one are
+         *     left alone; if none changes it is a 409.
+         */
+        MatchingCalibration: {
+            /** Reason */
+            reason: string;
+            /** Rules */
+            rules: components["schemas"]["MatchingCalibrationItem"][];
+        };
+        /** MatchingCalibrationItem */
+        MatchingCalibrationItem: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Weight */
+            weight: number | string;
+        };
+        /** MatchingCalibrationResult */
+        MatchingCalibrationResult: {
+            /** Items */
+            items: components["schemas"]["MatchingRuleRead"][];
+            /** Changed */
+            changed: number;
+        };
+        /** MatchingRuleCounts */
+        MatchingRuleCounts: {
+            /** Active */
+            active: number;
+            /** Paused */
+            paused: number;
+            /** Draft */
+            draft: number;
+        };
+        /** MatchingRuleCreate */
+        MatchingRuleCreate: {
+            /** Reason */
+            reason: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            surface: components["schemas"]["MatchingSurface"];
+            /** @default weight */
+            kind?: components["schemas"]["MatchingRuleKind"];
+            /** Weight */
+            weight: number | string;
+            /** @default draft */
+            status?: components["schemas"]["MatchingRuleStatus"];
+            /** Description */
+            description?: string | null;
+            /** Fairness Check */
+            fairness_check?: string | null;
+        };
+        /** MatchingRuleDetail */
+        MatchingRuleDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            surface: components["schemas"]["MatchingSurface"];
+            kind: components["schemas"]["MatchingRuleKind"];
+            /** Weight */
+            weight: string;
+            status: components["schemas"]["MatchingRuleStatus"];
+            /** Description */
+            description: string | null;
+            /** Fairness Check */
+            fairness_check: string | null;
+            updated_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /**
+         * MatchingRuleKind
+         * @enum {string}
+         */
+        MatchingRuleKind: "weight" | "cap";
+        /** MatchingRulePage */
+        MatchingRulePage: {
+            /** Items */
+            items: components["schemas"]["MatchingRuleRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["MatchingRuleCounts"];
+        };
+        /** MatchingRuleRead */
+        MatchingRuleRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Key */
+            key: string;
+            /** Name */
+            name: string;
+            surface: components["schemas"]["MatchingSurface"];
+            kind: components["schemas"]["MatchingRuleKind"];
+            /** Weight */
+            weight: string;
+            status: components["schemas"]["MatchingRuleStatus"];
+            /** Description */
+            description: string | null;
+            /** Fairness Check */
+            fairness_check: string | null;
+            updated_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * MatchingRuleStatus
+         * @enum {string}
+         */
+        MatchingRuleStatus: "active" | "paused" | "draft";
+        /** MatchingRuleUpdate */
+        MatchingRuleUpdate: {
+            /** Reason */
+            reason: string;
+            /** Name */
+            name?: string | null;
+            surface?: components["schemas"]["MatchingSurface"] | null;
+            kind?: components["schemas"]["MatchingRuleKind"] | null;
+            /** Weight */
+            weight?: number | string | null;
+            status?: components["schemas"]["MatchingRuleStatus"] | null;
+            /** Description */
+            description?: string | null;
+            /** Fairness Check */
+            fairness_check?: string | null;
+        };
+        /**
+         * MatchingSurface
+         * @enum {string}
+         */
+        MatchingSurface: "investor_discover" | "job_recommendations" | "mentor_matching" | "job_search";
         /** MeetingCreate */
         MeetingCreate: {
             /**
@@ -19867,6 +21505,201 @@ export interface components {
             status?: components["schemas"]["OnboardingItemStatus"] | null;
             /** Note */
             note?: string | null;
+        };
+        /**
+         * OpportunityCategory
+         * @enum {string}
+         */
+        OpportunityCategory: "government_grant" | "biotech_healthtech_grant" | "global_accelerator" | "regional_incubator" | "state_seed_fund" | "non_dilutive_award";
+        /** OpportunityCounts */
+        OpportunityCounts: {
+            /** Draft */
+            draft: number;
+            /** Under Review */
+            under_review: number;
+            /** Active */
+            active: number;
+            /** Paused */
+            paused: number;
+            /** Archived */
+            archived: number;
+            /** Expired */
+            expired: number;
+        };
+        /**
+         * OpportunityCreate
+         * @description The deadline, when given, must not be in the past (checked by the
+         *     service against today's date).
+         */
+        OpportunityCreate: {
+            /** Reason */
+            reason: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["OpportunityCategory"];
+            /** Provider */
+            provider?: string | null;
+            /** Support Summary */
+            support_summary: string;
+            /** Grant Amount */
+            grant_amount?: number | string | null;
+            /**
+             * Currency
+             * @default INR
+             */
+            currency?: string;
+            /** Stages */
+            stages: components["schemas"]["StartupStage"][];
+            /** Deadline */
+            deadline?: string | null;
+            verification_source: components["schemas"]["VerificationSource"];
+            /** Url */
+            url?: string | null;
+            /** Description */
+            description?: string | null;
+            /**
+             * Status
+             * @default draft
+             * @enum {string}
+             */
+            status?: "draft" | "under_review";
+        };
+        /** OpportunityDetail */
+        OpportunityDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference */
+            reference: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["OpportunityCategory"];
+            /** Provider */
+            provider: string | null;
+            /** Support Summary */
+            support_summary: string;
+            /** Grant Amount */
+            grant_amount: string | null;
+            /** Currency */
+            currency: string;
+            /** Stages */
+            stages: components["schemas"]["StartupStage"][];
+            /** Deadline */
+            deadline: string | null;
+            verification_source: components["schemas"]["VerificationSource"];
+            /** Url */
+            url: string | null;
+            /** Description */
+            description: string | null;
+            status: components["schemas"]["OpportunityStatus"];
+            /** Is Expired */
+            is_expired: boolean;
+            created_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+            /** History */
+            history: components["schemas"]["AdminCaseHistoryItem"][];
+        };
+        /** OpportunityPage */
+        OpportunityPage: {
+            /** Items */
+            items: components["schemas"]["OpportunityRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+            counts: components["schemas"]["OpportunityCounts"];
+        };
+        /** OpportunityRead */
+        OpportunityRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Reference */
+            reference: string;
+            /** Name */
+            name: string;
+            category: components["schemas"]["OpportunityCategory"];
+            /** Provider */
+            provider: string | null;
+            /** Support Summary */
+            support_summary: string;
+            /** Grant Amount */
+            grant_amount: string | null;
+            /** Currency */
+            currency: string;
+            /** Stages */
+            stages: components["schemas"]["StartupStage"][];
+            /** Deadline */
+            deadline: string | null;
+            verification_source: components["schemas"]["VerificationSource"];
+            /** Url */
+            url: string | null;
+            /** Description */
+            description: string | null;
+            status: components["schemas"]["OpportunityStatus"];
+            /** Is Expired */
+            is_expired: boolean;
+            created_by: components["schemas"]["ModerationPersonRef"] | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * OpportunityStatus
+         * @enum {string}
+         */
+        OpportunityStatus: "draft" | "under_review" | "active" | "paused" | "archived";
+        /**
+         * OpportunityUpdate
+         * @description Moving to active / paused / archived, or editing a listing that is
+         *     active or paused, needs a manager. Archived is final.
+         */
+        OpportunityUpdate: {
+            /** Reason */
+            reason: string;
+            /** Name */
+            name?: string | null;
+            category?: components["schemas"]["OpportunityCategory"] | null;
+            /** Provider */
+            provider?: string | null;
+            /** Support Summary */
+            support_summary?: string | null;
+            /** Grant Amount */
+            grant_amount?: number | string | null;
+            /** Currency */
+            currency?: string | null;
+            /** Stages */
+            stages?: components["schemas"]["StartupStage"][] | null;
+            /** Deadline */
+            deadline?: string | null;
+            verification_source?: components["schemas"]["VerificationSource"] | null;
+            /** Url */
+            url?: string | null;
+            /** Description */
+            description?: string | null;
+            status?: components["schemas"]["OpportunityStatus"] | null;
         };
         /**
          * OrgRole
@@ -24419,6 +26252,29 @@ export interface components {
             deactivated_members?: number;
             my_role: components["schemas"]["OrgRole"];
         };
+        /**
+         * TemplateCategory
+         * @enum {string}
+         */
+        TemplateCategory: "offer_letters" | "employment_contracts" | "consulting_advisory" | "internship_trainee" | "confidentiality_nda" | "contractor_freelance";
+        /**
+         * TemplateCategoryCounts
+         * @description Templates per category, over all templates (whatever the filters).
+         */
+        TemplateCategoryCounts: {
+            /** Offer Letters */
+            offer_letters: number;
+            /** Employment Contracts */
+            employment_contracts: number;
+            /** Consulting Advisory */
+            consulting_advisory: number;
+            /** Internship Trainee */
+            internship_trainee: number;
+            /** Confidentiality Nda */
+            confidentiality_nda: number;
+            /** Contractor Freelance */
+            contractor_freelance: number;
+        };
         /** TemplateCreate */
         TemplateCreate: {
             /** Name */
@@ -25155,6 +27011,11 @@ export interface components {
             /** Requires Document */
             requires_document: boolean;
         };
+        /**
+         * VerificationSource
+         * @enum {string}
+         */
+        VerificationSource: "government" | "partner" | "state_government" | "dpiit";
         /**
          * VerificationStatus
          * @enum {string}
@@ -40125,6 +41986,1954 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_opportunities_api_v1_admin_opportunities_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["OpportunityStatus"] | null;
+                category?: components["schemas"]["OpportunityCategory"] | null;
+                verification_source?: components["schemas"]["VerificationSource"] | null;
+                stage?: components["schemas"]["StartupStage"] | null;
+                expired?: boolean | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpportunityPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_opportunity_api_v1_admin_opportunities_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpportunityCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpportunityDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_opportunity_api_v1_admin_opportunities__opportunity_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                opportunity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpportunityDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_opportunity_api_v1_admin_opportunities__opportunity_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                opportunity_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpportunityUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpportunityDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing changed / not allowed in this state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_rules_api_v1_admin_matching_rules_get: {
+        parameters: {
+            query?: {
+                surface?: components["schemas"]["MatchingSurface"] | null;
+                status?: components["schemas"]["MatchingRuleStatus"] | null;
+                kind?: components["schemas"]["MatchingRuleKind"] | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchingRulePage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_rule_api_v1_admin_matching_rules_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchingRuleCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchingRuleDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description KEY_TAKEN (the key is already used) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    calibrate_api_v1_admin_matching_rules_calibrate_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchingCalibration"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchingCalibrationResult"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing changed) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_rule_api_v1_admin_matching_rules__rule_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchingRuleDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_rule_api_v1_admin_matching_rules__rule_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                rule_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MatchingRuleUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MatchingRuleDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing changed) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_metrics_api_v1_admin_matching_fairness_metrics_get: {
+        parameters: {
+            query?: {
+                metric_key?: string | null;
+                surface?: components["schemas"]["MatchingSurface"] | null;
+                status?: components["schemas"]["FairnessStatus"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FairnessMetricPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    record_metric_api_v1_admin_matching_fairness_metrics_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FairnessMetricCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FairnessMetricRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description KEY_TAKEN (the key is already used) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    overview_api_v1_admin_ai_quality_overview_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiQualityOverview"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_reviews_api_v1_admin_ai_quality_reviews_get: {
+        parameters: {
+            query?: {
+                status?: components["schemas"]["AiReviewStatus"] | null;
+                feature?: components["schemas"]["AiFeature"] | null;
+                source?: components["schemas"]["AiReviewSource"] | null;
+                subject_type?: components["schemas"]["AiReviewSubject"] | null;
+                overdue?: boolean | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReviewPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    open_review_api_v1_admin_ai_quality_reviews_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiReviewCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReviewDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description KEY_TAKEN / INVALID_STATE (already registered / already open) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_review_api_v1_admin_ai_quality_reviews__review_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReviewDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    review_subject_api_v1_admin_ai_quality_reviews__review_id__subject_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReviewSubjectView"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    claim_review_api_v1_admin_ai_quality_reviews__review_id__claim_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReviewDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE / SELF_ACTION (not allowed in this state / your own) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    decide_review_api_v1_admin_ai_quality_reviews__review_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiReviewDecide"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReviewDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE / SELF_ACTION (not allowed in this state / your own) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    close_review_api_v1_admin_ai_quality_reviews__review_id__close_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                review_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdminReasonRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiReviewDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE / SELF_ACTION (not allowed in this state / your own) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_models_api_v1_admin_ai_quality_models_get: {
+        parameters: {
+            query?: {
+                feature?: components["schemas"]["AiFeature"] | null;
+                status?: components["schemas"]["AiModelStatus"] | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_model_api_v1_admin_ai_quality_models_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description KEY_TAKEN / INVALID_STATE (already registered / already open) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_model_api_v1_admin_ai_quality_models__model_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                model_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiModelUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiModelRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE / SELF_ACTION (not allowed in this state / your own) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_dashboard_api_v1_admin_dashboard_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminDashboard"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_analytics_api_v1_admin_analytics_get: {
+        parameters: {
+            query?: {
+                range?: components["schemas"]["AdminAnalyticsRange"];
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAnalytics"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_notifications_api_v1_admin_notifications_get: {
+        parameters: {
+            query?: {
+                category?: components["schemas"]["AdminNotificationTab"] | null;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminNotificationPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_all_read_api_v1_admin_notifications_read_all_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["AdminNotificationsReadAll"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminNotificationPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (no fields allowed) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_items_api_v1_admin_content_get: {
+        parameters: {
+            query?: {
+                type?: components["schemas"]["ContentType"] | null;
+                status?: components["schemas"]["ContentStatus"] | null;
+                audience?: components["schemas"]["ContentAudience"] | null;
+                category?: components["schemas"]["TemplateCategory"] | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentItemPage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_item_api_v1_admin_content_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentItemCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentItemDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_item_api_v1_admin_content__item_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentItemDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_item_api_v1_admin_content__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentItemUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentItemDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing changed / not allowed in this state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    add_version_api_v1_admin_content__item_id__versions_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContentVersionCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentItemDetail"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description INVALID_STATE (nothing changed / not allowed in this state) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation error (reason 3-500 characters, no extra fields) */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_version_api_v1_admin_content__item_id__versions__version_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                item_id: string;
+                version_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContentVersionRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
             /** @description Rate limited */
             429: {

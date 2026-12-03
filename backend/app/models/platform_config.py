@@ -53,6 +53,8 @@ Deviations from schema.sql (approved in the 15l plan):
 - New table (not in schema.sql): the settings page needs somewhere to keep
   notification and display choices. The two locked categories (security
   and escalations) have no columns: they are always on, on every channel.
+- Step 15q added ``notifications_read_at`` (migration 0070): the "Mark all
+  read" time of /admin/notifications.
 """
 
 import enum
@@ -339,6 +341,11 @@ class AdminPreferences(Base):
     font_scale: Mapped[str] = mapped_column(String(16), nullable=False, default=FontScale.default)
     high_contrast: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     reduce_motion: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    # Step 15q: when this admin last pressed "Mark all read" on
+    # /admin/notifications. Notifications are worked out on read from the
+    # queues (nothing is stored per item); one whose ``occurred_at`` is
+    # later than this is unread. Null = never.
+    notifications_read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = _created()
     updated_at: Mapped[datetime] = _updated()
 
