@@ -202,7 +202,7 @@ function InvestorDetailContent({ investorId }: { investorId: string }) {
                 <Link href="/startup/investors/discover" className="fm-btn fm-btn--ghost">
                   Find investors
                 </Link>
-                <Link href="/startup/investors" className="fm-btn fm-btn--dark">
+                <Link href="/startup/investors" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                   Investor hub
                 </Link>
               </>
@@ -302,7 +302,7 @@ function InvestorDetailContent({ investorId }: { investorId: string }) {
                     <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 12px', lineHeight: 1.5 }}>
                       The deal stage with this investor appears on your investor pipeline.
                     </p>
-                    <Link href="/startup/investors/pipeline" className="fm-btn fm-btn--dark">
+                    <Link href="/startup/investors/pipeline" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                       <span>Open pipeline</span>
                       <Icon name="next" size={16} />
                     </Link>
