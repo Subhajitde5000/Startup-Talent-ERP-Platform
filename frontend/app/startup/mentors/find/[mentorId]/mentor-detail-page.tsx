@@ -294,10 +294,11 @@ function MentorDetailInner({ mentorId }: { mentorId: string }) {
                   <button
                     type="button"
                     onClick={() => setSaved((s) => !s)}
+                    aria-pressed={saved}
                     className="fm-link"
                     style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 13 }}
                   >
-                    <Icon name="shortlist" size={14} />
+                    <Icon name="shortlist" size={14} fill={saved ? 'currentColor' : 'none'} />
                     {saved ? 'Saved' : 'Save mentor'}
                   </button>
                   <button
