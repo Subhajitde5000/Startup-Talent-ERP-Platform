@@ -21,10 +21,11 @@ function getInitials(name?: string): string {
 }
 
 export function Avatar({ name, src, size = 38, className = '' }: AvatarProps) {
+  const fontSize = Math.max(12, Math.round(size * 0.34));
   return (
     <span
       className={`fm-avatar ${className}`.trim()}
-      style={{ width: size, height: size }}
+      style={{ width: size, height: size, fontSize }}
       aria-label={name || 'User avatar'}
     >
       {src ? (
