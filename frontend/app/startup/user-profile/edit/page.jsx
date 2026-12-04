@@ -27,12 +27,11 @@ function initialsFrom(name) {
 }
 
 const PRESET_COLORS = [
-  { hex: '#1F3D33', name: 'Forest' },
-  { hex: '#0F1B2D', name: 'Ink' },
-  { hex: '#1E3A8A', name: 'Navy' },
-  { hex: '#7C2D12', name: 'Terracotta' },
-  { hex: '#4C1D95', name: 'Plum' },
-  { hex: '#831843', name: 'Berry' },
+  { hex: '#1F3D33', name: 'Deep forest' },
+  { hex: '#1F5C46', name: 'Forest' },
+  { hex: '#1D1B16', name: 'Ink' },
+  { hex: '#7A4B00', name: 'Amber' },
+  { hex: '#6B665B', name: 'Warm slate' },
 ];
 
 const inputStyle = {
