@@ -2,7 +2,7 @@
 
 Signed-in users report a user, an organization, a job or a mentoring-session review. Each report joins the active case about that subject, or opens a new one. Support staff work the queue: they triage, assign, escalate, dismiss single reports and resolve cases as dismissed or warned. Managers can also resolve by removing content or suspending. Every admin write is audited.
 
-Appeals and disputes are Step 15f. Content scans (Step 10) and fraud detections (15g) will open `content` and `fraud` cases later.
+Appeals and disputes (Step 15f) are in `APPEALS_DISPUTES.md`. A confirmed fraud detection (Step 15g, `TRUST_POLICIES.md`) opens or joins a `fraud` case (source `automated_flag`, not counted as a report). Content scans (Step 10) will open `content` cases later.
 
 ## API (12 operations)
 
@@ -20,7 +20,7 @@ Admin side (`/api/v1/admin`, admin token, admin host only):
 | GET | `/moderation/cases` | support+. Filters: `status`, `active_only`, `severity`, `priority`, `case_type`, `source`, `subject_type`, `assigned=me\|unassigned`, `assignee_id`, `sla=ok\|at_risk\|breached`. Also `q` (≤ 100 characters: subject label, or an exact case or subject id), `sort=created_desc\|sla_asc\|severity_desc`, `limit` / `offset`. |
 | POST | `/moderation/cases` | support+. Opens a staff case: `subject_type`, `subject_id`, `severity`, `reason`. |
 | GET | `/moderation/cases/{id}` | support+. Live subject state with a preview, the last 50 reports with each reporter, and the last 50 audit events of the case and its reports. |
-| PATCH | `/moderation/cases/{id}` | support+. Body: `priority`, `severity`, and/or `status` (one of `triaged`, `in_review`, `awaiting_info`), plus `reason`. Escalated cases need manager+. |
+| PATCH | `/moderation/cases/{id}` | support+. Body: `priority`, `severity`, `status` (one of `triaged`, `in_review`, `awaiting_info`) and/or `policy_id` (Step 15g; a trust policy id, `null` unlinks it, unknown is 422), plus `reason`. Escalated cases need manager+. |
 | POST | `/moderation/cases/{id}/assign` | `assignee_id` (or null) and an optional `reason`. Support+ may take an unassigned case or drop their own. Assigning someone else or taking over a colleague's case needs manager+. |
 | POST | `/moderation/cases/{id}/escalate` | support+ (`reason`) |
 | POST | `/moderation/cases/{id}/resolve` | Body: `action`, `reason`, optional `note`. `dismissed` / `warned`: support+ (manager+ if the case is escalated). `removed` / `suspended`: manager+. |
@@ -126,9 +126,9 @@ Seed data for the admin pages comes with phase B (frontend wiring); there is non
 
 ## Not in 15e
 
-- Appeals and disputes (15f).
+- Appeals and disputes: done in 15f (`APPEALS_DISPUTES.md`). The summary now also returns `pending_appeals` and `open_disputes`.
 - Step 10 content scans and `post` / `comment` / `message` targets.
-- `trust_policies` and policy links (15g).
+- `trust_policies` and policy links: done in 15g (`TRUST_POLICIES.md`); the case detail shows `policy`.
 - Warning notices and notifications.
 - An SLA scheduler (SLA state is worked out when read).
 - A "my reports" list for users.

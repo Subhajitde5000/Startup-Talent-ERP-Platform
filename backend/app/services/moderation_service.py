@@ -52,6 +52,7 @@ from app.core.exceptions import (
     validation_error,
 )
 from app.models.admin import AdminMember, AdminPermissionLevel
+from app.models.appeal import APPEAL_PENDING, DISPUTE_ACTIVE, Dispute, ModerationAppeal
 from app.models.audit import AuditAction, AuditEvent, AuditTargetType
 from app.models.job import Job, JobStatus
 from app.models.job_application import JobApplication
@@ -76,6 +77,7 @@ from app.models.moderation import (
     UserReport,
 )
 from app.models.organization import MemberStatus, Organization, OrganizationMember
+from app.models.policy import TrustPolicy
 from app.models.profile import CasePriority
 from app.models.session import MentoringSession
 from app.models.session_review import SessionReview
@@ -96,6 +98,7 @@ from app.schemas.moderation import (
     AdminReportPage,
     CaseAssign,
     CaseCreate,
+    CasePolicyRef,
     CaseResolve,
     CaseUpdate,
     ModerationPersonRef,
@@ -402,12 +405,24 @@ async def _active_case(
 
 
 async def _join_or_open_case(
-    db: AsyncSession, target: Target, severity: SeverityLevel, now: datetime
+    db: AsyncSession,
+    target: Target,
+    severity: SeverityLevel,
+    now: datetime,
+    *,
+    case_type: CaseType = CaseType.user_report,
+    source: CaseSource = CaseSource.user_report,
+    count_report: bool = True,
 ) -> ModerationCase:
+    """The active case of this type about the target, raised to
+    ``severity`` if higher, or a new one. 15g: confirmed fraud detections
+    use ``case_type=fraud``, ``source=automated_flag`` and do not count as
+    a report."""
     for _ in range(2):
-        existing = await _active_case(db, target.type, target.id, CaseType.user_report)
+        existing = await _active_case(db, target.type, target.id, case_type)
         if existing is not None:
-            existing.report_count += 1
+            if count_report:
+                existing.report_count += 1
             existing.severity = _higher(existing.severity, severity, SEVERITY_RANK)
             wanted = SEVERITY_PRIORITY[SeverityLevel(existing.severity)]
             if PRIORITY_RANK[wanted] > PRIORITY_RANK[existing.priority]:
@@ -420,13 +435,13 @@ async def _join_or_open_case(
         priority = SEVERITY_PRIORITY[severity]
         new_case = ModerationCase(
             id=uuid.uuid4(),
-            case_type=CaseType.user_report,
-            source=CaseSource.user_report,
+            case_type=case_type,
+            source=source,
             severity=severity,
             subject_type=target.type,
             subject_id=target.id,
             subject_label=target.label,
-            report_count=1,
+            report_count=1 if count_report else 0,
             status=CaseStatus.open,
             priority=priority,
             sla_due_at=_sla_due(priority, now),
@@ -665,6 +680,8 @@ async def summary(db: AsyncSession) -> AdminModerationSummary:
                     ModerationCase.status == CaseStatus.resolved,
                     ModerationCase.resolved_at >= week,
                 ),
+                count(ModerationAppeal, ModerationAppeal.status.in_(list(APPEAL_PENDING))),
+                count(Dispute, Dispute.status.in_(list(DISPUTE_ACTIVE))),
             )
         )
     ).one()
@@ -705,6 +722,8 @@ async def summary(db: AsyncSession) -> AdminModerationSummary:
         reports_last_24h=row[5],
         resolved_last_7_days=row[6],
         avg_resolution_hours_7d=round(sum(hours) / len(hours), 1) if hours else None,
+        pending_appeals=row[7],
+        open_disputes=row[8],
         by_status={s: int(by_status.get(s.value, 0)) for s in ACTIVE_STATUSES},
         by_severity={s: int(by_severity.get(s.value, 0)) for s in SeverityLevel},
     )
@@ -759,12 +778,19 @@ async def _subject_view(db: AsyncSession, c: ModerationCase) -> AdminCaseSubject
 
 async def _history(db: AsyncSession, c: ModerationCase) -> list[AdminCaseHistoryItem]:
     report_ids = select(UserReport.id).where(UserReport.case_id == c.id)
+    appeal_ids = select(ModerationAppeal.id).where(ModerationAppeal.original_case_id == c.id)
     events = list(
         (
             await db.execute(
                 select(AuditEvent)
                 .where(
                     or_(
+                        # 15f: the appeal of this decision (indexed target
+                        # lookup; audit_events.case_id has no index).
+                        and_(
+                            AuditEvent.target_type == AuditTargetType.moderation_appeal,
+                            AuditEvent.target_id.in_(appeal_ids),
+                        ),
                         and_(
                             AuditEvent.target_type == AuditTargetType.moderation_case,
                             AuditEvent.target_id == c.id,
@@ -780,6 +806,29 @@ async def _history(db: AsyncSession, c: ModerationCase) -> list[AdminCaseHistory
             )
         ).scalars()
     )
+    return await _history_items(db, events)
+
+
+async def target_history(
+    db: AsyncSession, target_type: AuditTargetType, target_id: uuid.UUID
+) -> list[AdminCaseHistoryItem]:
+    """Audit rows about one target, newest first (15f appeals, disputes)."""
+    events = list(
+        (
+            await db.execute(
+                select(AuditEvent)
+                .where(AuditEvent.target_type == target_type, AuditEvent.target_id == target_id)
+                .order_by(AuditEvent.id.desc())
+                .limit(HISTORY_PREVIEW)
+            )
+        ).scalars()
+    )
+    return await _history_items(db, events)
+
+
+async def _history_items(
+    db: AsyncSession, events: Sequence[AuditEvent]
+) -> list[AdminCaseHistoryItem]:
     people = await _people(db, {e.actor_id for e in events})
     return [
         AdminCaseHistoryItem(
@@ -834,7 +883,17 @@ async def _detail(db: AsyncSession, c: ModerationCase) -> AdminCaseDetail:
         ],
         reports_total=int(reports_total or 0),
         history=await _history(db, c),
+        policy=await _policy_ref(db, c.policy_id),
     )
+
+
+async def _policy_ref(db: AsyncSession, policy_id: uuid.UUID | None) -> CasePolicyRef | None:
+    if policy_id is None:
+        return None
+    policy = await db.get(TrustPolicy, policy_id)
+    if policy is None:
+        return None
+    return CasePolicyRef(id=policy.id, title=policy.title, version=policy.version)
 
 
 async def get_case(db: AsyncSession, case_id: uuid.UUID) -> AdminCaseDetail:
@@ -986,6 +1045,16 @@ async def update_case(
         before["status"] = c.status
         c.status = payload.status
         after["status"] = c.status
+    if "policy_id" in payload.model_fields_set and payload.policy_id != c.policy_id:
+        if payload.policy_id is not None and await db.get(TrustPolicy, payload.policy_id) is None:
+            message = "Unknown policy."
+            raise validation_error(
+                message,
+                details=[{"loc": ["body", "policy_id"], "msg": message, "type": "value_error"}],
+            )
+        before["policy_id"] = c.policy_id
+        c.policy_id = payload.policy_id
+        after["policy_id"] = c.policy_id
     if not after:
         raise conflict("Nothing would change.", INVALID_STATE)
     c.updated_at = _now()
@@ -1003,6 +1072,24 @@ async def update_case(
     return await _commit_detail(db, c)
 
 
+async def check_assignee(
+    db: AsyncSession, assignee_id: uuid.UUID, what: str, *, field: str = "assignee_id"
+) -> None:
+    """422 on ``field`` unless it is active support staff or above (shared
+    by 15e cases, 15f appeals and disputes, 15g policy owners)."""
+    member = await db.get(AdminMember, assignee_id)
+    if (
+        member is None
+        or member.revoked_at is not None
+        or not has_level(member, AdminPermissionLevel.support)
+    ):
+        message = f"{what} can only be assigned to active support staff or above."
+        raise validation_error(
+            message,
+            details=[{"loc": ["body", field], "msg": message, "type": "value_error"}],
+        )
+
+
 async def assign_case(
     db: AsyncSession, ctx: AdminContext, case_id: uuid.UUID, payload: CaseAssign
 ) -> AdminCaseDetail:
@@ -1018,17 +1105,7 @@ async def assign_case(
     if c.status == CaseStatus.escalated:
         _require_manager(ctx, "Escalated cases can only be changed by a manager.")
     if payload.assignee_id is not None:
-        member = await db.get(AdminMember, payload.assignee_id)
-        if (
-            member is None
-            or member.revoked_at is not None
-            or not has_level(member, AdminPermissionLevel.support)
-        ):
-            message = "Cases can only be assigned to active support staff or above."
-            raise validation_error(
-                message,
-                details=[{"loc": ["body", "assignee_id"], "msg": message, "type": "value_error"}],
-            )
+        await check_assignee(db, payload.assignee_id, "Cases")
     before = {"assigned_to": c.assigned_to}
     c.assigned_to = payload.assignee_id
     c.updated_at = _now()

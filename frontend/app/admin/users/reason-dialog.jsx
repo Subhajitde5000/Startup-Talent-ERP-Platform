@@ -60,6 +60,10 @@ export function apiFieldErrors(err) {
  * the caller is done. `choices` (optional) renders a select above the
  * reason, e.g. the target verification state. `messageLabel` (optional,
  * Step 15d) adds a second text box for a message the affected user sees.
+ * Step 15f/15g: `choiceField` / `messageField` name the API fields the
+ * select and the second box are sent as (e.g. `outcome`, `decision_note`),
+ * so a 422 on them lands under the right input; `choiceLabel`,
+ * `messageMaxLength` and `messageRequired` adjust the controls.
  */
 export default function ReasonDialog({
   title,
@@ -71,6 +75,11 @@ export default function ReasonDialog({
   initialChoice,
   messageLabel,
   messagePlaceholder,
+  choiceLabel = 'New state',
+  choiceField,
+  messageField = 'applicant_message',
+  messageMaxLength = 1000,
+  messageRequired = false,
   onSubmit,
   onClose,
 }) {
@@ -92,7 +101,8 @@ export default function ReasonDialog({
     } catch (err) {
       const fields = apiFieldErrors(err);
       setErrors(fields);
-      if (!fields.reason && !fields.confirm_email && !fields.state && !fields.verified && !fields.applicant_message) {
+      const known = ['reason', 'confirm_email', 'state', 'verified', messageField, choiceField].filter(Boolean);
+      if (!known.some((k) => fields[k])) {
         setFormError(err?.message || 'The action could not be completed.');
       }
       setSaving(false);
@@ -107,7 +117,7 @@ export default function ReasonDialog({
         {choices && (
           <div>
             <label htmlFor="reason-dialog-choice" className="text-[#A0A7B4] block text-[11px] mb-1">
-              New state
+              {choiceLabel}
             </label>
             <select
               id="reason-dialog-choice"
@@ -119,7 +129,7 @@ export default function ReasonDialog({
                 <option key={c.value} value={c.value}>{c.label}</option>
               ))}
             </select>
-            <FieldError>{errors.state || errors.verified}</FieldError>
+            <FieldError>{errors.state || errors.verified || (choiceField && errors[choiceField])}</FieldError>
           </div>
         )}
 
@@ -150,12 +160,13 @@ export default function ReasonDialog({
               value={message}
               onChange={(e) => setMessage(e.target.value)}
               rows={3}
-              maxLength={1000}
+              maxLength={messageMaxLength}
+              required={messageRequired}
               placeholder={messagePlaceholder}
-              aria-invalid={Boolean(errors.applicant_message)}
+              aria-invalid={Boolean(errors[messageField])}
               className="w-full rounded-lg border border-[#E5E1D8] bg-white p-2.5 text-xs text-[#0F1B2D] outline-none"
             />
-            <FieldError>{errors.applicant_message}</FieldError>
+            <FieldError>{errors[messageField]}</FieldError>
           </div>
         )}
 

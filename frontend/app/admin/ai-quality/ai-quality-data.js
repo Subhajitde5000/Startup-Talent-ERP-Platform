@@ -1,54 +1,61 @@
-export const initialAiReviews = [
-  {
-    id: 'AI-REV-901',
-    feature: 'Interview Feedback',
-    category: 'System Design Mock Evaluation',
-    source: 'Candidate Score Appeal',
-    requestedBy: 'Candidate (Blinded ID #C-4819)',
-    submittedDate: '2026-11-09',
-    slaDeadline: '3 days remaining',
-    status: 'Ready for Review',
-    rubricVersion: 'Rubric-SysDesign-v4.1',
-    aiScore: 68,
-    disputedDimension: 'Concurrency & Distributed Caching Explanation',
-  },
-  {
-    id: 'AI-REV-902',
-    feature: 'Readiness Score',
-    category: 'Startup Technical Audit Readiness',
-    source: 'Founder Escalation',
-    requestedBy: 'Founder (Blinded ID #F-1092)',
-    submittedDate: '2026-11-08',
-    slaDeadline: '2 days remaining',
-    status: 'In Review',
-    rubricVersion: 'Rubric-TechStack-v2.0',
-    aiScore: 74,
-    disputedDimension: 'Cloud Architecture & Multi-Tenant Isolation',
-  },
-  {
-    id: 'AI-REV-903',
-    feature: 'Resume Drafting AI',
-    category: 'Fact Consistency Flag',
-    source: 'Automated Fact-Checker Bot',
-    requestedBy: 'System QA Bot',
-    submittedDate: '2026-11-07',
-    slaDeadline: '1 day remaining',
-    status: 'Ready for Review',
-    rubricVersion: 'Rubric-ResumeFact-v1.8',
-    aiScore: 82,
-    disputedDimension: 'Unsubstantiated Revenue Growth Metric',
-  },
-];
+/**
+ * Labels for the AI quality pages (Step 15o). The records themselves come
+ * from /admin/ai-quality/*; the old demo rows now live in the dev seed
+ * (backend/scripts/seed_dev.py, seed_step15o).
+ */
 
-export const initialAiMetrics = {
-  reviewsWaiting: 8,
-  medianTimeToReview: '1.4 business days',
-  overturnRate30d: '14.2%',
-  openIncidents: 0,
+export const AI_FEATURES = {
+  practice_turn: 'Mock Interview Turns',
+  practice_score: 'Mock Interview Scoring',
+  resume_tailor: 'Resume Tailoring',
 };
 
-export const initialAiModels = [
-  { model: 'eval-interviews-pro-v3', surface: 'Mock Interview Scoring', provider: 'Platform Private In-House Model', lastAudited: '2026-10-25', status: 'Healthy' },
-  { model: 'resume-bullet-parser-v2', surface: 'Resume Builder & Tailoring', provider: 'Platform Private In-House Model', lastAudited: '2026-11-01', status: 'Healthy' },
-  { model: 'match-recommender-v4', surface: 'Job & Mentor Fit Scoring', provider: 'Platform Private In-House Model', lastAudited: '2026-10-30', status: 'Healthy' },
+export const AI_REVIEW_SOURCES = {
+  user_appeal: 'User Appeal',
+  escalation: 'Staff Escalation',
+  qa_sample: 'Quality Sample',
+};
+
+export const AI_REVIEW_STATUSES = {
+  open: 'Ready for Review',
+  in_review: 'In Review',
+  resolved: 'Resolved',
+  closed: 'Closed',
+};
+
+export const AI_DECISIONS = [
+  { value: 'confirm', label: 'Confirm the AI score' },
+  { value: 'overturn', label: 'Overturn the AI score' },
+  { value: 'recalibrate', label: 'Needs rubric recalibration' },
 ];
+
+export const AI_MODEL_STATUSES = [
+  { value: 'active', label: 'Healthy' },
+  { value: 'degraded', label: 'Degraded' },
+  { value: 'disabled', label: 'Disabled' },
+  { value: 'retired', label: 'Retired' },
+];
+
+export const featureLabel = (f) => AI_FEATURES[f] ?? f;
+export const sourceLabel = (s) => AI_REVIEW_SOURCES[s] ?? s;
+export const reviewStatusLabel = (s) => AI_REVIEW_STATUSES[s] ?? s;
+export const decisionLabel = (d) => AI_DECISIONS.find((x) => x.value === d)?.label ?? d;
+export const modelStatusLabel = (s) => AI_MODEL_STATUSES.find((x) => x.value === s)?.label ?? s;
+
+/** "2 days remaining" / "Overdue by 1 day" / "Resolved" for a review row. */
+export function slaText(review, now = Date.now()) {
+  if (review.status === 'resolved' || review.status === 'closed') return reviewStatusLabel(review.status);
+  const ms = new Date(review.sla_deadline).getTime() - now;
+  const days = Math.ceil(Math.abs(ms) / 86_400_000);
+  const unit = `${days} day${days === 1 ? '' : 's'}`;
+  if (ms < 0) return `Overdue by ${unit}`;
+  if (ms < 86_400_000) return 'Due today';
+  return `${unit} remaining`;
+}
+
+/** Median turnaround in hours, shown as hours or days. */
+export function turnaroundText(hours) {
+  if (hours === null || hours === undefined) return '—';
+  if (hours < 48) return `${Math.round(hours * 10) / 10} hours`;
+  return `${Math.round((hours / 24) * 10) / 10} days`;
+}

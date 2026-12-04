@@ -121,3 +121,7 @@ EMAIL_IN_USE = "EMAIL_IN_USE"
 # Step 15c user / organization management refusals (HTTP 409).
 ADMIN_ACCOUNT = "ADMIN_ACCOUNT"
 INVALID_STATE = "INVALID_STATE"
+# Step 15k: a notifiable incident cannot close before the regulator is told.
+NOTIFICATION_MISSING = "NOTIFICATION_MISSING"
+# Step 15l: a feature flag or platform limit key is already used.
+KEY_TAKEN = "KEY_TAKEN"

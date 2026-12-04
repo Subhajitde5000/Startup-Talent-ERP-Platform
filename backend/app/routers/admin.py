@@ -39,7 +39,8 @@ from app.schemas.admin import (
     RecoveryCodesRegenerateRequest,
     RecoveryCodesResponse,
 )
-from app.services import admin_auth_service, admin_staff_service
+from app.schemas.platform_config import AdminPreferencesRead, AdminPreferencesUpdate
+from app.services import admin_auth_service, admin_preferences_service, admin_staff_service
 from app.services.admin_auth_service import IssuedAdminSession
 from app.services.admin_staff_service import StaffStatus
 
@@ -241,6 +242,35 @@ async def regenerate_recovery_codes(
     payload: RecoveryCodesRegenerateRequest, ctx: CurrentAdmin, db: DB
 ) -> RecoveryCodesResponse:
     return await admin_staff_service.regenerate_recovery_codes(db, ctx, payload)
+
+
+@router.get(
+    "/me/preferences",
+    response_model=AdminPreferencesRead,
+    tags=["admin-me"],
+    summary="Your console preferences (Step 15l)",
+    description="Notification channels per category and display settings. The defaults "
+    "apply until you change something (`updated_at` is null until then).",
+    responses=_ADMIN_ERRORS,
+)
+async def get_preferences(ctx: CurrentAdmin, db: DB) -> AdminPreferencesRead:
+    return await admin_preferences_service.get_preferences(db, ctx)
+
+
+@router.patch(
+    "/me/preferences",
+    response_model=AdminPreferencesRead,
+    tags=["admin-me"],
+    summary="Change your console preferences (Step 15l)",
+    description="Send only what changes; notifications per category and channel. Security "
+    "and escalation alerts are always on (422 when turned off). Like PATCH /admin/me, no "
+    "reason is needed and a request that changes nothing writes nothing.",
+    responses={**_ADMIN_ERRORS, 422: {"description": "Validation error"}},
+)
+async def update_preferences(
+    payload: AdminPreferencesUpdate, ctx: CurrentAdmin, db: DB
+) -> AdminPreferencesRead:
+    return await admin_preferences_service.update_preferences(db, ctx, payload)
 
 
 # ----------------------------------------------------------------- staff

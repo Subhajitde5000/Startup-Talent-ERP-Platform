@@ -17,16 +17,36 @@ from app.core.logging import RequestIDMiddleware, configure_logging
 from app.db.session import engine
 from app.routers import (
     admin,
+    admin_ai_quality,
+    admin_appeals,
     admin_audit,
+    admin_compliance,
+    admin_compliance_ops,
+    admin_config,
+    admin_consents,
+    admin_content,
+    admin_data_requests,
+    admin_disputes,
+    admin_fraud,
+    admin_help,
+    admin_insights,
+    admin_integrations,
+    admin_matching,
     admin_moderation,
+    admin_opportunities,
+    admin_policies,
+    admin_support,
+    admin_system,
     admin_users,
     admin_verifications,
     agreement,
     analytics,
+    appeals,
     applicant_pipeline,
     auth,
     availability,
     commitment,
+    consents,
     dashboard,
     data_room,
     data_room_access,
@@ -37,6 +57,7 @@ from app.routers import (
     employer_hiring,
     files,
     funding_round,
+    help,
     hires,
     hiring_requests,
     interviews,
@@ -73,6 +94,7 @@ from app.routers import (
     skills,
     stage,
     startup_profile,
+    support,
     talent,
     talent_sourcing,
     task_comments,
@@ -161,6 +183,40 @@ def create_app() -> FastAPI:
     # Step 15e: moderation (admin) and user reports.
     app.include_router(admin_moderation.router, prefix=settings.API_V1_PREFIX)
     app.include_router(reports.router, prefix=settings.API_V1_PREFIX)
+    # Step 15f: appeals (admin + appellant side) and disputes (admin).
+    app.include_router(admin_appeals.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_disputes.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(appeals.router, prefix=settings.API_V1_PREFIX)
+    # Step 15g: trust policies, rules and blocklists (admin).
+    app.include_router(admin_policies.router, prefix=settings.API_V1_PREFIX)
+    # Step 15g: fraud detections and security alerts (admin).
+    app.include_router(admin_fraud.router, prefix=settings.API_V1_PREFIX)
+    # Step 15h: support tickets and help articles (admin, requester, public).
+    app.include_router(admin_support.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_help.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(support.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(help.router, prefix=settings.API_V1_PREFIX)
+    # Step 15i: data requests and consent notices (admin) and decisions (user).
+    app.include_router(admin_data_requests.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_consents.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(consents.router, prefix=settings.API_V1_PREFIX)
+    # Step 15j: compliance registers (processing records, vendors, DPIAs).
+    app.include_router(admin_compliance.router, prefix=settings.API_V1_PREFIX)
+    # Step 15k: compliance operations (incidents, legal holds, trainings, calendar).
+    app.include_router(admin_compliance_ops.router, prefix=settings.API_V1_PREFIX)
+    # Step 15l: platform configuration (feature flags, platform limits).
+    app.include_router(admin_config.router, prefix=settings.API_V1_PREFIX)
+    # Step 15m: integrations (providers, webhook endpoints) and system status.
+    app.include_router(admin_integrations.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_system.router, prefix=settings.API_V1_PREFIX)
+    # Step 15n
+    app.include_router(admin_opportunities.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_matching.router, prefix=settings.API_V1_PREFIX)
+    # Step 15o
+    app.include_router(admin_ai_quality.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_insights.router, prefix=settings.API_V1_PREFIX)
+    # Step 15p
+    app.include_router(admin_content.router, prefix=settings.API_V1_PREFIX)
     app.include_router(users.router, prefix=settings.API_V1_PREFIX)
     app.include_router(skills.router, prefix=settings.API_V1_PREFIX)
     app.include_router(organizations.router, prefix=settings.API_V1_PREFIX)

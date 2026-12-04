@@ -262,3 +262,93 @@ test('Step 15e moderation calls use the admin token, drop empty filters and send
   assert.equal(client.sessionStorage.data.size, 0);
   assert.ok(![...client.localStorage.data.values()].includes('admin-access'));
 });
+
+test('Steps 15k–15m: compliance operations, configuration, preferences, integrations and system use the admin token', async () => {
+  const requests = [];
+  const client = loadClient(async (url, options) => {
+    requests.push({ url, options });
+    if (url.endsWith('/admin/auth/mfa/verify')) return json(tokenBody('admin-access'));
+    return json({ items: [], total: 0, limit: 20, offset: 0 });
+  });
+  await client.api.admin.auth.verifyMfa({ challenge_token: 'chal', code: '123456' });
+  const at = () => requests[requests.length - 1];
+  const body = () => JSON.parse(at().options.body);
+
+  // Step 15k
+  await client.api.admin.compliance.overview();
+  assert.equal(at().url, '/api/v1/admin/compliance/overview');
+  await client.api.admin.compliance.listIncidents({ q: 'breach', status: undefined, clock_state: 'overdue', limit: 100 });
+  assert.equal(at().url, '/api/v1/admin/compliance/incidents?q=breach&clock_state=overdue&limit=100');
+  await client.api.admin.compliance.reportIncident({ reason: 'Found it', incident_type: 'other', severity: 'low', aware_at: '2026-11-28T10:00:00Z', summary: 'Lost laptop' });
+  assert.equal(at().options.method, 'POST');
+  assert.equal(body().incident_type, 'other');
+  await client.api.admin.compliance.listHolds({ status: 'active', limit: 100 });
+  assert.equal(at().url, '/api/v1/admin/compliance/legal-holds?status=active&limit=100');
+  await client.api.admin.compliance.placeHold({ reason: 'Court order', scope: 'Account', target_type: 'other', target_id: null, hold_reason: 'Litigation', requested_by: 'court' });
+  assert.equal(at().url, '/api/v1/admin/compliance/legal-holds');
+  assert.deepEqual(body(), { reason: 'Court order', scope: 'Account', target_type: 'other', target_id: null, hold_reason: 'Litigation', requested_by: 'court' });
+  await client.api.admin.compliance.releaseHold('h1', 'Case closed');
+  assert.equal(at().url, '/api/v1/admin/compliance/legal-holds/h1/release');
+  assert.deepEqual(body(), { reason: 'Case closed' });
+  await client.api.admin.compliance.listTrainings({ below_target: true });
+  assert.equal(at().url, '/api/v1/admin/compliance/trainings?below_target=true');
+  await client.api.admin.compliance.listCalendar({ status: 'upcoming', overdue: false });
+  assert.equal(at().url, '/api/v1/admin/compliance/calendar?status=upcoming&overdue=false');
+  await client.api.admin.compliance.updateCalendarItem('c1', { reason: 'Filed', status: 'done' });
+  assert.equal(at().url, '/api/v1/admin/compliance/calendar/c1');
+  assert.equal(at().options.method, 'PATCH');
+
+  // Step 15l
+  await client.api.admin.config.listFlags({ status: 'staged', limit: 100 });
+  assert.equal(at().url, '/api/v1/admin/config/flags?status=staged&limit=100');
+  await client.api.admin.config.createFlag({ reason: 'New flag', key: 'new-flag', name: 'New flag', owner_team: 'ai_quality', status: 'staged', rollout_pct: 25, environments: ['production'] });
+  assert.equal(at().options.method, 'POST');
+  assert.equal(body().owner_team, 'ai_quality');
+  await client.api.admin.config.updateFlag('f1', { reason: 'Switch off', status: 'off' });
+  assert.equal(at().url, '/api/v1/admin/config/flags/f1');
+  assert.deepEqual(body(), { reason: 'Switch off', status: 'off' });
+  await client.api.admin.config.listLimits({ scope: 'global' });
+  assert.equal(at().url, '/api/v1/admin/config/limits?scope=global');
+  await client.api.admin.config.updateLimit('l1', { reason: 'Raise it', value_num: '2000' });
+  assert.equal(at().url, '/api/v1/admin/config/limits/l1');
+  assert.deepEqual(body(), { reason: 'Raise it', value_num: '2000' });
+  await client.api.admin.preferences();
+  assert.equal(at().url, '/api/v1/admin/me/preferences');
+  await client.api.admin.updatePreferences({ high_contrast: true, notifications: { approvals: { in_app: false } } });
+  assert.equal(at().options.method, 'PATCH');
+  assert.deepEqual(body(), { high_contrast: true, notifications: { approvals: { in_app: false } } });
+
+  // Step 15m
+  await client.api.admin.integrations.listProviders({ rotation_state: 'overdue', category: undefined });
+  assert.equal(at().url, '/api/v1/admin/integrations/providers?rotation_state=overdue');
+  await client.api.admin.integrations.listWebhooks({ provider_id: 'p1', limit: 100 });
+  assert.equal(at().url, '/api/v1/admin/integrations/webhooks?provider_id=p1&limit=100');
+  await client.api.admin.system.summary();
+  assert.equal(at().url, '/api/v1/admin/system/summary');
+  await client.api.admin.system.listServices({ tier: 1 });
+  assert.equal(at().url, '/api/v1/admin/system/services?tier=1');
+  await client.api.admin.system.recordHealth('s1', { reason: 'Probe', status: 'degraded' });
+  assert.equal(at().url, '/api/v1/admin/system/services/s1/health');
+  await client.api.admin.system.listIncidents({ open: true, limit: 100 });
+  assert.equal(at().url, '/api/v1/admin/system/incidents?open=true&limit=100');
+  await client.api.admin.system.listAlerts({ state: 'firing' });
+  assert.equal(at().url, '/api/v1/admin/system/alerts?state=firing');
+  await client.api.admin.system.updateAlert('a1', { reason: 'Seen', state: 'acknowledged' });
+  assert.equal(at().url, '/api/v1/admin/system/alerts/a1');
+  assert.equal(at().options.method, 'PATCH');
+
+  assert.ok(requests.slice(1).every(r => authOf(r.options) === 'Bearer admin-access'));
+  assert.equal(client.sessionStorage.data.size, 0);
+  assert.equal(client.localStorage.data.size, 0);
+});
+
+test('Step 15l: a 409 KEY_TAKEN and a 422 on a field surface with code and details', async () => {
+  let call = 0;
+  const client = loadClient(async () => {
+    call += 1;
+    if (call === 1) return json({ error: { code: 'KEY_TAKEN', message: 'This key is already used.' } }, 409);
+    return json({ error: { code: 'VALIDATION_ERROR', message: 'Invalid', details: [{ loc: ['body', 'target_id'], msg: 'No such user.' }] } }, 422);
+  });
+  await assert.rejects(client.api.admin.config.createFlag({ reason: 'x', key: 'k1', name: 'K', owner_team: 'data' }), (err) => err.status === 409 && err.code === 'KEY_TAKEN');
+  await assert.rejects(client.api.admin.compliance.placeHold({ reason: 'x' }), (err) => err.status === 422 && err.details[0].loc[1] === 'target_id');
+});

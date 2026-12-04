@@ -124,6 +124,33 @@ class Settings(BaseSettings):
     # Step 15e reports (see MODERATION.md).
     REPORT_SUBMIT_LIMIT: int = Field(default=10, ge=1)
     REPORT_SUBMIT_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    # Step 15f appeals (see APPEALS_DISPUTES.md): appeals per user per window,
+    # and how long after a decision it can still be appealed.
+    APPEAL_SUBMIT_LIMIT: int = Field(default=5, ge=1)
+    APPEAL_SUBMIT_WINDOW_SECONDS: int = Field(default=86400, ge=1)
+    APPEAL_WINDOW_DAYS: int = Field(default=30, ge=1)
+    # Step 15g: POST /admin/policies/evaluate per admin per window.
+    POLICY_EVALUATE_LIMIT: int = Field(default=30, ge=1)
+    POLICY_EVALUATE_WINDOW_SECONDS: int = Field(default=60, ge=1)
+    # Step 15h support tickets (see SUPPORT_HELP.md): new tickets and replies
+    # per user per window, open tickets one user may hold, and the
+    # first-response target per priority.
+    SUPPORT_TICKET_LIMIT: int = Field(default=5, ge=1)
+    SUPPORT_TICKET_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    SUPPORT_REPLY_LIMIT: int = Field(default=30, ge=1)
+    SUPPORT_REPLY_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    SUPPORT_MAX_OPEN_TICKETS: int = Field(default=10, ge=1, le=100)
+    SUPPORT_SLA_URGENT_HOURS: int = Field(default=2, ge=1, le=720)
+    SUPPORT_SLA_HIGH_HOURS: int = Field(default=4, ge=1, le=720)
+    SUPPORT_SLA_NORMAL_HOURS: int = Field(default=24, ge=1, le=720)
+    SUPPORT_SLA_LOW_HOURS: int = Field(default=72, ge=1, le=720)
+    # Step 15i: consent decisions (POST /consents/{id}) per user per window.
+    CONSENT_CHANGE_LIMIT: int = Field(default=30, ge=1)
+    CONSENT_CHANGE_WINDOW_SECONDS: int = Field(default=3600, ge=1)
+    # Step 15q: GET /admin/analytics per admin per window (it runs about 40
+    # count queries, so a stuck refresh loop must not hammer the database).
+    ADMIN_ANALYTICS_LIMIT: int = Field(default=30, ge=1)
+    ADMIN_ANALYTICS_WINDOW_SECONDS: int = Field(default=60, ge=1)
 
     # Proxies whose X-Forwarded-For / X-Forwarded-Host we believe (IPs or
     # CIDRs). Anyone else's forwarded headers are ignored, so a client cannot

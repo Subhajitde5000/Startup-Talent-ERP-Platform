@@ -1,185 +1,109 @@
-export const initialTemplates = [
-  {
-    id: 'TPL-2026-00109',
-    type: 'templates',
-    category: 'Offer Letters',
-    title: 'Standard Executive Founder Offer Letter with Vesting Schedule',
-    audience: 'Startups & Employers',
-    status: 'published',
-    version: 'v3.1',
-    owner: 'Talent Acquisition Team',
-    lastUpdated: '28 Oct 2026',
-    views: '640',
-    feedbackScore: '96%',
-    description: 'Bespoke executive appointment contract featuring customizable cliff periods, accelerated single/double trigger vesting terms, and IP assignment clauses.',
-    contentBody: `### EXECUTIVE FOUNDER APPOINTMENT & OFFER AGREEMENT
+/**
+ * Labels and form helpers for content items (Step 15p): templates,
+ * announcements and rubrics from /admin/content. Shared by /admin/templates*
+ * and /admin/content. The old demo templates now live in the dev seed
+ * (backend/scripts/seed_dev.py, seed_step15p).
+ */
 
-**PARTIES**: This agreement is entered into as of {{EFFECTIVE_DATE}} by and between {{COMPANY_NAME}}, a registered entity under the Companies Act ("Company"), and {{CANDIDATE_NAME}} ("Executive").
-
-1. **APPOINTMENT & POSITION**
-   The Executive is appointed to the role of **{{ROLE_TITLE}}**, reporting directly to the Board of Directors / Chief Executive Officer.
-
-2. **COMPENSATION & EQUITY VESTING**
-   - **Base Salary**: ₹{{ANNUAL_CTC}} per annum, disbursed in equal monthly instalments subject to statutory tax deductions.
-   - **Equity Grant**: {{EQUITY_PERCENTAGE}}% of common equity pool subject to standard 4-year vesting schedule with a 1-year cliff.
-   - **Acceleration**: Accelerated double-trigger clause in case of bona-fide platform acquisition.
-
-3. **CONFIDENTIALITY & INTELLECTUAL PROPERTY**
-   All inventions, designs, platform source codes, and documentation produced during the tenure shall irrevocably vest with {{COMPANY_NAME}}.
-
-4. **GOVERNING LAW**
-   This agreement is governed by the laws of India and subject to arbitration in Bangalore/Mumbai jurisdiction.`,
-    tags: ['Executive', 'ESOP', 'Founder Stage', 'Offer Letter'],
-  },
-  {
-    id: 'TPL-2026-00110',
-    type: 'templates',
-    category: 'Employment Contracts',
-    title: 'Full-Stack Senior Software Engineer Employment Contract',
-    audience: 'Startups & Employers',
-    status: 'published',
-    version: 'v2.8',
-    owner: 'Engineering HR Panel',
-    lastUpdated: '02 Nov 2026',
-    views: '1,280',
-    feedbackScore: '98%',
-    description: 'Comprehensive employment agreement for core technology contributors with remote work stipulations, open-source policy compliance, and data security mandates.',
-    contentBody: `### FULL-STACK SENIOR SOFTWARE ENGINEER EMPLOYMENT CONTRACT
-
-**DATE OF JOINING**: {{JOINING_DATE}}
-**REPORTING MANAGER**: VP of Engineering / Tech Lead
-
-1. **DUTIES & RESPONSIBILITIES**
-   The Employee shall contribute to platform architecture, microservices engineering, and AI system integration at {{COMPANY_NAME}}.
-
-2. **REMOTE WORK & EQUIPMENT**
-   A standard remote equipment stipend of ₹{{STIPEND_AMOUNT}} is allocated for verified workstation ergonomics and high-speed broadband.
-
-3. **INFORMATION SECURITY & COMPLIANCE**
-   Employee agrees to abide by ISO/IEC 27001 guidelines, DPDP statutory standards, and zero-leak platform data storage constraints.`,
-    tags: ['Tech Hiring', 'Full-Stack', 'Engineering', 'Employment'],
-  },
-  {
-    id: 'TPL-2026-00111',
-    type: 'templates',
-    category: 'Consulting & Advisory',
-    title: 'Startup Advisory Board Member FAST Agreement',
-    audience: 'Startups & Investors',
-    status: 'published',
-    version: 'v1.4',
-    owner: 'Legal & Venture Council',
-    lastUpdated: '15 Oct 2026',
-    views: '495',
-    feedbackScore: '95%',
-    description: 'Founder Advisor Standard Template (FAST) with customizable strategic advisory commitment tiers, quarterly meeting cadence, and stock option grants.',
-    contentBody: `### FOUNDER ADVISOR STANDARD TEMPLATE (FAST)
-
-This Advisory Agreement is dated {{AGREEMENT_DATE}} between {{COMPANY_NAME}} and {{ADVISOR_NAME}} ("Advisor").
-
-1. **ADVISORY SERVICES**
-   Advisor agrees to provide strategic mentoring in product growth, institutional fundraising, and market penetration, dedicating approximately {{HOURS_PER_MONTH}} hours per month.
-
-2. **ADVISOR EQUITY COMPENSATION**
-   In consideration of advisory services, Advisor shall receive {{ADVISOR_EQUITY}}% stock options vesting monthly over a 24-month horizon.`,
-    tags: ['Advisory', 'FAST', 'Venture', 'Mentorship'],
-  },
-  {
-    id: 'TPL-2026-00112',
-    type: 'templates',
-    category: 'Internship & Trainee',
-    title: 'Engineering & Product Design Internship Agreement',
-    audience: 'Job Seekers & Startups',
-    status: 'published',
-    version: 'v4.0',
-    owner: 'Talent Acquisition Team',
-    lastUpdated: '25 Oct 2026',
-    views: '820',
-    feedbackScore: '93%',
-    description: 'Standardized 3 to 6-month stipend-backed internship agreement featuring clear conversion milestones, mentor pairing, and NDA protections.',
-    contentBody: `### INTERNSHIP & APPRENTICESHIP OFFER LETTER
-
-Dear {{INTERN_NAME}},
-
-{{COMPANY_NAME}} is pleased to offer you the position of **{{INTERN_ROLE}} Intern** for a term of {{DURATION_MONTHS}} months.
-
-- **Stipend**: ₹{{MONTHLY_STIPEND}} per month (all-inclusive).
-- **Mentorship**: Direct pairing with Lead Product Architect.
-- **PPO Evaluation**: Performance assessment at {{PPO_REVIEW_WEEK}} weeks for full-time conversion consideration.`,
-    tags: ['Internship', 'PPO', 'Campus', 'Junior Talent'],
-  },
-  {
-    id: 'TPL-2026-00113',
-    type: 'templates',
-    category: 'Confidentiality & NDA',
-    title: 'Mutual Non-Disclosure & Intellectual Property Assignment Agreement',
-    audience: 'All Roles',
-    status: 'published',
-    version: 'v5.2',
-    owner: 'Compliance & Legal Quorum',
-    lastUpdated: '18 Oct 2026',
-    views: '2,410',
-    feedbackScore: '99%',
-    description: 'Bilateral confidentiality agreement safeguarding proprietary codebase, pre-market startup pitch decks, investor cap tables, and prospective hiring pipelines.',
-    contentBody: `### BILATERAL NON-DISCLOSURE AGREEMENT (NDA)
-
-This Non-Disclosure Agreement is executed between {{PARTY_A}} and {{PARTY_B}}.
-
-1. **CONFIDENTIAL INFORMATION**
-   Includes all technical data, trade secrets, prototype designs, customer lists, and financial forecasts shared under code names.
-
-2. **OBLIGATIONS OF RECEIVING PARTY**
-   Receiving party shall maintain strict confidentiality using the same standard of care used for its own proprietary records, but not less than reasonable care.`,
-    tags: ['NDA', 'Confidentiality', 'IP', 'Legal Standard'],
-  },
-  {
-    id: 'TPL-2026-00114',
-    type: 'templates',
-    category: 'Contractor & Freelance',
-    title: 'Independent Contractor Services Statement of Work (SOW)',
-    audience: 'Startups & Employers',
-    status: 'draft',
-    version: 'v1.1',
-    owner: 'Operations Team',
-    lastUpdated: '05 Nov 2026',
-    views: '310',
-    feedbackScore: '91%',
-    description: 'Standard freelance engagement schedule with milestone-driven disbursement, deliverable inspection windows, and tax compliance representations.',
-    contentBody: `### STATEMENT OF WORK (SOW) - INDEPENDENT CONTRACTOR
-
-**CONTRACTOR**: {{CONTRACTOR_NAME}}
-**PROJECT / SOW REF**: {{SOW_NUMBER}}
-
-1. **MILESTONE DELIVERABLES & FEES**
-   - Milestone 1: Design Specification Approval - ₹{{M1_AMOUNT}}
-   - Milestone 2: Code Integration & Test Coverage > 85% - ₹{{M2_AMOUNT}}
-   - Milestone 3: Production Release & Acceptance - ₹{{M3_AMOUNT}}
-
-2. **WARRANTY & DEFECT REMEDIATION**
-   Contractor provides a 30-day bug warranty post-deployment.`,
-    tags: ['Freelance', 'SOW', 'Contractor', 'Milestones'],
-  },
+export const CONTENT_TYPES = [
+  { value: 'template', label: 'Template', prefix: 'TPL' },
+  { value: 'announcement', label: 'System Announcement', prefix: 'ANN' },
+  { value: 'rubric', label: 'AI Evaluation Rubric', prefix: 'RUB' },
 ];
 
 export const TEMPLATE_CATEGORIES = [
-  'Offer Letters',
-  'Employment Contracts',
-  'Consulting & Advisory',
-  'Internship & Trainee',
-  'Confidentiality & NDA',
-  'Contractor & Freelance',
+  { value: 'offer_letters', label: 'Offer Letters' },
+  { value: 'employment_contracts', label: 'Employment Contracts' },
+  { value: 'consulting_advisory', label: 'Consulting & Advisory' },
+  { value: 'internship_trainee', label: 'Internship & Trainee' },
+  { value: 'confidentiality_nda', label: 'Confidentiality & NDA' },
+  { value: 'contractor_freelance', label: 'Contractor & Freelance' },
 ];
 
 export const TEMPLATE_STATUSES = [
-  'published',
-  'draft',
-  'under_review',
-  'archived',
+  { value: 'draft', label: 'Draft' },
+  { value: 'under_review', label: 'Under Review' },
+  { value: 'published', label: 'Published' },
+  { value: 'archived', label: 'Archived' },
 ];
 
 export const TEMPLATE_AUDIENCES = [
-  'Startups & Employers',
-  'All Roles',
-  'Startups & Investors',
-  'Job Seekers & Startups',
-  'Job Seekers & Mentors',
+  { value: 'startup', label: 'Startups' },
+  { value: 'employer', label: 'Employers' },
+  { value: 'investor', label: 'Investors' },
+  { value: 'jobseeker', label: 'Job Seekers' },
+  { value: 'mentor', label: 'Mentors' },
 ];
+
+/** Allowed status moves (mirrors content_service._MOVES). */
+export const CONTENT_MOVES = {
+  draft: ['under_review', 'published', 'archived'],
+  under_review: ['draft', 'published', 'archived'],
+  published: ['under_review', 'archived'],
+  archived: [],
+};
+/** Statuses only managers may set (content.publish). */
+export const CONTENT_MANAGER_STATUSES = ['published', 'archived'];
+
+const find = (list, v) => list.find((x) => x.value === v)?.label;
+export const contentTypeLabel = (t) => find(CONTENT_TYPES, t) ?? t;
+export const categoryLabel = (c) => (c ? find(TEMPLATE_CATEGORIES, c) ?? c : '—');
+export const contentStatusLabel = (s) => find(TEMPLATE_STATUSES, s) ?? s;
+export function audiencesLabel(list) {
+  if (!list?.length) return '—';
+  if (list.length === TEMPLATE_AUDIENCES.length) return 'All Roles';
+  return list.map((a) => find(TEMPLATE_AUDIENCES, a) ?? a).join(' & ');
+}
+
+/** Status options for the editor: the current one plus allowed moves, manager-only ones only for managers. */
+export function contentStatusChoices(current, isManager) {
+  const values = current ? [current, ...CONTENT_MOVES[current]] : ['draft', 'under_review'];
+  return TEMPLATE_STATUSES.filter(
+    (s) => values.includes(s.value) && (isManager || s.value === current || !CONTENT_MANAGER_STATUSES.includes(s.value)),
+  );
+}
+
+/** Metadata form state from an item (or blank for a new one of `type`). */
+export function formFromItem(item, type = 'template') {
+  return {
+    content_type: item?.content_type ?? type,
+    title: item?.title ?? '',
+    description: item?.description ?? '',
+    category: item?.category ?? (type === 'template' ? 'offer_letters' : ''),
+    audiences: item?.audiences ?? ['startup', 'employer'],
+    tags: (item?.tags ?? []).join(', '),
+    owner_id: item?.owner?.id ?? '',
+    status: item?.status ?? 'draft',
+  };
+}
+
+export const tagList = (text) =>
+  text
+    .split(',')
+    .map((t) => t.trim())
+    .filter(Boolean);
+
+/** PATCH body fields that differ from the item (no reason). */
+export function changedItemFields(form, item) {
+  const out = {};
+  if (form.title.trim() !== item.title) out.title = form.title.trim();
+  if ((form.description.trim() || null) !== (item.description || null)) out.description = form.description.trim() || null;
+  if (item.content_type === 'template' && form.category !== item.category) out.category = form.category;
+  const sameList = (a, b) => a.length === b.length && a.every((x) => b.includes(x));
+  if (!sameList(form.audiences, item.audiences)) out.audiences = form.audiences;
+  const tags = tagList(form.tags);
+  if (tags.join('\u0000') !== item.tags.join('\u0000')) out.tags = tags;
+  if (form.owner_id && form.owner_id !== (item.owner?.id ?? '')) out.owner_id = form.owner_id;
+  if (form.status !== item.status) out.status = form.status;
+  return out;
+}
+
+/** API field paths ("tags.0") mapped to form fields. */
+export function itemErrorsByField(fields) {
+  const out = {};
+  for (const [key, msg] of Object.entries(fields)) {
+    const top = key.split('.')[0];
+    if (!out[top]) out[top] = msg;
+  }
+  return out;
+}

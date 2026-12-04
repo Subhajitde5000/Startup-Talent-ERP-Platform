@@ -134,8 +134,27 @@ async def test_me_shows_level_permissions_and_current_session(
         "admin.profile.manage_own",
         "verifications.summary",
         "moderation.summary",
+        # Step 15h, 15i, 15j
+        "help.read",
+        "consent.read",
+        "compliance.read",
+        # Step 15l, 15m
+        "config.read",
+        "integrations.read",
+        "system.read",
+        # Step 15n
+        "opportunities.read",
+        "matching.read",
+        # Step 15o
+        "ai_quality.read",
+        # Step 15p
+        "content.read",
+        # Step 15q
+        "dashboard.read",
+        "analytics.read",
+        "notifications.read",
     }
-    # Step 15c (+ 15d, 15e)
+    # Step 15c (+ 15d, 15e, 15f, 15g)
     assert keys["support"] == keys["analyst"] | {
         "users.read",
         "users.manage",
@@ -143,12 +162,55 @@ async def test_me_shows_level_permissions_and_current_session(
         "verifications.review",
         "moderation.read",
         "moderation.triage",
+        # Step 15f
+        "appeals.read",
+        "appeals.manage",
+        "disputes.manage",
+        # Step 15g
+        "policies.read",
+        "fraud.review",
+        "security_alerts.read",
+        # Step 15h, 15i
+        "support.work",
+        "data_requests.manage",
+        # Step 15k
+        "compliance.incidents.report",
+        # Step 15m
+        "system.operate",
+        # Step 15n
+        "opportunities.edit",
+        # Step 15o
+        "ai_quality.open",
+        # Step 15p
+        "content.edit",
     }
     assert keys["manager"] == keys["support"] | {
         "users.verify",
         "orgs.manage",
         "verifications.decide",
         "moderation.enforce",
+        "appeals.decide",
+        "disputes.resolve",
+        "policies.manage",
+        "security_alerts.manage",
+        # Step 15h, 15i, 15j
+        "help.manage",
+        "support.assign",
+        "data_requests.decide",
+        "consent.manage",
+        "compliance.manage",
+        # Step 15l, 15m
+        "flags.manage",
+        "integrations.manage",
+        "system.manage",
+        # Step 15n
+        "opportunities.publish",
+        "matching.manage",
+        # Step 15o
+        "ai_quality.review",
+        "ai_quality.models.manage",
+        # Step 15p
+        "content.publish",
         "admin.profile.manage_own",
         "admin.staff.read",
         "readiness.review",
@@ -162,6 +224,8 @@ async def test_me_shows_level_permissions_and_current_session(
         "audit.export.decide",
         "audit.integrity.full",
         "users.delete",
+        # Step 15l
+        "limits.manage",
     }
 
 

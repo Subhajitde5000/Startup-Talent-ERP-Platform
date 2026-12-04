@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import get_settings
 from app.core.exceptions import conflict
 from app.models.profile import (
+    RIGHTS_REQUEST_TYPES,
     CasePriority,
     DataRequest,
     DataRequestStatus,
@@ -137,11 +138,15 @@ async def get_readiness(db: AsyncSession, user: User) -> ReadinessRead:
 async def create_delete_request(db: AsyncSession, user: User) -> DeleteRequestRead:
     """Record a self-service erasure request (DPDP data_requests, item 9).
 
-    One open request per user; fulfilment/assignment arrive with Step 15.
+    One open request per user; staff work it from the Step 15i queue.
+    Step 15i: only the subject's own rights requests count. Requests from an
+    authority about this user (police, regulator, court) are never shown to
+    them or counted here, so this endpoint cannot reveal that one exists.
     """
     result = await db.execute(
         select(DataRequest.id).where(
             DataRequest.data_subject_id == user.id,
+            DataRequest.request_type.in_(RIGHTS_REQUEST_TYPES),
             DataRequest.status.in_(_OPEN_REQUEST_STATUSES),
         )
     )
@@ -176,10 +181,16 @@ async def create_delete_request(db: AsyncSession, user: User) -> DeleteRequestRe
 
 
 async def get_delete_request(db: AsyncSession, user: User) -> DeleteRequestRead | None:
-    """Latest data request for the authenticated user (404-free: null when none)."""
+    """Latest data request for the authenticated user (404-free: null when none).
+
+    Step 15i: rights requests only; authority requests stay invisible.
+    """
     result = await db.execute(
         select(DataRequest)
-        .where(DataRequest.data_subject_id == user.id)
+        .where(
+            DataRequest.data_subject_id == user.id,
+            DataRequest.request_type.in_(RIGHTS_REQUEST_TYPES),
+        )
         .order_by(DataRequest.received_at.desc())
         .limit(1)
     )

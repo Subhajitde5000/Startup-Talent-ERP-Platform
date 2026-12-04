@@ -433,52 +433,52 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 - [x] B: /admin/moderation, /admin/moderation/[caseId], /admin/reports wired; demo data removed, sample cases and reports in the dev seed. Appeals Pending and Auto-Mitigation show "—" and the appeals/disputes/fraud tabs show empty states until 15f/15g; the employer-trust "Report an Issue" modal and the sidebar badges stay on demo data
 
 ### 15f Appeals and disputes
-- [ ] A: User appeals of moderation decisions, disputes between parties
-- [ ] B: /admin/appeals, /admin/disputes, appeal part of /employer/trust wired; demo data removed
+- [x] A: User appeals of moderation decisions, disputes between parties. Disputes are recorded by admin staff only, and no money moves (no escrow). See `backend/APPEALS_DISPUTES.md`
+- [x] B: /admin/appeals, /admin/disputes, appeal part of /employer/trust wired; demo data removed, sample appeals and disputes in the dev seed. /employer/trust shows real decisions, the appeal form and the active-disputes count; the appeal SLA shows "—" and the old escrow figures are gone (no escrow). The appeals/disputes parts of /admin/moderation are live; the report modal and the other /employer/trust cards stay on demo data
 
 ### 15g Trust policies and fraud
-- [ ] A: Policies, rules, blocklists, fraud detections, security alerts
-- [ ] B: /admin/policies, /admin/fraud wired; demo data removed
+- [x] A: Policies, rules, blocklists, fraud detections, security alerts. Only keyword and blocklist rules run, through the admin `evaluate` test; nothing is enforced yet. Fraud detections have a review queue but no detector yet; security alerts come from refresh-token reuse. See `backend/TRUST_POLICIES.md`
+- [x] B: /admin/policies, /admin/fraud wired, plus the alerts parts of /admin/audit; demo data removed, sample policies, rules, blocklists and detections in the dev seed. Rule hit counts, precision and fraud KPIs without a source are not shown; the fraud tab of /admin/moderation is live. Sidebar badges and the profile alerts tile stay on demo data
 
 ### 15h Support and help centre
-- [ ] A: Help articles, ticket categories, tickets and replies; user-facing ticket creation
-- [ ] B: /admin/support, /admin/support/[ticketId], /admin/help, /help wired; demo data removed
+- [x] A: Help articles (public and internal runbooks), ticket categories (bootstrap script), tickets and replies with first-response SLA and claim-next; user-facing ticket creation. No attachments or notifications. See `backend/SUPPORT_HELP.md`
+- [x] B: /admin/support, /admin/support/[ticketId], /admin/help, /help (with /help/tickets and /help/tickets/[ticketId]) wired; demo data removed, sample articles and tickets in the dev seed. Added `GET /admin/support/categories` and `counts.by_topic` on the admin article list. CSAT is not shown (not built), macros only fill the reply box, `help-data.js` keeps only the static topic list and quick links. /help sits in the job seeker shell, so only job seekers can open it. Sidebar badges stay on demo data
 
 ### 15i Data requests and consent
-- [ ] A: Access, correction and erasure requests with deadlines; consent records
-- [ ] B: /admin/data-requests, /admin/data-requests/[id] wired; demo data removed
+- [x] A: Rights and authority data requests with deadlines, record inventory and close; consent notices (versioned) and user consent decisions (append-only). Closing records the decision only; nothing is exported or erased. See `backend/DATA_REQUESTS_CONSENT.md`
+- [x] B: /admin/data-requests, /admin/data-requests/[id] wired; demo data removed, sample rights and authority requests in the dev seed. References are `DSR-` plus the first 8 characters of the id. "Close as fulfilled / rejected" (manager) replaces the export sign-off; export, receipt and hash panels are gone (nothing is exported)
 
 ### 15j Compliance records
-- [ ] A: Records of processing, vendors, DPIA assessments
-- [ ] B: /admin/compliance (records tabs), /admin/compliance/[id] wired; demo data removed
+- [x] A: Records of processing, vendors (terms expiry), DPIA assessments (decided by a manager other than the author). No reminders. See `backend/COMPLIANCE_RECORDS.md`
+- [x] B: /admin/compliance processing records, vendors, DPIAs and consent notices tabs, and /admin/compliance/[id]?kind=processing|vendor|dpia wired; their demo rows removed and moved to the dev seed. The summary strip is hidden until 15k; the overview, retention, incidents, legal holds, policies, reports and calendar tabs and the area dossier (links without `kind`) stay on demo data for 15k
 
 ### 15k Compliance operations
-- [ ] A: Incidents, legal holds, trainings, calendar, compliance reports
-- [ ] B: /admin/compliance (operations tabs) wired; demo data removed
+- [x] A: Incidents (72-hour regulator clock), legal holds (placed and released, records only), trainings, calendar, overview counts. `compliance_reports` deferred (no report generator). See `backend/COMPLIANCE_OPERATIONS.md`
+- [x] B: /admin/compliance (summary strip, incidents, legal holds with "Place new legal hold", policies & training, calendar) and the incident detail wired; demo data removed, sample incidents, holds, trainings and calendar items in the dev seed. Placing a hold needs manager; analyst and support see the registers read-only. Posture, retention and the area dossier (links without `kind`) show empty states (no backing data). `compliance-data.js` keeps only the tab lists
 
 ### 15l Platform configuration
-- [ ] A: Feature flags, platform limits, settings
-- [ ] B: /admin/config, /admin/config/new, /admin/settings wired; demo data removed
+- [x] A: Feature flags and platform limits (registries only), your own console preferences (/admin/me/preferences). Freeze windows deferred (no table). See `backend/PLATFORM_CONFIG.md`
+- [x] B: /admin/config (flag switch and Create Flag for manager+, Adjust Limit for super admin, every change with a reason), /admin/config/new (duplicate keys and 422s shown on the fields) and /admin/settings (profile, TOTP status, sessions, access, notification and display preferences with Save) wired; demo data removed, sample flags and limits in the dev seed. /admin/settings is now behind the admin sign-in like the other wired pages. Freeze windows and config drift show empty states (not tracked). Fixed the missing `Layout` import that crashed settings
 
 ### 15m Integrations, webhooks and system status
-- [ ] A: Integration providers, webhook endpoints and events (admin screens), service status, incidents, alerts
-- [ ] B: /admin/integrations, /admin/system wired; demo data removed
+- [x] A: Integration providers and webhook endpoints (staff-kept records), service status, incidents, alerts, summary. `webhook_events` deferred to 14c. See `backend/INTEGRATIONS_SYSTEM.md`
+- [x] B: /admin/integrations and /admin/system wired read-only; demo data removed, sample providers, webhooks, services, incidents and alerts in the dev seed. The banner shows the most severe open incident. Uptime shows "—" and the status page and maintenance tabs show empty states (no probes or history yet); the webhook "p95" column is now "Avg Latency". Test webhooks, diagnostics and Grafana buttons removed (nothing behind them). The system_status schemas are `SystemAlert*` to stop an OpenAPI name clash
 
 ### 15n Opportunities and matching
-- [ ] A: Opportunities (grants, programs), applications, matching rules, fairness metrics
-- [ ] B: /admin/opportunities, /admin/opportunities/new, /admin/opportunities/[id], /admin/matching wired; demo data removed
+- [x] A: Opportunities (grants, programs), matching rules, fairness metrics. Applications (referrals) are deferred: there is no startup apply flow yet. "Expired" is computed from the deadline. Matching rules are a registry only; nothing re-ranks yet. Fairness metrics are recorded by staff. See `backend/OPPORTUNITIES_MATCHING.md`
+- [x] B: /admin/opportunities, /admin/opportunities/new, /admin/opportunities/[id] (with change history) and /admin/matching wired; demo data removed, sample opportunities, rules and fairness metrics in the dev seed. Stage is now checkboxes; Delete is Archive (manager); support's main button is "Submit for review" and a manager's "Publish" creates then publishes with one reason; the localStorage autosave is gone. Calibrate Weights (manager) saves all changed weights with one reason and says nothing is re-ranked yet. Referrals, link health, match latency show "—"; "Fairness compliance" is N of M metrics OK. Sandbox toggle, dry simulation and guardrail checkboxes removed (nothing behind them)
 
 ### 15o AI quality
-- [ ] A: AI models and review queue
-- [ ] B: /admin/ai-quality, /admin/ai-quality/reviews/[id] wired; demo data removed
+- [x] A: AI model registry (with 30-day calls and tokens from `ai_usage_events`, plus models in use that are not registered) and the human review queue for practice-session scores and resume tailoring runs. A different manager claims and decides; the output view is blinded and audited; SLA is 5 business days. Decisions are recorded only (no score change, no notification), and there is no user-facing review request yet. See `backend/AI_QUALITY.md`
+- [x] B: /admin/ai-quality (queue with status/overdue filter, summary, model registry with Record audit for managers and the used-but-unregistered list) and /admin/ai-quality/reviews/[id] (Claim / Take over, decision select, score, notes, Close, history) wired; demo data removed, sample models and two reviews on the seeded practice sessions in the dev seed. The AI output loads only when a manager clicks "Show blinded output" (each view audited). Safety incidents show "—" and Bias & Drift is an empty state; "Run Bias Test Suite" removed. `ai-quality-data.js` keeps only labels
 
 ### 15p Content and templates
-- [ ] A: Platform content with versions, platform templates
-- [ ] B: /admin/content, /admin/templates, /admin/templates/new, /admin/templates/[id] wired; demo data removed
+- [x] A: One content library for announcements, AI rubrics and document templates (by category), with append-only versions. Support drafts and edits; only managers publish, archive or change a published item. Publishing records the status only: nothing is shown to users yet and templates are not filled in. Help and Legal tabs read 15h/15i. See `backend/CONTENT_TEMPLATES.md`
+- [x] B: /admin/content (/admin/rubrics opens it on the rubrics tab), /admin/templates, /admin/templates/new (?type=template|announcement|rubric) and /admin/templates/[id] (any content item; body saves add a version; version history with "Load into editor") wired; demo data removed, six templates, an announcement and a rubric in the dev seed. Help and Legal tabs read 15h/15i read-only. API: list gained `by_category` and `q` now matches tags. Audience is checkboxes, version is read-only (server numbers it), owner is a select (managers: staff list; support: self or current owner). Views, usage and feedback show "—"; the localStorage autosave is gone. `templates-data.js` keeps only labels
 
 ### 15q Admin dashboard, analytics and notifications
-- [ ] A: Read-only aggregates from every earlier step, admin notifications
-- [ ] B: /admin/dashboard, /admin/analytics, /admin/notifications wired; demo data removed
+- [x] A: Read-only aggregates from every earlier step, admin notifications. `GET /admin/dashboard` (totals, queue cards, next tasks for support+, alert strip, role split, 15m services, audit activity: platform for managers, own otherwise), `GET /admin/analytics?range=` (KPIs, per-role funnel, insights vs the previous period, per-area figures; India-time financial quarters/year; rate limited), `GET /admin/notifications` (worked out on read from queues, security, compliance, approvals and system status; tabs by level and by the 15l in-app switches; counts only, no personal data) and `POST /admin/notifications/read-all` (own read time, audited). No notifications table or views: one column, `admin_preferences.notifications_read_at` (migration 0070). Platform volume and payouts are listed as unavailable until Step 14. See `backend/ADMIN_INSIGHTS.md`
+- [x] B: /admin/dashboard, /admin/analytics, /admin/notifications wired; demo data removed. Dashboard: 4 KPIs ("24h Processed Volume" shows "—" until Step 14), 8 queue cards (the payouts card became "Identity & KYC Checks"), next tasks with skip (hidden for analysts), alert strip linking to its queue (no local dismiss), role split, 15m services, audit feed (platform for managers, own actions otherwise; audit links manager+), browser-side CSV export. Analytics: range filter, KPIs (volume "—"), funnel, insights with an empty state, section tabs show the per-area figures, browser-side CSV. Notifications: tabs by level (new System tab), server "Mark all read". The admin header bell reads the same feed and the sidebar links to /admin/notifications; user-side notifications stay demo (Step 12). `/admin/dashbord` removed. Schema names prefixed `Admin*` so the startup `DashboardActivityItem` keeps its OpenAPI name. Dev seed: 22 backdated cohort accounts for insights and M3 retention
 
 ### 15r Step 15 test pass
 - [ ] Click-through done, no leftover demo data on wired pages

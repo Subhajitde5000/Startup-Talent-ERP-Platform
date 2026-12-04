@@ -1647,9 +1647,11 @@ export default function MentorApp({ page = 'overview', id = 'rhea' }) {
           <b>{feeLabel(m)}</b>
         </span>
         <div className="flex gap-2">
-          <Link href={`/startup/mentors/find/${m.handle}`} className="inline-flex min-h-9 items-center rounded-lg border border-[#E5E1D8] px-3 text-xs font-semibold">
-            View profile
-          </Link>
+          {m.handle ? (
+            <Link href={`/startup/mentors/find/${encodeURIComponent(m.handle)}`} className="inline-flex min-h-9 items-center rounded-lg border border-[#E5E1D8] px-3 text-xs font-semibold">
+              View profile
+            </Link>
+          ) : null}
           <button
             type="button"
             onClick={() => openRequestModal(m)}

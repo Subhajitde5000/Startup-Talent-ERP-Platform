@@ -130,6 +130,48 @@ class AuditTargetType(enum.StrEnum):
     # Step 15e
     moderation_case = "moderation_case"
     user_report = "user_report"
+    # Step 15f
+    moderation_appeal = "moderation_appeal"
+    dispute = "dispute"
+    # Step 15g
+    trust_policy = "trust_policy"
+    policy_rule = "policy_rule"
+    policy_blocklist = "policy_blocklist"
+    fraud_detection = "fraud_detection"
+    security_alert = "security_alert"
+    # Step 15h
+    support_ticket = "support_ticket"
+    help_article = "help_article"
+    # Step 15i
+    data_request = "data_request"
+    consent_record = "consent_record"
+    # Step 15j
+    processing_record = "processing_record"
+    compliance_vendor = "compliance_vendor"
+    dpia = "dpia"
+    # Step 15k
+    compliance_incident = "compliance_incident"
+    legal_hold = "legal_hold"
+    compliance_training = "compliance_training"
+    compliance_calendar_item = "compliance_calendar_item"
+    # Step 15l
+    feature_flag = "feature_flag"
+    platform_limit = "platform_limit"
+    # Step 15m
+    integration_provider = "integration_provider"
+    webhook_endpoint = "webhook_endpoint"
+    system_service = "system_service"
+    system_incident = "system_incident"
+    system_alert = "system_alert"
+    # Step 15n
+    opportunity = "opportunity"
+    matching_rule = "matching_rule"
+    fairness_metric = "fairness_metric"
+    # Step 15o
+    ai_model = "ai_model"
+    ai_review = "ai_review"
+    # Step 15p
+    content_item = "content_item"
 
 
 class AuditAction(enum.StrEnum):
@@ -188,6 +230,103 @@ class AuditAction(enum.StrEnum):
     moderation_case_escalated = "moderation.case.escalated"
     moderation_case_resolved = "moderation.case.resolved"
     moderation_report_dismissed = "moderation.report.dismissed"
+    # Step 15f: appeals (an appeal filed by the user themselves is not an
+    # admin action and is not audited, like 15e reports) and disputes.
+    moderation_appeal_recorded = "moderation.appeal.recorded"
+    moderation_appeal_assigned = "moderation.appeal.assigned"
+    moderation_appeal_decided = "moderation.appeal.decided"
+    dispute_opened = "dispute.opened"
+    dispute_updated = "dispute.updated"
+    dispute_resolved = "dispute.resolved"
+    # Step 15g: policy engine (configuration), fraud review and security
+    # alerts. Alerts raised by the system are records themselves, not
+    # audited; staff changes to them are.
+    policy_created = "policy.created"
+    policy_updated = "policy.updated"
+    policy_rule_created = "policy.rule.created"
+    policy_rule_updated = "policy.rule.updated"
+    policy_blocklist_created = "policy.blocklist.created"
+    policy_blocklist_updated = "policy.blocklist.updated"
+    fraud_detection_reviewed = "fraud.detection.reviewed"
+    security_alert_updated = "security.alert.updated"
+    # Step 15h: support work and help articles. A ticket or reply from the
+    # requester is the record itself and is not audited (like 15e reports).
+    support_ticket_updated = "support.ticket.updated"
+    support_ticket_replied = "support.ticket.replied"
+    help_article_created = "help.article.created"
+    help_article_updated = "help.article.updated"
+    # Step 15i: data requests and consent notices. A user's own consent
+    # decision is kept in user_consents (append-only), not audited.
+    data_request_created = "data_request.created"
+    data_request_updated = "data_request.updated"
+    data_request_closed = "data_request.closed"
+    consent_record_created = "consent.record.created"
+    consent_record_updated = "consent.record.updated"
+    # Step 15j: compliance registers.
+    processing_record_created = "compliance.processing_record.created"
+    processing_record_updated = "compliance.processing_record.updated"
+    compliance_vendor_created = "compliance.vendor.created"
+    compliance_vendor_updated = "compliance.vendor.updated"
+    dpia_created = "compliance.dpia.created"
+    dpia_updated = "compliance.dpia.updated"
+    dpia_decided = "compliance.dpia.decided"
+    # Step 15k: compliance operations.
+    compliance_incident_reported = "compliance.incident.reported"
+    compliance_incident_updated = "compliance.incident.updated"
+    compliance_incident_closed = "compliance.incident.closed"
+    legal_hold_placed = "compliance.legal_hold.placed"
+    legal_hold_released = "compliance.legal_hold.released"
+    compliance_training_created = "compliance.training.created"
+    compliance_training_updated = "compliance.training.updated"
+    compliance_calendar_created = "compliance.calendar.created"
+    compliance_calendar_updated = "compliance.calendar.updated"
+    # Step 15l: platform configuration.
+    feature_flag_created = "config.flag.created"
+    feature_flag_updated = "config.flag.updated"
+    feature_flag_archived = "config.flag.archived"
+    platform_limit_created = "config.limit.created"
+    platform_limit_updated = "config.limit.updated"
+    admin_preferences_updated = "admin.preferences.updated"
+    # Step 15m: integrations and system status.
+    integration_provider_created = "integration.provider.created"
+    integration_provider_updated = "integration.provider.updated"
+    webhook_endpoint_created = "integration.webhook.created"
+    webhook_endpoint_updated = "integration.webhook.updated"
+    system_service_created = "system.service.created"
+    system_service_updated = "system.service.updated"
+    system_service_health_updated = "system.service.health_updated"
+    system_incident_opened = "system.incident.opened"
+    system_incident_updated = "system.incident.updated"
+    system_incident_resolved = "system.incident.resolved"
+    system_alert_raised = "system.alert.raised"
+    system_alert_updated = "system.alert.updated"
+    system_alert_acknowledged = "system.alert.acknowledged"
+    system_alert_resolved = "system.alert.resolved"
+    # Step 15n: opportunities and matching.
+    opportunity_created = "opportunity.created"
+    opportunity_updated = "opportunity.updated"
+    opportunity_archived = "opportunity.archived"
+    matching_rule_created = "matching.rule.created"
+    matching_rule_updated = "matching.rule.updated"
+    matching_rule_calibrated = "matching.rule.calibrated"
+    fairness_metric_recorded = "matching.fairness.recorded"
+    # Step 15o: AI quality.
+    ai_model_created = "ai.model.created"
+    ai_model_updated = "ai.model.updated"
+    ai_model_audited = "ai.model.audited"
+    ai_review_opened = "ai.review.opened"
+    ai_review_claimed = "ai.review.claimed"
+    ai_review_decided = "ai.review.decided"
+    ai_review_closed = "ai.review.closed"
+    ai_review_subject_viewed = "ai.review.subject_viewed"
+    # Step 15p: content and templates.
+    content_created = "content.created"
+    content_updated = "content.updated"
+    content_published = "content.published"
+    content_archived = "content.archived"
+    content_version_added = "content.version.added"
+    # Step 15q: an admin marked their own console notifications read.
+    admin_notifications_read = "admin.notifications.read"
 
 
 class IntegrityStatus(enum.StrEnum):

@@ -44,104 +44,86 @@ export default function InvestorProfilePage() {
   };
 
   const [profile, setProfile] = useState({
-    name: 'Arjun Mehta',
-    handle: 'arjun_forma_vc',
-    title: 'Angel Syndicate Lead & Early-Stage Tech Investor',
-    firm: 'Zenith Capital / Forma Angel Syndicate',
-    location: 'Mumbai & Bengaluru, India',
-    email: 'arjun@zenithcap.in',
-    avatar: 'AM',
-    verified: true,
-    accreditedAngel: true,
-    sebiRegistered: true,
-    verificationId: 'INV-SEBI-2026-4419',
-    memberSince: 'January 2024',
-    ticketSizeRange: '₹25 Lakhs – ₹2.5 Crores',
-    stageFocus: 'Pre-Seed, Seed & Pre-Series A',
-    totalInvestments: 24,
-    activePortfolio: 20,
-    exitsCount: 4,
-    capitalDeployed: '₹48 Crores',
-    averageMoic: '3.4x',
-    sectors: ['B2B SaaS', 'Fintech Infrastructure', 'Developer Tools & Cloud', 'DeepTech & Enterprise AI'],
-    thesis: `We back repeat technical founders and domain specialists solving friction in high-value Indian and cross-border B2B supply chains. We write high-conviction first checks at Seed and support through lead follow-ons, executive customer introductions, and clean US-India flip structuring.`,
-    evaluationRubric: [
-      { criterion: 'Founder-Market Fit', weight: '35%', desc: 'Deep technical mastery or 7+ years inside the industry being disrupted.' },
-      { criterion: 'Early Velocity & PMF', weight: '30%', desc: 'Organic customer pull, high retention, and low churn in early cohorts.' },
-      { criterion: 'Gross Margin & Unit Economics', weight: '20%', desc: '>75% gross software margin with scalable sales velocity.' },
-      { criterion: 'Clean Cap Table & Governance', weight: '15%', desc: 'Founder equity >70% at seed; transparent DPIIT compliance.' },
-    ],
-    portfolio: [
-      {
-        name: 'FinFlow Technologies',
-        sector: 'Fintech / Treasury SaaS',
-        stage: 'Seed Stage',
-        checkSize: '₹1.2 Crores',
-        year: '2025',
-        status: 'High Growth',
-        coInvestors: 'Peak XV Surge, AngelList Syndicate',
-        metrics: '₹3.4 Cr ARR • 22% MoM growth',
-      },
-      {
-        name: 'RazorScale HR',
-        sector: 'Enterprise HR Tech',
-        stage: 'Pre-Series A',
-        checkSize: '₹1.8 Crores',
-        year: '2024',
-        status: 'Active Portfolio',
-        coInvestors: 'Blume Founders Fund',
-        metrics: '₹6.1 Cr ARR • Enterprise Breakeven',
-      },
-      {
-        name: 'CloudArmor Security',
-        sector: 'Cybersecurity & SOC2',
-        stage: 'Seed Stage',
-        checkSize: '₹75 Lakhs',
-        year: '2025',
-        status: 'Active Portfolio',
-        coInvestors: 'Titan Capital',
-        metrics: '18 US Enterprise pilots',
-      },
-      {
-        name: 'AgriSense IoT',
-        sector: 'AgriTech Hardware & Edge',
-        stage: 'Seed Stage',
-        checkSize: '₹50 Lakhs',
-        year: '2024',
-        status: 'Active Portfolio',
-        coInvestors: 'Omnivore Angel Pool',
-        metrics: '1,400 farm deployments',
-      },
-    ],
-    legalDetails: [
-      { label: 'SEBI Registration', value: 'Cat-I AIF Angel Sub-Fund (IN/AIF1/24-25/0981)' },
-      { label: 'PAN & Entity KYC', value: 'Verified • Aadhaar/e-Sign Authenticated' },
-      { label: 'DPIIT Section 56(2)(viib)', value: 'Exempt Angel Investor Certification on file' },
-      { label: 'Custody & Escrow Bank', value: 'HDFC Bank Special Escrow Trust Account' },
-    ],
+    name: '',
+    handle: '',
+    title: '',
+    firm: '',
+    location: '',
+    email: '',
+    avatar: '',
+    verified: false,
+    memberSince: '',
+    ticketSizeRange: 'Not set',
+    stageFocus: 'Not set',
+    totalInvestments: 0,
+    exitsCount: 0,
+    capitalDeployed: '—',
+    averageMoic: '—',
+    sectors: [],
+    thesis: '',
+    portfolio: [],
     social: {
-      linkedin: 'https://linkedin.com/in/arjunmehtavc',
-      twitter: 'https://x.com/arjun_vc',
-      website: 'https://zenithcap.in',
+      linkedin: '',
+      twitter: '',
+      website: '',
     },
   });
 
-  // Step 3b: hydrate from the investor_firm ORGANIZATION + session user.
-  // Ticket size / stage / sectors / SEBI stay demo until Step 9 (documented
-  // investor-preferences GAP in BUILD_PLAN).
-  const hydrate = (org, me) => {
+  const STAGE_LABELS = {
+    idea: 'Pre-Seed',
+    prototype: 'Seed',
+    early_revenue: 'Pre-Series A',
+    growth: 'Series A',
+    mature: 'Series B+',
+  };
+
+  const initialsFor = (name, email) => {
+    const src = (name || email || 'I').trim();
+    const parts = src.split(/\s+/).filter(Boolean);
+    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
+    return src.slice(0, 2).toUpperCase();
+  };
+
+  const formatMoney = (amount, currency = 'INR') => {
+    if (amount == null || amount === '') return null;
+    const num = Number(amount);
+    if (Number.isNaN(num)) return null;
+    return `${currency} ${num.toLocaleString('en-IN')}`;
+  };
+
+  const formatTicketRange = (minTicket, maxTicket) => {
+    const minStr = formatMoney(minTicket);
+    const maxStr = formatMoney(maxTicket);
+    if (minStr && maxStr) return `${minStr} – ${maxStr}`;
+    if (minStr) return `From ${minStr}`;
+    if (maxStr) return `Up to ${maxStr}`;
+    return 'Not set';
+  };
+
+  const hydrate = (org, me, extra = null) => {
     setProfile((prev) => ({
       ...prev,
-      firm: org?.name || prev.firm,
-      thesis: org?.summary || prev.thesis,
-      location: org?.city || prev.location,
-      email: me?.email || prev.email,
-      name: me?.display_name || prev.name,
-      handle: me?.handle || prev.handle,
-      avatar: me?.avatar_initials || prev.avatar,
+      firm: org ? org.name || '' : prev.firm,
+      thesis: org ? org.summary || '' : prev.thesis,
+      location: org ? org.city || '' : prev.location,
+      verified: org ? Boolean(org.verified_at) : prev.verified,
+      email: me?.email || '',
+      name: me?.display_name || me?.email || '',
+      handle: me?.handle || '',
+      title: me?.headline || '',
+      avatar:
+        me?.avatar_initials ||
+        org?.logo_initials ||
+        initialsFor(me?.display_name || org?.name, me?.email),
       memberSince: me?.created_at
         ? new Date(me.created_at).toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-        : prev.memberSince,
+        : '',
+      social: {
+        website: org ? org.website || '' : prev.social.website,
+        linkedin: me?.linkedin_url || '',
+        twitter: me?.twitter_url || '',
+      },
+      ...(extra || {}),
     }));
   };
 
@@ -152,7 +134,52 @@ export default function InvestorProfilePage() {
       const firm = orgs.find((o) => o.type === 'investor_firm');
       if (firm) {
         setOrgId(firm.id);
-        hydrate(firm, user);
+        const [prefRes, holdingsRes] = await Promise.allSettled([
+          api.investorPreferences.get(),
+          api.commitments.listHoldings({ limit: 100 }),
+        ]);
+
+        const extra = {};
+        if (prefRes.status === 'fulfilled') {
+          const pref = prefRes.value;
+          extra.sectors = pref.sectors || [];
+          extra.ticketSizeRange = formatTicketRange(pref.min_ticket, pref.max_ticket);
+          extra.stageFocus = (pref.stage_focus || []).length
+            ? pref.stage_focus.map((s) => STAGE_LABELS[s] || s).join(', ')
+            : 'Not set';
+        }
+
+        if (holdingsRes.status === 'fulfilled') {
+          const page = holdingsRes.value;
+          const items = page.items || [];
+          extra.totalInvestments = page.total ?? items.length;
+          const exited = items.filter((h) => h.status === 'exited');
+          extra.exitsCount = exited.length;
+
+          const totalDeployed = items.reduce((sum, h) => sum + Number(h.invested_amount || 0), 0);
+          extra.capitalDeployed =
+            totalDeployed > 0 ? `INR ${totalDeployed.toLocaleString('en-IN')}` : '—';
+
+          const exitedInvested = exited.reduce((sum, h) => sum + Number(h.invested_amount || 0), 0);
+          const exitedReturn = exited.reduce((sum, h) => sum + Number(h.exit_value || 0), 0);
+          extra.averageMoic =
+            exitedInvested > 0 && exitedReturn > 0
+              ? `${(exitedReturn / exitedInvested).toFixed(2)}x`
+              : '—';
+
+          extra.portfolio = items.map((h) => ({
+            id: h.id,
+            name: h.startup_name,
+            sector: h.startup_sector || 'Startup',
+            stage: h.instrument,
+            checkSize: formatMoney(h.invested_amount, h.currency || 'INR') || '—',
+            year: h.invested_on ? new Date(h.invested_on).getFullYear() : '—',
+            status: h.status,
+            ownership: h.ownership_pct != null ? `${h.ownership_pct}% ownership` : null,
+          }));
+        }
+
+        hydrate(firm, user, extra);
         setOrgStatus('ready');
       } else {
         setOrgStatus('none');
@@ -244,27 +271,34 @@ export default function InvestorProfilePage() {
               <div className="space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="font-serif text-xl font-bold text-[#0F1B2D] sm:text-2xl">
-                    {profile.name}
+                    {profile.name || profile.firm || 'Investor Profile'}
                   </h2>
-                  <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                    <CheckCircle2 size={13} /> Verified Investor
-                  </span>
-                  <span className="flex items-center gap-1 rounded-full bg-[#B8955A]/15 px-2.5 py-0.5 text-xs font-semibold text-[#8C6D37] border border-[#B8955A]/30">
-                    <ShieldCheck size={13} /> SEBI AIF Verified
-                  </span>
+                  {profile.verified ? (
+                    <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
+                      <CheckCircle2 size={13} /> Verified Investor
+                    </span>
+                  ) : (
+                    <span className="flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-0.5 text-xs font-semibold text-[#5A6E85] border border-[#E5E1D8]">
+                      <ShieldCheck size={13} /> Unverified
+                    </span>
+                  )}
                 </div>
 
                 <p className="text-sm font-medium text-[#4A5568]">
-                  {profile.title} • {profile.firm}
+                  {[profile.title, profile.firm].filter(Boolean).join(' • ') || profile.email}
                 </p>
 
                 <div className="flex flex-wrap items-center gap-3 text-xs text-[#5A6E85]">
                   <span className="flex items-center gap-1">
                     <MapPin size={13} className="text-[#7B8CA3]" />
-                    {profile.location}
+                    {profile.location || 'Location not set'}
                   </span>
-                  <span>•</span>
-                  <span className="font-mono text-[#7B8CA3]">ID: {profile.verificationId}</span>
+                  {profile.memberSince && (
+                    <>
+                      <span>•</span>
+                      <span>Member since {profile.memberSince}</span>
+                    </>
+                  )}
                 </div>
               </div>
             </div>
@@ -352,9 +386,19 @@ export default function InvestorProfilePage() {
                   <TrendingUp size={16} className="text-[#B8955A]" />
                   Syndicate Mandate & Thesis
                 </h3>
-                <p className="text-xs leading-relaxed text-[#4A5568] whitespace-pre-line">
-                  {profile.thesis}
-                </p>
+                {profile.thesis ? (
+                  <p className="text-xs leading-relaxed text-[#4A5568] whitespace-pre-line">
+                    {profile.thesis}
+                  </p>
+                ) : (
+                  <p className="text-xs text-[#7B8CA3]">
+                    No investment thesis added yet.{' '}
+                    <Link href="/investor/profile/edit" className="font-semibold text-[#0F1B2D] underline">
+                      Add one in Edit Profile
+                    </Link>
+                    .
+                  </p>
+                )}
               </div>
 
               <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
@@ -362,14 +406,24 @@ export default function InvestorProfilePage() {
                   <Layers size={16} className="text-[#B8955A]" />
                   Target Industry Sectors
                 </h3>
-                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  {profile.sectors.map((sec, i) => (
-                    <div key={i} className="flex items-center gap-2 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs font-bold text-[#0F1B2D]">
-                      <CheckCircle2 size={15} className="text-[#B8955A]" />
-                      <span>{sec}</span>
-                    </div>
-                  ))}
-                </div>
+                {profile.sectors.length === 0 ? (
+                  <p className="text-xs text-[#7B8CA3]">
+                    No target sectors set yet.{' '}
+                    <Link href="/investor/profile/edit" className="font-semibold text-[#0F1B2D] underline">
+                      Configure sectors
+                    </Link>
+                    .
+                  </p>
+                ) : (
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {profile.sectors.map((sec, i) => (
+                      <div key={i} className="flex items-center gap-2 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs font-bold text-[#0F1B2D]">
+                        <CheckCircle2 size={15} className="text-[#B8955A]" />
+                        <span>{sec}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
 
@@ -379,30 +433,51 @@ export default function InvestorProfilePage() {
                 <p className="text-[#5A6E85]">
                   Founders should submit complete pitch materials through the platform&apos;s encrypted Deals pipeline.
                 </p>
-                <div className="pt-2 space-y-2">
-                  <a
-                    href={profile.social.linkedin}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
-                  >
-                    <span className="flex items-center gap-2 text-[#0F1B2D]">
-                      <Linkedin size={15} className="text-[#0077b5]" /> LinkedIn
-                    </span>
-                    <ExternalLink size={12} className="text-[#7B8CA3]" />
-                  </a>
-                  <a
-                    href={profile.social.website}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
-                  >
-                    <span className="flex items-center gap-2 text-[#0F1B2D]">
-                      <Globe size={15} className="text-[#B8955A]" /> Syndicate Site
-                    </span>
-                    <ExternalLink size={12} className="text-[#7B8CA3]" />
-                  </a>
-                </div>
+                {profile.social.linkedin || profile.social.website || profile.social.twitter ? (
+                  <div className="pt-2 space-y-2">
+                    {profile.social.linkedin && (
+                      <a
+                        href={profile.social.linkedin}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
+                      >
+                        <span className="flex items-center gap-2 text-[#0F1B2D]">
+                          <Linkedin size={15} className="text-[#0077b5]" /> LinkedIn
+                        </span>
+                        <ExternalLink size={12} className="text-[#7B8CA3]" />
+                      </a>
+                    )}
+                    {profile.social.website && (
+                      <a
+                        href={profile.social.website}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
+                      >
+                        <span className="flex items-center gap-2 text-[#0F1B2D]">
+                          <Globe size={15} className="text-[#B8955A]" /> Syndicate Site
+                        </span>
+                        <ExternalLink size={12} className="text-[#7B8CA3]" />
+                      </a>
+                    )}
+                    {profile.social.twitter && (
+                      <a
+                        href={profile.social.twitter}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
+                      >
+                        <span className="flex items-center gap-2 text-[#0F1B2D]">
+                          <Twitter size={15} className="text-[#0F1B2D]" /> X / Twitter
+                        </span>
+                        <ExternalLink size={12} className="text-[#7B8CA3]" />
+                      </a>
+                    )}
+                  </div>
+                ) : (
+                  <p className="text-xs text-[#7B8CA3]">No website or social links added yet.</p>
+                )}
               </div>
             </div>
           </div>
@@ -411,75 +486,71 @@ export default function InvestorProfilePage() {
         {/* Tab 2: Portfolio */}
         {activeTab === 'portfolio' && (
           <div className="mt-6 space-y-4">
-            {profile.portfolio.map((item, idx) => (
-              <div key={idx} className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <h4 className="font-serif text-base font-bold text-[#0F1B2D]">{item.name}</h4>
-                      <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
-                        {item.status}
-                      </span>
-                    </div>
-                    <p className="text-xs text-[#5A6E85]">{item.sector} • {item.stage}</p>
-                  </div>
-                  <div className="text-right">
-                    <p className="font-serif font-bold text-sm text-[#0F1B2D]">{item.checkSize}</p>
-                    <p className="text-[10px] text-[#7B8CA3]">Invested: {item.year}</p>
-                  </div>
-                </div>
-
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-[#F2EFE9] pt-3 text-xs">
-                  <span className="text-[#5A6E85]">
-                    <strong>Co-investors: </strong>{item.coInvestors}
-                  </span>
-                  <span className="rounded bg-[#FAF8F4] px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] border border-[#E5E1D8]">
-                    {item.metrics}
-                  </span>
-                </div>
+            {profile.portfolio.length === 0 ? (
+              <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 text-center text-xs text-[#7B8CA3]">
+                No portfolio holdings recorded yet.{' '}
+                <Link href="/investor/portfolio" className="font-semibold text-[#0F1B2D] underline">
+                  Manage portfolio
+                </Link>
               </div>
-            ))}
+            ) : (
+              profile.portfolio.map((item, idx) => (
+                <div key={item.id || idx} className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-serif text-base font-bold text-[#0F1B2D]">{item.name}</h4>
+                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
+                          {item.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-[#5A6E85]">{item.sector} • {item.stage}</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="font-serif font-bold text-sm text-[#0F1B2D]">{item.checkSize}</p>
+                      <p className="text-[10px] text-[#7B8CA3]">Invested: {item.year}</p>
+                    </div>
+                  </div>
+                  {item.ownership && (
+                    <div className="mt-3 border-t border-[#F2EFE9] pt-3 text-xs text-[#5A6E85]">
+                      {item.ownership}
+                    </div>
+                  )}
+                </div>
+              ))
+            )}
           </div>
         )}
 
         {/* Tab 3: Evaluation Rubric */}
         {activeTab === 'criteria' && (
-          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-            <h3 className="font-serif text-base font-bold text-[#0F1B2D] mb-4 flex items-center gap-2">
+          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-2">
+            <h3 className="font-serif text-base font-bold text-[#0F1B2D] flex items-center gap-2">
               <Award size={16} className="text-[#B8955A]" />
               Due Diligence Scoring Rubric
             </h3>
-            <div className="space-y-3">
-              {profile.evaluationRubric.map((r, i) => (
-                <div key={i} className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-4 text-xs">
-                  <div className="flex items-center justify-between mb-1">
-                    <span className="font-bold text-[#0F1B2D] text-sm">{r.criterion}</span>
-                    <span className="rounded bg-[#B8955A]/20 px-2 py-0.5 text-[10px] font-bold text-[#8C6D37]">
-                      Weight: {r.weight}
-                    </span>
-                  </div>
-                  <p className="text-[#5A6E85]">{r.desc}</p>
-                </div>
-              ))}
-            </div>
+            <p className="text-xs text-[#7B8CA3]">
+              Custom evaluation rubrics are configured per startup diligence checklist on the{' '}
+              <Link href="/investor/discover" className="font-semibold text-[#0F1B2D] underline">
+                Discover Startups
+              </Link>{' '}
+              workflow.
+            </p>
           </div>
         )}
 
         {/* Tab 4: Legal & Compliance */}
         {activeTab === 'legal' && (
-          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-            <h3 className="font-serif text-base font-bold text-[#0F1B2D] mb-4 flex items-center gap-2">
+          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-2">
+            <h3 className="font-serif text-base font-bold text-[#0F1B2D] flex items-center gap-2">
               <ShieldCheck size={16} className="text-[#B8955A]" />
               SEBI & Regulatory Compliance Filings
             </h3>
-            <div className="divide-y divide-[#F2EFE9]">
-              {profile.legalDetails.map((item, i) => (
-                <div key={i} className="py-3.5 first:pt-0 last:pb-0 flex items-start justify-between text-xs">
-                  <span className="font-bold text-[#0F1B2D]">{item.label}</span>
-                  <span className="text-[#5A6E85] font-medium">{item.value}</span>
-                </div>
-              ))}
-            </div>
+            <p className="text-xs text-[#7B8CA3]">
+              {profile.verified
+                ? 'Organization verification is active.'
+                : 'No regulatory or KYC verification records on file yet.'}
+            </p>
           </div>
         )}
       </div>

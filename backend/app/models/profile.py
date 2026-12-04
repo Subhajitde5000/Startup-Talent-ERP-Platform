@@ -5,7 +5,10 @@ Step 3a subset. Deviations from schema.sql (documented, for portability):
 - score_100 domain -> SmallInteger + CHECK (single named constraint).
 - data_requests.assigned_to keeps its column but NOT its FK to admin_members
   (that table arrives in Step 15a; PostgreSQL cannot reference a missing table).
-  The FK constraint is added there.
+  The FK constraint was finally added in Step 15i (migration 0062).
+- Step 15i: three authority request types (law_enforcement,
+  regulatory_inquiry, legal_process; ``authority`` required for them) and
+  request_type widened to 32 characters.
 - Every table carries created_at/updated_at per AGENTS.md section 6, including
   skills (schema.sql omits updated_at there; approved in the Step 3 plan).
 """
@@ -44,6 +47,21 @@ class DataRequestType(enum.StrEnum):
     portability = "portability"
     restriction = "restriction"
     objection = "objection"
+    # Step 15i: requests from an authority, not from the data subject.
+    law_enforcement = "law_enforcement"
+    regulatory_inquiry = "regulatory_inquiry"
+    legal_process = "legal_process"
+
+
+AUTHORITY_REQUEST_TYPES: tuple[DataRequestType, ...] = (
+    DataRequestType.law_enforcement,
+    DataRequestType.regulatory_inquiry,
+    DataRequestType.legal_process,
+)
+# Rights the data subject exercises (the only ones the subject ever sees).
+RIGHTS_REQUEST_TYPES: tuple[DataRequestType, ...] = tuple(
+    t for t in DataRequestType if t not in AUTHORITY_REQUEST_TYPES
+)
 
 
 class DataRequestStatus(enum.StrEnum):
@@ -139,7 +157,7 @@ class DataRequest(Base):
 
     id: Mapped[uuid.UUID] = _uuid_pk()
     request_type: Mapped[DataRequestType] = mapped_column(
-        SAEnum(DataRequestType, name="data_request_type", native_enum=False),
+        SAEnum(DataRequestType, name="data_request_type", native_enum=False, length=32),
         nullable=False,
     )
     authority: Mapped[str | None] = mapped_column(String(160), nullable=True)
@@ -172,9 +190,11 @@ class DataRequest(Base):
     fulfilled_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
     )
-    # FK to admin_members (Step 15a) is added in that step; column exists now.
+    # FK to admin_members added in Step 15i (migration 0062).
     assigned_to: Mapped[uuid.UUID | None] = mapped_column(
-        PG_UUID(as_uuid=True), nullable=True
+        PG_UUID(as_uuid=True),
+        ForeignKey("admin_members.user_id", ondelete="SET NULL"),
+        nullable=True,
     )
     rejection_reason: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(
@@ -187,10 +207,12 @@ class DataRequest(Base):
     __table_args__ = (
         Index("data_requests_queue_idx", "status", "due_at"),
         Index("data_requests_subject_idx", "data_subject_id"),
+        Index("data_requests_assignee_idx", "assigned_to", "status"),
         # Portable substitutes for schema.sql's native enum types.
         CheckConstraint(
             "request_type IN ('access','erasure','rectification',"
-            " 'portability','restriction','objection')",
+            " 'portability','restriction','objection',"
+            " 'law_enforcement','regulatory_inquiry','legal_process')",
             name="data_requests_request_type_check",
         ),
         CheckConstraint(
@@ -201,6 +223,12 @@ class DataRequest(Base):
         CheckConstraint(
             "priority IN ('low','normal','high','urgent','critical')",
             name="data_requests_priority_check",
+        ),
+        # Step 15i: a request from an authority must say which one.
+        CheckConstraint(
+            "request_type NOT IN ('law_enforcement','regulatory_inquiry','legal_process')"
+            " OR authority IS NOT NULL",
+            name="data_requests_authority_check",
         ),
     )
 
