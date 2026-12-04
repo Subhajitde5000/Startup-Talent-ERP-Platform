@@ -1,10 +1,11 @@
 import { Suspense } from 'react';
-import InvestorApp from './investor-app';
+import InvestorsHubPage from './investors-hub-page';
+import Loading from './loading';
 
 export default function Page() {
   return (
-    <Suspense fallback={null}>
-      <InvestorApp page="hub" />
+    <Suspense fallback={<Loading />}>
+      <InvestorsHubPage />
     </Suspense>
   );
 }
