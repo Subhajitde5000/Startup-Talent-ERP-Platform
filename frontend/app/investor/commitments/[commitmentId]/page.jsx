@@ -1,18 +1,48 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { AlertCircle, X } from 'lucide-react';
-import { InvestorShell, Card, Button, StatusBadge } from '@/components';
-import { LoadingBlock, EmptyBlock, ErrorBlock } from '@/components/async-state';
+import { useParams } from 'next/navigation';
+import {
+  AppShell,
+  Avatar,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  Modal,
+  PageHeader,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api, ApiError } from '@/lib/api/client';
 import { InvestorDisclaimer } from '../../investor-data';
+import InvestorCommitmentDetailLoading, { CommitmentDetailSkeleton } from './loading';
 
-export default function InvestorCommitmentDetailPage({ params }) {
-  const commitmentId = params?.commitmentId;
+function statusBadgeVariant(status) {
+  if (status === 'funded') return 'green';
+  if (status === 'cancelled') return 'warn';
+  return 'neutral';
+}
+
+function formatShortDate(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function CommitmentDetailContent() {
+  const params = useParams();
+  const commitmentId = String(params?.commitmentId || '');
+  const { toast } = useToast();
+
   const [commitment, setCommitment] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [modal, setModal] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -39,14 +69,21 @@ export default function InvestorCommitmentDetailPage({ params }) {
   }, [load]);
 
   const transition = async (status) => {
+    if (!commitment || busy) return;
     setBusy(true);
     try {
       const updated = await api.commitments.changeStatus(commitment.id, status);
       setCommitment(updated);
-      setModal('');
+      setModalOpen(false);
+      toast({
+        title: status === 'funded' ? 'Funds marked as sent.' : 'Commitment marked documented.',
+        variant: 'success',
+      });
     } catch (err) {
-      setModal('');
-      setError(err instanceof ApiError ? err.message : 'Could not update this commitment.');
+      const msg = err instanceof ApiError ? err.message : 'Could not update this commitment.';
+      setModalOpen(false);
+      setError(msg);
+      toast({ title: msg, variant: 'error' });
     } finally {
       setBusy(false);
     }
@@ -54,204 +91,346 @@ export default function InvestorCommitmentDetailPage({ params }) {
 
   const canDocument = commitment?.status === 'pledged';
   const canFund = commitment?.status === 'documented';
-  const canCancel = commitment && ['pledged', 'documented'].includes(commitment.status);
 
   return (
-    <InvestorShell
-      active="Commitments"
-      module="Deal flow"
-      title={commitment ? `Commitment · ${commitment.startup_name}` : 'Commitment execution'}
-      description="Closing checklist, legal documentation execution and funds transfer records."
-      backHref="/investor/commitments"
-      backLabel="← Back to Commitments"
-      actions={
-        <div className="flex items-center gap-2">
-          <Link
-            href="/investor/commitments"
-            className="inline-flex min-h-10 items-center rounded-lg border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-          >
-            ← Commitments
-          </Link>
-          {commitment && canFund && (
-            <Button onClick={() => setModal('funds')} disabled={busy}>
-              Record funds sent
-            </Button>
-          )}
-          {commitment && canDocument && (
-            <Button secondary onClick={() => transition('documented')} disabled={busy}>
-              Mark documented
-            </Button>
-          )}
-        </div>
-      }
-    >
-      {({ notify }) => (
-        <>
-          {loading && <LoadingBlock label="Loading commitment…" rows={2} />}
-          {!loading && error && !commitment && <ErrorBlock message={error} onRetry={load} />}
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Deal flow', href: '/investor/dashboard' },
+            { label: 'Commitments', href: '/investor/commitments' },
+            { label: commitment ? commitment.startup_name : 'Commitment' },
+          ]}
+          title={commitment ? `Commitment · ${commitment.startup_name}` : 'Commitment execution'}
+          subtitle="Closing checklist, legal documentation execution and funds transfer records."
+          actions={
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link href="/investor/commitments" className="fm-btn fm-btn--ghost">
+                Back to commitments
+              </Link>
+              {commitment && canFund && (
+                <Button variant="primary" onClick={() => setModalOpen(true)} disabled={busy}>
+                  <Icon name="commitments" size={16} />
+                  Record funds sent
+                </Button>
+              )}
+              {commitment && canDocument && (
+                <Button
+                  variant="primary"
+                  loading={busy}
+                  onClick={() => transition('documented')}
+                >
+                  {busy ? 'Updating…' : 'Mark documented'}
+                </Button>
+              )}
+            </div>
+          }
+        />
 
-          {!loading && commitment && (
-            <>
-              <div className="grid items-start gap-6 xl:grid-cols-3">
-                <div className="space-y-6 xl:col-span-2">
-                  <Card title="Commitment summary">
-                    <div className="rounded-xl bg-[#FAF8F4] p-4 border border-[#E5E1D8]">
-                      <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-bold text-ink">
-                          {commitment.startup_name}
+        {loading && <CommitmentDetailSkeleton />}
+
+        {!loading && error && !commitment && (
+          <Card variant="warn">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Icon name="warning" size={20} />
+                <div>
+                  <h2 className="fm-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                    Could not load this commitment
+                  </h2>
+                  <p className="fm-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                    {error}
+                  </p>
+                </div>
+              </div>
+              <Button variant="primary" onClick={load}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {!loading && commitment && (
+          <>
+            <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+              {/* Left Column */}
+              <div
+                style={{
+                  flex: '1.6 1 420px',
+                  minWidth: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 'var(--fm-gap)',
+                }}
+              >
+                <Card>
+                  <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                    Commitment summary
+                  </h2>
+                  <div
+                    style={{
+                      borderRadius: 'var(--fm-r-md)',
+                      background: 'var(--fm-bg)',
+                      border: '1px solid var(--fm-border)',
+                      padding: 16,
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 10,
+                    }}
+                  >
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        alignItems: 'center',
+                        gap: 12,
+                        flexWrap: 'wrap',
+                      }}
+                    >
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                        <Avatar name={commitment.startup_name || 'Startup'} size={40} />
+                        <div>
+                          <div className="fm-display" style={{ fontSize: 16, fontWeight: 700 }}>
+                            {commitment.startup_name}
+                          </div>
                           {commitment.round_target ? (
-                            <span className="ml-2 text-xs font-normal text-[#4A5568]">
-                              · {commitment.round_target} {commitment.round_currency || ''}
+                            <span className="fm-muted" style={{ fontSize: 12.5 }}>
+                              {commitment.round_target} {commitment.round_currency || ''}
                             </span>
                           ) : null}
-                        </p>
-                        <StatusBadge status={commitment.status} />
+                        </div>
                       </div>
-                      <p className="mt-1 text-xs text-[#4A5568]">
+                      <Badge variant={statusBadgeVariant(commitment.status)}>
+                        {commitment.status}
+                      </Badge>
+                    </div>
+
+                    <div style={{ fontSize: 13.5 }}>
+                      <strong>
                         {commitment.amount} {commitment.currency}
-                        {commitment.offer_id ? (
-                          <>
-                            {' · '}Linked offer:{' '}
-                            <Link
-                              href={`/investor/offers/${commitment.offer_id}`}
-                              className="font-semibold text-ink hover:underline"
-                            >
-                              View offer
-                            </Link>
-                          </>
-                        ) : null}
-                      </p>
+                      </strong>
+                      {commitment.offer_id ? (
+                        <>
+                          {' · '}Linked offer:{' '}
+                          <Link href={`/investor/offers/${commitment.offer_id}`} className="fm-link">
+                            View offer
+                          </Link>
+                        </>
+                      ) : null}
                     </div>
-                  </Card>
+                  </div>
+                </Card>
 
-                  <Card title="Definitive closing checklist">
-                    <EmptyBlock
-                      title="Closing checklist arrives later"
-                      hint="Definitive-document signing tasks are tracked with the commitments/data-room step (a later step), not on this commitment record."
-                    />
-                  </Card>
+                <Card>
+                  <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                    Definitive closing checklist
+                  </h2>
+                  <EmptyState
+                    icon="documents"
+                    title="Closing checklist arrives later"
+                    description="Definitive-document signing tasks are tracked with the commitments/data-room step (a later step), not on this commitment record."
+                  />
+                </Card>
 
-                  <Card title="Capital & funds tracker">
-                    <div className="space-y-3 text-xs">
-                      <div className="rounded-lg border border-[#E5E1D8] p-3.5 flex items-center justify-between">
-                        <div>
-                          <b className="text-ink">Committed amount</b>
-                          <span className="block text-[#4A5568]">
-                            {commitment.amount} {commitment.currency}
-                          </span>
-                        </div>
-                        <StatusBadge status={commitment.status} />
-                      </div>
-                      <div className="rounded-lg border border-[#E5E1D8] p-3.5 flex items-center justify-between">
-                        <div>
-                          <b className="text-ink">Committed on</b>
-                          <span className="block text-[#4A5568]">
-                            {commitment.committed_on
-                              ? new Date(commitment.committed_on).toLocaleDateString()
-                              : '—'}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="rounded-lg border border-[#E5E1D8] p-3.5 flex items-center justify-between">
-                        <div>
-                          <b className="text-ink">Funds wired</b>
-                          <span className="block text-[#4A5568]">
-                            {commitment.funded_on
-                              ? `Wired ${new Date(commitment.funded_on).toLocaleDateString()}`
-                              : 'Not yet wired'}
-                          </span>
+                <Card>
+                  <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                    Capital &amp; funds tracker
+                  </h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginBottom: 14 }}>
+                    <div
+                      style={{
+                        borderRadius: 'var(--fm-r-sm)',
+                        border: '1px solid var(--fm-border)',
+                        padding: 14,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                      }}
+                    >
+                      <div>
+                        <strong style={{ fontSize: 13.5 }}>Committed amount</strong>
+                        <div className="fm-muted" style={{ fontSize: 13, marginTop: 2 }}>
+                          {commitment.amount} {commitment.currency}
                         </div>
                       </div>
+                      <Badge variant={statusBadgeVariant(commitment.status)}>
+                        {commitment.status}
+                      </Badge>
                     </div>
 
-                    <div className="mt-4 rounded-lg bg-[#FFF8E8] p-3 text-xs text-[#806236] border border-[#E7D4B0]">
-                      <AlertCircle size={14} className="mr-1.5 inline" />
-                      The platform does not hold, move or escrow funds. Always verify bank accounts through an independent verbal telephone call.
+                    <div
+                      style={{
+                        borderRadius: 'var(--fm-r-sm)',
+                        border: '1px solid var(--fm-border)',
+                        padding: 14,
+                      }}
+                    >
+                      <strong style={{ fontSize: 13.5 }}>Committed on</strong>
+                      <div className="fm-muted" style={{ fontSize: 13, marginTop: 2 }}>
+                        {formatShortDate(commitment.committed_on)}
+                      </div>
                     </div>
-                  </Card>
-                </div>
 
-                {/* Sidebar dates & actions */}
-                <aside className="space-y-6">
-                  <Card title="Key dates">
-                    <dl className="space-y-2 text-xs">
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Committed on</dt>
-                        <dd className="font-semibold text-ink">
-                          {commitment.committed_on
-                            ? new Date(commitment.committed_on).toLocaleDateString()
-                            : '—'}
+                    <div
+                      style={{
+                        borderRadius: 'var(--fm-r-sm)',
+                        border: '1px solid var(--fm-border)',
+                        padding: 14,
+                      }}
+                    >
+                      <strong style={{ fontSize: 13.5 }}>Funds wired</strong>
+                      <div className="fm-muted" style={{ fontSize: 13, marginTop: 2 }}>
+                        {commitment.funded_on
+                          ? `Wired ${formatShortDate(commitment.funded_on)}`
+                          : 'Not yet wired'}
+                      </div>
+                    </div>
+                  </div>
+
+                  <Banner>
+                    The platform does not hold, move or escrow funds. Always verify bank accounts
+                    through an independent verbal telephone call.
+                  </Banner>
+                </Card>
+              </div>
+
+              {/* Right Column: Hero + Key Dates + Reference + Associated Files */}
+              <div
+                style={{
+                  flex: '1 1 280px',
+                  minWidth: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 'var(--fm-gap)',
+                }}
+              >
+                <Card variant="hero">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                      Key dates
+                    </span>
+                    <h2
+                      className="fm-display"
+                      style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--fm-cream)', textTransform: 'capitalize' }}
+                    >
+                      {commitment.status}
+                    </h2>
+                    <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          paddingBottom: 6,
+                          borderBottom: '1px solid rgba(246, 241, 231, 0.16)',
+                        }}
+                      >
+                        <dt style={{ opacity: 0.78 }}>Committed on</dt>
+                        <dd style={{ margin: 0, fontWeight: 600 }}>
+                          {formatShortDate(commitment.committed_on)}
                         </dd>
                       </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Funded on</dt>
-                        <dd className="font-semibold text-ink">
-                          {commitment.funded_on
-                            ? new Date(commitment.funded_on).toLocaleDateString()
-                            : '—'}
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                          paddingBottom: 6,
+                          borderBottom: '1px solid rgba(246, 241, 231, 0.16)',
+                        }}
+                      >
+                        <dt style={{ opacity: 0.78 }}>Funded on</dt>
+                        <dd style={{ margin: 0, fontWeight: 600 }}>
+                          {formatShortDate(commitment.funded_on)}
                         </dd>
                       </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Wired at</dt>
-                        <dd className="font-semibold text-ink">
+                      <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                        <dt style={{ opacity: 0.78 }}>Wired at</dt>
+                        <dd style={{ margin: 0, fontWeight: 600 }}>
                           {commitment.wired_at
                             ? new Date(commitment.wired_at).toLocaleString()
                             : '—'}
                         </dd>
                       </div>
                     </dl>
-                  </Card>
+                  </div>
+                </Card>
 
-                  {commitment.reference && (
-                    <Card title="Reference">
-                      <p className="text-xs text-ink">{commitment.reference}</p>
-                    </Card>
-                  )}
-
-                  {commitment.offer_id && (
-                    <Card title="Associated files">
-                      <Link
-                        href={`/investor/offers/${commitment.offer_id}`}
-                        className="block text-xs font-semibold text-[#9A7A45] hover:underline"
-                      >
-                        View linked offer →
-                      </Link>
-                    </Card>
-                  )}
-                </aside>
-              </div>
-
-              <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
-
-              {/* Confirm funds modal */}
-              {modal === 'funds' && (
-                <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm">
-                  <section role="dialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-                    <div className="mb-4 flex items-center justify-between">
-                      <h2 className="serif text-xl font-bold text-ink">Record funds sent</h2>
-                      <button type="button" onClick={() => setModal('')}>
-                        <X size={18} />
-                      </button>
-                    </div>
-                    <p className="text-xs text-[#4A5568]">
-                      Recording funds marks this commitment as funded and stamps the wiring date. The
-                      startup will be notified to confirm receipt.
+                {commitment.reference && (
+                  <Card>
+                    <h3 className="fm-display" style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>
+                      Reference
+                    </h3>
+                    <p className="fm-muted" style={{ margin: 0, fontSize: 13.5 }}>
+                      {commitment.reference}
                     </p>
-                    <div className="mt-6 flex justify-end gap-2">
-                      <button type="button" onClick={() => setModal('')} className="rounded-lg border px-3 py-2 text-xs font-medium text-[#4A5568]">
-                        Cancel
-                      </button>
-                      <Button onClick={() => transition('funded')} disabled={busy}>
-                        {busy ? 'Recording…' : 'Confirm funds sent'}
-                      </Button>
-                    </div>
-                  </section>
-                </div>
-              )}
-            </>
-          )}
-        </>
-      )}
-    </InvestorShell>
+                  </Card>
+                )}
+
+                {commitment.offer_id && (
+                  <Card>
+                    <h3 className="fm-display" style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>
+                      Associated files
+                    </h3>
+                    <Link
+                      href={`/investor/offers/${commitment.offer_id}`}
+                      className="fm-btn fm-btn--ghost fm-btn--sm"
+                    >
+                      <Icon name="offers" size={16} />
+                      View linked offer
+                      <Icon name="next" size={16} />
+                    </Link>
+                  </Card>
+                )}
+              </div>
+            </div>
+
+            <InvestorDisclaimer
+              onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+            />
+
+            <Modal
+              open={modalOpen}
+              onOpenChange={setModalOpen}
+              title="Record funds sent"
+              description="Recording funds marks this commitment as funded and stamps the wiring date. The startup will be notified to confirm receipt."
+            >
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+                <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+                  Cancel
+                </Button>
+                <Button
+                  type="button"
+                  variant="primary"
+                  loading={busy}
+                  onClick={() => transition('funded')}
+                >
+                  {busy ? 'Recording…' : 'Confirm funds sent'}
+                </Button>
+              </div>
+            </Modal>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorCommitmentDetailPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorCommitmentDetailLoading />}>
+        <CommitmentDetailContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
