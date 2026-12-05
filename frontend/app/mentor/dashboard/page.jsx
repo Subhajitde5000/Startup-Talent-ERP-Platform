@@ -211,8 +211,8 @@ function MentorDashboardContent() {
                       </p>
                     </div>
                     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                      <Link href="/mentor/profile/edit" className="fm-btn fm-btn--light">
-                        <Icon name="filter" size={16} />
+                      <Link href="/mentor/profile/edit" className="fm-btn fm-btn--light" style={{ color: 'var(--fm-green-deep)' }}>
+                        <Icon name="calendar" size={16} />
                         <span>Set Available Slots</span>
                       </Link>
                       <Link
