@@ -1,12 +1,29 @@
 'use client';
-import { useEffect, useState } from 'react';
+
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { Plus, LockKeyhole, X } from 'lucide-react';
-import { InvestorShell, Card, Button } from '@/components';
+import {
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Drawer,
+  EmptyState,
+  FilterChips,
+  Icon,
+  Modal,
+  PageHeader,
+  ProgressBar,
+  SearchPill,
+  StatCard,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
-import { LoadingBlock, EmptyBlock, ErrorBlock } from '@/components/async-state';
 import { InvestorDisclaimer } from '../investor-data';
+import InvestorPipelineLoading, { PipelineSkeleton } from './loading';
 
 const PIPELINE_STAGE_ORDER = [
   'interested',
@@ -30,6 +47,12 @@ const PIPELINE_STAGE_LABELS = {
   closed: 'Closed',
 };
 
+const VIEW_OPTIONS = [
+  { value: 'Board', label: 'Board' },
+  { value: 'Table', label: 'Table' },
+  { value: 'Funnel', label: 'Funnel' },
+];
+
 function stageLabel(stage) {
   return PIPELINE_STAGE_LABELS[stage] || stage;
 }
@@ -49,18 +72,28 @@ function daysSince(dateStr) {
   return Math.floor((Date.now() - new Date(dateStr).getTime()) / (1000 * 60 * 60 * 24));
 }
 
-export default function InvestorPipelinePage() {
+function formatShortDate(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+}
+
+function PipelineContent() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const [view, setView] = useState('Board');
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState('all');
-  const [phase, setPhase] = useState('loading'); // loading|ready|error
+  const [phase, setPhase] = useState('loading'); // loading | ready | error
   const [deals, setDeals] = useState([]);
   const [summary, setSummary] = useState({ counts: {}, total: 0 });
   const [error, setError] = useState('');
   const [drawer, setDrawer] = useState(null);
   const [draft, setDraft] = useState({});
-  const [modal, setModal] = useState('');
+  const [savingDrawer, setSavingDrawer] = useState(false);
+  const [removingDeal, setRemovingDeal] = useState(false);
+  const [addModalOpen, setAddModalOpen] = useState(false);
   const [shortlist, setShortlist] = useState([]);
   const [addingShortlistId, setAddingShortlistId] = useState(null);
 
@@ -90,11 +123,10 @@ export default function InvestorPipelinePage() {
     try {
       const entries = await api.investorShortlist.list();
       setShortlist(entries);
-      setModal('add');
-    } catch (err) {
-      setModal('add');
+    } catch {
       setShortlist([]);
     }
+    setAddModalOpen(true);
   };
 
   const filteredDeals = deals.filter((d) => {
@@ -114,8 +146,21 @@ export default function InvestorPipelinePage() {
 
   const countsByStage = (stage) => summary.counts[stage] || 0;
 
-  const saveDrawer = async () => {
-    if (!drawer) return;
+  const openDrawer = (deal) => {
+    setDrawer(deal);
+    setDraft({
+      stage: deal.stage,
+      ticket_size: deal.ticket_size != null ? String(deal.ticket_size) : '',
+      probability: deal.probability != null ? String(deal.probability) : '',
+      next_step: deal.next_step || '',
+      fit_note: deal.fit_note || '',
+    });
+  };
+
+  const saveDrawer = async (ev) => {
+    ev?.preventDefault?.();
+    if (!drawer || savingDrawer) return;
+    setSavingDrawer(true);
     try {
       const updated = await api.investorDeals.update(drawer.id, {
         stage: draft.stage,
@@ -133,179 +178,363 @@ export default function InvestorPipelinePage() {
         next_step: updated.next_step || '',
         fit_note: updated.fit_note || '',
       });
+      toast({ title: `Updated ${updated.startup_name}.`, variant: 'success' });
       load();
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Could not save the deal.');
+      const msg = err instanceof ApiError ? err.message : 'Could not save the deal.';
+      setError(msg);
+      toast({ title: msg, variant: 'error' });
+    } finally {
+      setSavingDrawer(false);
     }
   };
 
-  const openDrawer = (deal) => {
-    setDrawer(deal);
-    setDraft({
-      stage: deal.stage,
-      ticket_size: deal.ticket_size != null ? String(deal.ticket_size) : '',
-      probability: deal.probability != null ? String(deal.probability) : '',
-      next_step: deal.next_step || '',
-      fit_note: deal.fit_note || '',
-    });
+  const handleRemoveDeal = async () => {
+    if (!drawer || removingDeal) return;
+    setRemovingDeal(true);
+    try {
+      await api.investorDeals.remove(drawer.id);
+      toast({ title: 'Deal removed from pipeline.', variant: 'success' });
+      setDrawer(null);
+      load();
+    } catch (err) {
+      toast({
+        title: err instanceof ApiError ? err.message : 'Could not remove deal.',
+        variant: 'error',
+      });
+    } finally {
+      setRemovingDeal(false);
+    }
   };
 
   return (
-    <InvestorShell
-      active="Pipeline"
-      module="Deal flow"
-      title="Deal pipeline"
-      description="Track every investment opportunity, diligence stage, next step and decision."
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Button secondary onClick={openAdd}>
-            <Plus size={14} /> Add startup
-          </Button>
-          <div className="flex items-center rounded-lg border border-[#E5E1D8] bg-white p-1">
-            {['Board', 'Table', 'Funnel'].map((x) => (
-              <button
-                key={x}
-                type="button"
-                onClick={() => setView(x)}
-                className={`rounded-md px-3 py-1 text-xs font-semibold transition ${
-                  view === x ? 'bg-ink text-white' : 'text-[#4A5568] hover:text-ink'
-                }`}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
-        </div>
-      }
-    >
-      {({ notify }) => (
-        <>
-          {phase === 'loading' && <LoadingBlock label="Loading your pipeline…" />}
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Deal flow', href: '/investor/dashboard' },
+            { label: 'Pipeline' },
+          ]}
+          title="Deal pipeline"
+          subtitle="Track every investment opportunity, diligence stage, next step and decision."
+          actions={
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <FilterChips options={VIEW_OPTIONS} value={view} onChange={setView} />
+              <Button variant="primary" onClick={openAdd}>
+                <Icon name="add" size={16} />
+                Add startup
+              </Button>
+            </div>
+          }
+        />
 
-          {phase === 'error' && <ErrorBlock message={error} />}
+        {phase === 'loading' && <PipelineSkeleton />}
 
-          {phase === 'ready' && (
-            <>
-              {/* Top Stat Strip */}
-              <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-5">
-                {[
-                  ['In pipeline', summary.total],
-                  ['Data rooms open', countsByStage('data_room') + countsByStage('diligence')],
-                  ['Expected commitments', formatMoney(expectedCommitments)],
-                  ['Needs follow-up', stalled.length],
-                  ['Committed', countsByStage('committed')],
-                ].map(([x, y]) => (
-                  <div key={x} className="rounded-xl border border-[#E5E1D8] bg-white p-4">
-                    <span className="text-xs font-medium text-[#4A5568]">{x}</span>
-                    <span className="serif mt-1 block text-2xl font-semibold text-ink">{y}</span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Filter Bar */}
-              <div className="mb-6 flex flex-wrap items-center gap-3">
-                <input
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  placeholder="Search deals in pipeline..."
-                  className="h-10 w-64 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                />
-                <select
-                  value={filter}
-                  onChange={(e) => setFilter(e.target.value)}
-                  className="h-10 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                >
-                  <option value="all">All stages</option>
-                  {PIPELINE_STAGE_ORDER.map((x) => (
-                    <option key={x} value={x}>
-                      {stageLabel(x)}
-                    </option>
-                  ))}
-                </select>
-                <Link
-                  href="/investor/compare"
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs font-medium text-ink hover:bg-[#FAF8F4]"
-                >
-                  Compare deals →
-                </Link>
-              </div>
-
-              {/* Board View */}
-              {view === 'Board' && (
-                <div className="flex gap-4 overflow-x-auto no-scrollbar pb-6">
-                  {PIPELINE_STAGE_ORDER.map((stage) => {
-                    const stageDeals = filteredDeals.filter((d) => d.stage === stage);
-                    return (
-                      <section
-                        key={stage}
-                        className="w-[280px] shrink-0 rounded-2xl bg-[#F2EFE8] p-3.5 flex flex-col"
-                      >
-                        <div className="mb-3 flex items-center justify-between px-1">
-                          <b className="text-xs font-bold uppercase tracking-wider text-[#0F1B2D]">
-                            {stageLabel(stage)}
-                          </b>
-                          <span className="rounded-full bg-white px-2 py-0.5 text-xs font-semibold text-ink shadow-sm">
-                            {stageDeals.length}
-                          </span>
-                        </div>
-                        <div className="space-y-3 flex-1 overflow-y-auto">
-                          {stageDeals.map((d) => (
-                            <button
-                              key={d.id}
-                              type="button"
-                              onClick={() => openDrawer(d)}
-                              className="w-full rounded-xl border border-[#E5E1D8] bg-white p-3.5 text-left transition hover:border-ink hover:shadow-sm"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <div className="flex items-center gap-2">
-                                  <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#F3EBDD] font-semibold text-ink text-xs">
-                                    {d.startup_logo_initials || '·'}
-                                  </span>
-                                  <b className="text-xs font-semibold text-ink">{d.startup_name}</b>
-                                </div>
-                              </div>
-                              <p className="mt-2.5 text-xs text-[#4A5568]">
-                                {d.startup_sector || 'Sector not shared'} ·{' '}
-                                {d.round_target != null
-                                  ? formatMoney(d.round_target, d.round_currency)
-                                  : 'Round not shared'}
-                              </p>
-                              <div className="mt-2 flex items-center justify-between text-xs font-medium text-ink">
-                                <span>
-                                  {d.ticket_size != null
-                                    ? formatMoney(d.ticket_size, d.currency)
-                                    : 'Ticket not set'}
-                                </span>
-                                <span className="text-[#806236]">{d.next_step || 'No next step'}</span>
-                              </div>
-                              <div className="mt-2 flex items-center justify-between text-[11px] text-[#4A5568] border-t border-[#E5E1D8] pt-2">
-                                <span>
-                                  {d.last_activity_at
-                                    ? `Active ${new Date(d.last_activity_at).toLocaleDateString()}`
-                                    : 'No activity'}
-                                </span>
-                                <span>{d.owner_name || 'Unassigned'}</span>
-                              </div>
-                            </button>
-                          ))}
-                          {stageDeals.length === 0 && (
-                            <div className="rounded-xl border border-dashed border-[#D2CCC0] p-4 text-center text-xs text-[#828894]">
-                              No deals in this stage
-                            </div>
-                          )}
-                        </div>
-                      </section>
-                    );
-                  })}
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Icon name="warning" size={20} />
+                <div>
+                  <h2 className="fm-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                    Could not load your pipeline
+                  </h2>
+                  <p className="fm-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                    {error}
+                  </p>
                 </div>
-              )}
+              </div>
+              <Button variant="primary" onClick={load}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
 
-              {/* Table View */}
-              {view === 'Table' && (
-                <div className="overflow-x-auto rounded-xl border border-[#E5E1D8] bg-white">
-                  <table className="w-full min-w-[1000px] text-left text-xs">
+        {phase === 'ready' && (
+          <>
+            {/* Row 1: 5 Stat Cards */}
+            <div className="fm-row">
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="In pipeline"
+                  icon="pipeline"
+                  value={summary.total > 0 ? summary.total : undefined}
+                  actionLabel={summary.total === 0 ? 'Add startup' : undefined}
+                  onAction={summary.total === 0 ? openAdd : undefined}
+                  hint={summary.total > 0 ? 'Active deals' : undefined}
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Data rooms open"
+                  icon="documents"
+                  value={
+                    summary.total > 0
+                      ? countsByStage('data_room') + countsByStage('diligence')
+                      : undefined
+                  }
+                  hint="Data room & diligence"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Expected commitments"
+                  icon="commitments"
+                  value={expectedCommitments > 0 ? formatMoney(expectedCommitments) : undefined}
+                  hint="Offer & committed"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Needs follow-up"
+                  icon="calendar"
+                  value={summary.total > 0 ? stalled.length : undefined}
+                  hint="14+ days quiet"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Committed"
+                  icon="done"
+                  value={summary.total > 0 ? countsByStage('committed') : undefined}
+                  hint="Closed commitments"
+                />
+              </div>
+            </div>
+
+            {/* Row 2: Filter Bar + Hero Focus Card */}
+            <div className="fm-row" style={{ alignItems: 'stretch' }}>
+              <div style={{ flex: '1.6 1 420px', minWidth: 0 }}>
+                <Card style={{ height: '100%', display: 'flex', alignItems: 'center' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexWrap: 'wrap',
+                      alignItems: 'center',
+                      gap: 10,
+                      width: '100%',
+                    }}
+                  >
+                    <SearchPill
+                      value={search}
+                      onChange={setSearch}
+                      placeholder="Search deals in pipeline..."
+                      label="Search deals in pipeline"
+                    />
+                    <select
+                      className="fm-select"
+                      aria-label="Filter by pipeline stage"
+                      value={filter}
+                      onChange={(e) => setFilter(e.target.value)}
+                      style={{ minHeight: 40, fontSize: 13 }}
+                    >
+                      <option value="all">All stages</option>
+                      {PIPELINE_STAGE_ORDER.map((x) => (
+                        <option key={x} value={x}>
+                          {stageLabel(x)}
+                        </option>
+                      ))}
+                    </select>
+                    <Link href="/investor/compare" className="fm-btn fm-btn--ghost fm-btn--sm">
+                      Compare deals
+                      <Icon name="next" size={14} />
+                    </Link>
+                  </div>
+                </Card>
+              </div>
+
+              <div style={{ flex: '1 1 280px', minWidth: 0 }}>
+                <Card variant="hero" style={{ height: '100%' }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                      Pipeline focus
+                    </span>
+                    <h2
+                      className="fm-display"
+                      style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--fm-cream)' }}
+                    >
+                      {stalled.length > 0
+                        ? `${stalled.length} ${stalled.length === 1 ? 'deal needs' : 'deals need'} follow-up`
+                        : deals.length > 0
+                          ? `${deals.length} active ${deals.length === 1 ? 'deal' : 'deals'} tracked`
+                          : 'Start your deal pipeline'}
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 13, opacity: 0.9, lineHeight: 1.5 }}>
+                      {stalled.length > 0
+                        ? `${stalled[0].startup_name} has had no activity for ${daysSince(stalled[0].last_activity_at)} days.`
+                        : 'Click any deal card to update stage, ticket size, probability, or next steps.'}
+                    </p>
+                    {stalled.length > 0 ? (
+                      <div>
+                        <Button
+                          variant="light"
+                          size="sm"
+                          onClick={() => openDrawer(stalled[0])}
+                        >
+                          Update {stalled[0].startup_name}
+                        </Button>
+                      </div>
+                    ) : deals.length === 0 ? (
+                      <div>
+                        <Button variant="light" size="sm" onClick={openAdd}>
+                          <Icon name="add" size={14} />
+                          Add from shortlist
+                        </Button>
+                      </div>
+                    ) : null}
+                  </div>
+                </Card>
+              </div>
+            </div>
+
+            {/* Board View */}
+            {view === 'Board' && (
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 'var(--fm-gap)',
+                  overflowX: 'auto',
+                  paddingBottom: 12,
+                }}
+              >
+                {PIPELINE_STAGE_ORDER.map((stage) => {
+                  const stageDeals = filteredDeals.filter((d) => d.stage === stage);
+                  return (
+                    <section
+                      key={stage}
+                      style={{
+                        width: 280,
+                        flexShrink: 0,
+                        borderRadius: 'var(--fm-r-lg)',
+                        background: 'var(--fm-track)',
+                        padding: 14,
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                      }}
+                    >
+                      <div
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          padding: '0 4px',
+                        }}
+                      >
+                        <span className="fm-eyebrow" style={{ color: 'var(--fm-ink)' }}>
+                          {stageLabel(stage)}
+                        </span>
+                        <Badge variant="neutral">{stageDeals.length}</Badge>
+                      </div>
+
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                        {stageDeals.map((d) => (
+                          <button
+                            key={d.id}
+                            type="button"
+                            onClick={() => openDrawer(d)}
+                            className="fm-card"
+                            style={{
+                              width: '100%',
+                              padding: 14,
+                              textAlign: 'left',
+                              cursor: 'pointer',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 8,
+                            }}
+                          >
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                              <Avatar name={d.startup_name || 'Startup'} size={32} />
+                              <span className="fm-display" style={{ fontSize: 14, fontWeight: 700 }}>
+                                {d.startup_name}
+                              </span>
+                            </div>
+
+                            <p className="fm-muted" style={{ margin: 0, fontSize: 12.5 }}>
+                              {d.startup_sector || 'Sector not shared'} ·{' '}
+                              {d.round_target != null
+                                ? formatMoney(d.round_target, d.round_currency)
+                                : 'Round not shared'}
+                            </p>
+
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                alignItems: 'center',
+                                gap: 8,
+                                fontSize: 12.5,
+                                fontWeight: 600,
+                              }}
+                            >
+                              <span>
+                                {d.ticket_size != null
+                                  ? formatMoney(d.ticket_size, d.currency)
+                                  : 'Ticket not set'}
+                              </span>
+                              <span style={{ color: 'var(--fm-amber-ink)' }}>
+                                {d.next_step || 'No next step'}
+                              </span>
+                            </div>
+
+                            <div
+                              style={{
+                                display: 'flex',
+                                justifyContent: 'space-between',
+                                fontSize: 11.5,
+                                color: 'var(--fm-muted)',
+                                borderTop: '1px solid var(--fm-border)',
+                                paddingTop: 8,
+                              }}
+                            >
+                              <span>
+                                {d.last_activity_at
+                                  ? `Active ${formatShortDate(d.last_activity_at)}`
+                                  : 'No activity'}
+                              </span>
+                              <span>{d.owner_name || 'Unassigned'}</span>
+                            </div>
+                          </button>
+                        ))}
+
+                        {stageDeals.length === 0 && (
+                          <div
+                            style={{
+                              borderRadius: 'var(--fm-r-md)',
+                              border: '1px dashed var(--fm-border)',
+                              padding: 16,
+                              textAlign: 'center',
+                              fontSize: 12,
+                              color: 'var(--fm-muted)',
+                            }}
+                          >
+                            No deals in this stage
+                          </div>
+                        )}
+                      </div>
+                    </section>
+                  );
+                })}
+              </div>
+            )}
+
+            {/* Table View */}
+            {view === 'Table' && (
+              <Card style={{ padding: 0, overflow: 'hidden' }}>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', minWidth: 960, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
                     <thead>
-                      <tr className="border-b border-[#E5E1D8] bg-[#FAF8F4] text-[#4A5568]">
+                      <tr style={{ borderBottom: '1px solid var(--fm-border)', background: 'var(--fm-bg)', color: 'var(--fm-muted)' }}>
                         {[
                           'Startup',
                           'Stage',
@@ -319,18 +548,21 @@ export default function InvestorPipelinePage() {
                           'Last activity',
                           'Actions',
                         ].map((x) => (
-                          <th key={x} className="p-3 font-semibold">
+                          <th key={x} style={{ padding: '12px 14px', fontWeight: 600, fontSize: 12 }}>
                             {x}
                           </th>
                         ))}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-[#E5E1D8]">
+                    <tbody>
                       {filteredDeals.map((d) => (
-                        <tr key={d.id} className="hover:bg-[#FAF8F4]/50">
-                          <td className="p-3 font-semibold text-ink">{d.startup_name}</td>
-                          <td className="p-3">
+                        <tr key={d.id} style={{ borderBottom: '1px solid var(--fm-border)' }}>
+                          <td style={{ padding: '12px 14px', fontWeight: 600 }}>{d.startup_name}</td>
+                          <td style={{ padding: '12px 14px' }}>
                             <select
+                              aria-label={`Stage for ${d.startup_name}`}
+                              className="fm-select"
+                              style={{ minHeight: 34, fontSize: 12.5 }}
                               value={d.stage}
                               onChange={async (e) => {
                                 try {
@@ -340,12 +572,20 @@ export default function InvestorPipelinePage() {
                                   setDeals((prev) =>
                                     prev.map((x) => (x.id === updated.id ? updated : x))
                                   );
-                                  notify(`Updated ${d.startup_name} stage to ${stageLabel(e.target.value)}.`);
+                                  toast({
+                                    title: `Updated ${d.startup_name} stage to ${stageLabel(e.target.value)}.`,
+                                    variant: 'success',
+                                  });
                                 } catch (err) {
-                                  notify(err instanceof ApiError ? err.message : 'Could not update stage.');
+                                  toast({
+                                    title:
+                                      err instanceof ApiError
+                                        ? err.message
+                                        : 'Could not update stage.',
+                                    variant: 'error',
+                                  });
                                 }
                               }}
-                              className="rounded border border-[#E5E1D8] bg-white p-1.5 text-xs focus:border-ink focus:outline-none"
                             >
                               {PIPELINE_STAGE_ORDER.map((x) => (
                                 <option key={x} value={x}>
@@ -354,375 +594,415 @@ export default function InvestorPipelinePage() {
                               ))}
                             </select>
                           </td>
-                          <td className="p-3">{d.startup_sector || '—'}</td>
-                          <td className="p-3 font-medium text-ink">
+                          <td style={{ padding: '12px 14px' }}>{d.startup_sector || '—'}</td>
+                          <td style={{ padding: '12px 14px', fontWeight: 600 }}>
                             {d.startup_readiness_score != null ? `${d.startup_readiness_score}/100` : '—'}
                           </td>
-                          <td className="p-3">
+                          <td style={{ padding: '12px 14px' }}>
                             {d.round_target != null
                               ? formatMoney(d.round_target, d.round_currency)
                               : '—'}
                           </td>
-                          <td className="p-3 font-semibold text-ink">
+                          <td style={{ padding: '12px 14px', fontWeight: 600 }}>
                             {d.ticket_size != null ? formatMoney(d.ticket_size, d.currency) : '—'}
                           </td>
-                          <td className="p-3">
+                          <td style={{ padding: '12px 14px' }}>
                             {d.probability != null ? `${d.probability}%` : '—'}
                           </td>
-                          <td className="p-3">{d.owner_name || '—'}</td>
-                          <td className="p-3 text-[#806236] font-medium">
+                          <td style={{ padding: '12px 14px' }}>{d.owner_name || '—'}</td>
+                          <td style={{ padding: '12px 14px', color: 'var(--fm-amber-ink)', fontWeight: 500 }}>
                             {d.next_step || '—'}
                           </td>
-                          <td className="p-3">
-                            {d.last_activity_at
-                              ? new Date(d.last_activity_at).toLocaleDateString()
-                              : '—'}
+                          <td style={{ padding: '12px 14px' }}>
+                            {formatShortDate(d.last_activity_at)}
                           </td>
-                          <td className="p-3">
-                            <button
-                              type="button"
-                              onClick={() => openDrawer(d)}
-                              className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                            >
-                              Details →
-                            </button>
+                          <td style={{ padding: '12px 14px' }}>
+                            <Button variant="ghost" size="sm" onClick={() => openDrawer(d)}>
+                              Details
+                              <Icon name="next" size={14} />
+                            </Button>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
-                  {filteredDeals.length === 0 && (
-                    <div className="p-6">
-                      <EmptyBlock
-                        title="No deals match"
-                        description="Adjust the search or stage filter to see deals in your pipeline."
-                      />
-                    </div>
-                  )}
                 </div>
-              )}
+                {filteredDeals.length === 0 && (
+                  <div style={{ padding: 24 }}>
+                    <EmptyState
+                      icon="pipeline"
+                      title="No deals match"
+                      description="Adjust the search or stage filter to see deals in your pipeline."
+                      actionLabel={deals.length === 0 ? 'Add startup' : 'Clear filters'}
+                      onAction={
+                        deals.length === 0
+                          ? openAdd
+                          : () => {
+                              setSearch('');
+                              setFilter('all');
+                            }
+                      }
+                    />
+                  </div>
+                )}
+              </Card>
+            )}
 
-              {/* Funnel View */}
-              {view === 'Funnel' && (
-                <div className="grid gap-6 lg:grid-cols-2">
-                  <Card title="Pipeline conversion funnel">
-                    <div className="space-y-3.5">
+            {/* Funnel View */}
+            {view === 'Funnel' && (
+              <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+                <div style={{ flex: '1.2 1 360px', minWidth: 0 }}>
+                  <Card>
+                    <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                      Pipeline conversion funnel
+                    </h2>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
                       {PIPELINE_STAGE_ORDER.map((s, i) => {
                         const count = countsByStage(s);
-                        const maxCount = Math.max(
-                          1,
-                          countsByStage(PIPELINE_STAGE_ORDER[0])
-                        );
+                        const baseCount = Math.max(1, countsByStage(PIPELINE_STAGE_ORDER[0]));
+                        const pct = Math.min(100, Math.round((count / baseCount) * 100));
                         return (
-                          <div key={s} className="flex items-center gap-3 text-xs">
-                            <span className="w-32 font-medium text-ink">{stageLabel(s)}</span>
-                            <div
-                              className="h-6 rounded-md bg-ink flex items-center justify-end pr-2 text-white font-bold"
-                              style={{ width: `${Math.max(16, (count / maxCount) * 100)}%` }}
-                            >
-                              {count}
+                          <div key={s} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
+                              <span style={{ fontWeight: 600 }}>{stageLabel(s)}</span>
+                              <span className="fm-muted">
+                                {count} {count === 1 ? 'deal' : 'deals'} ·{' '}
+                                {i === 0 ? 'Base' : `-${Math.max(0, 100 - pct)}% drop`}
+                              </span>
                             </div>
-                            <span className="text-xs text-[#4A5568]">
-                              {i === 0 ? 'Base' : `-${Math.max(0, Math.round((1 - count / Math.max(1, countsByStage(PIPELINE_STAGE_ORDER[0]))) * 100))}% drop`}
-                            </span>
+                            <ProgressBar value={count === 0 ? 0 : Math.max(8, pct)} />
                           </div>
                         );
                       })}
                     </div>
-                    <p className="mt-4 text-xs text-[#4A5568]">
+                    <p className="fm-muted" style={{ margin: '14px 0 0', fontSize: 12.5 }}>
                       Counts reflect your live pipeline, not investment guarantees.
                     </p>
                   </Card>
+                </div>
 
-                  <Card title="Stalled deals · 14+ days no activity">
+                <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                  <Card>
+                    <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                      Stalled deals · 14+ days no activity
+                    </h2>
                     {stalled.length === 0 ? (
-                      <p className="text-xs text-[#4A5568]">
-                        No deals have gone quiet for 14 days or more.
-                      </p>
+                      <EmptyState
+                        icon="done"
+                        title="No stalled deals"
+                        description="All deals in your pipeline have had recent activity within the last 14 days."
+                      />
                     ) : (
-                      <div className="space-y-3">
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                         {stalled.map((d) => (
                           <div
                             key={d.id}
-                            className="rounded-lg border border-[#E5E1D8] p-3 flex items-center justify-between"
+                            style={{
+                              border: '1px solid var(--fm-border)',
+                              borderRadius: 'var(--fm-r-md)',
+                              padding: 12,
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              alignItems: 'center',
+                              gap: 10,
+                              flexWrap: 'wrap',
+                            }}
                           >
                             <div>
-                              <b className="block text-xs font-semibold text-ink">
-                                {d.startup_name}
-                              </b>
-                              <span className="text-xs text-[#8A5700]">
+                              <div style={{ fontWeight: 600, fontSize: 13.5 }}>{d.startup_name}</div>
+                              <div style={{ fontSize: 12, color: 'var(--fm-amber-ink)', marginTop: 2 }}>
                                 No activity for {daysSince(d.last_activity_at)}d · Stage:{' '}
                                 {stageLabel(d.stage)}
-                              </span>
+                              </div>
                             </div>
-                            <button
-                              type="button"
-                              onClick={() => openDrawer(d)}
-                              className="rounded-lg border border-[#E5E1D8] bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-                            >
+                            <Button variant="ghost" size="sm" onClick={() => openDrawer(d)}>
                               Schedule follow-up
-                            </button>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </Card>
-                </div>
-              )}
-
-              <div className="mt-6 rounded-lg bg-[#F3EBDD] p-3 text-xs text-[#806236]">
-                <LockKeyhole className="mr-2 inline" size={14} />
-                Pipeline stage, ticket size, deal probability and notes are private to your investment
-                team.
-              </div>
-
-              <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
-
-              {/* Quick Drawer */}
-              {drawer && (
-                <div
-                  className="fixed inset-0 z-40 bg-ink/40 backdrop-blur-sm"
-                  onClick={() => setDrawer(null)}
-                >
-                  <aside
-                    className="absolute right-0 top-0 h-full w-full max-w-md overflow-y-auto bg-[#FAF8F4] p-6 shadow-2xl"
-                    onClick={(e) => e.stopPropagation()}
-                  >
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold uppercase tracking-wider text-[#806236]">
-                        Deal management
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setDrawer(null)}
-                        className="rounded p-1 hover:bg-black/5"
-                      >
-                        <X size={18} />
-                      </button>
-                    </div>
-
-                    <h2 className="serif mt-4 text-2xl font-bold text-ink">{drawer.startup_name}</h2>
-                    <p className="mt-1 text-xs text-[#4A5568]">{drawer.startup_tagline}</p>
-
-                    <div className="mt-4 flex flex-wrap gap-2">
-                      <span className="rounded-full bg-[#F3F4F6] px-2.5 py-0.5 text-xs text-[#4A5568]">
-                        {stageLabel(draft.stage)}
-                      </span>
-                      {drawer.startup_sector && (
-                        <span className="rounded-full bg-[#F3F4F6] px-2.5 py-0.5 text-xs text-[#4A5568]">
-                          {drawer.startup_sector}
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="mt-5 space-y-4">
-                      <div>
-                        <label htmlFor="drawer-stage" className="block text-xs font-medium text-ink">
-                          Pipeline stage
-                        </label>
-                        <select
-                          id="drawer-stage"
-                          value={draft.stage}
-                          onChange={(e) => setDraft((prev) => ({ ...prev, stage: e.target.value }))}
-                          className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                        >
-                          {PIPELINE_STAGE_ORDER.map((x) => (
-                            <option key={x} value={x}>
-                              {stageLabel(x)}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label htmlFor="drawer-ticket" className="block text-xs font-medium text-ink">
-                          Expected ticket size (₹)
-                        </label>
-                        <input
-                          id="drawer-ticket"
-                          type="number"
-                          min="0"
-                          value={draft.ticket_size}
-                          onChange={(e) =>
-                            setDraft((prev) => ({ ...prev, ticket_size: e.target.value }))
-                          }
-                          className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="drawer-prob" className="block text-xs font-medium text-ink">
-                          Probability (%)
-                        </label>
-                        <input
-                          id="drawer-prob"
-                          type="number"
-                          min="0"
-                          max="100"
-                          value={draft.probability}
-                          onChange={(e) =>
-                            setDraft((prev) => ({ ...prev, probability: e.target.value }))
-                          }
-                          className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="drawer-next" className="block text-xs font-medium text-ink">
-                          Next action step
-                        </label>
-                        <input
-                          id="drawer-next"
-                          value={draft.next_step}
-                          onChange={(e) =>
-                            setDraft((prev) => ({ ...prev, next_step: e.target.value }))
-                          }
-                          className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                        />
-                      </div>
-
-                      <div>
-                        <label htmlFor="drawer-note" className="block text-xs font-medium text-ink">
-                          Fit note
-                        </label>
-                        <textarea
-                          id="drawer-note"
-                          rows={3}
-                          value={draft.fit_note}
-                          onChange={(e) =>
-                            setDraft((prev) => ({ ...prev, fit_note: e.target.value }))
-                          }
-                          className="mt-1 w-full rounded-lg border border-[#E5E1D8] p-2.5 text-xs focus:border-ink focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <div className="mt-6 flex flex-wrap gap-2">
-                      <Button onClick={saveDrawer}>Save changes</Button>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          try {
-                            await api.investorDeals.remove(drawer.id);
-                            notify('Deal removed from pipeline.');
-                            setDrawer(null);
-                            load();
-                          } catch (err) {
-                            notify(err instanceof ApiError ? err.message : 'Could not remove deal.');
-                          }
-                        }}
-                        className="rounded-lg border border-red-200 px-3 py-2 text-xs font-medium text-red-600 hover:bg-red-50"
-                      >
-                        Remove deal
-                      </button>
-                    </div>
-
-                    <div className="mt-6 grid grid-cols-2 gap-2 text-xs">
-                      <Link
-                        href={`/investor/startups/${drawer.startup_slug}`}
-                        className="rounded-lg border border-[#E5E1D8] bg-white p-3 font-semibold text-ink hover:bg-[#FAF8F4]"
-                      >
-                        Profile →
-                      </Link>
-                      <Link
-                        href="/investor/compare"
-                        className="rounded-lg border border-[#E5E1D8] bg-white p-3 font-semibold text-ink hover:bg-[#FAF8F4]"
-                      >
-                        Compare →
-                      </Link>
-                    </div>
-                  </aside>
-                </div>
-              )}
-
-              {/* Add Startup Modal */}
-              {modal === 'add' && (
-                <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm">
-                  <section
-                    role="dialog"
-                    aria-modal="true"
-                    className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-                  >
-                    <div className="mb-4 flex items-center justify-between">
-                      <h2 className="serif text-xl font-bold text-ink">Add to pipeline</h2>
-                      <button type="button" onClick={() => setModal('')}>
-                        <X size={18} />
-                      </button>
-                    </div>
-                    {shortlist.length === 0 ? (
-                      <p className="text-xs text-[#4A5568]">
-                        Your shortlist is empty. Bookmark a startup from Discover to add it to your
-                        pipeline here.
-                      </p>
-                    ) : (
-                      <div className="space-y-2">
-                        {shortlist.map((e) => (
-                          <div
-                            key={e.id}
-                            className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-3"
-                          >
-                            <span className="text-xs font-semibold text-ink">{e.startup_name}</span>
-                            <Button
-                              secondary
-                              disabled={addingShortlistId === e.id}
-                              onClick={async () => {
-                                if (addingShortlistId) return;
-                                setAddingShortlistId(e.id);
-                                try {
-                                  await api.investorDeals.create({
-                                    startup_org_id: e.startup_org_id,
-                                    stage: 'interested',
-                                  });
-                                  setShortlist((prev) => prev.filter((entry) => entry.id !== e.id));
-                                  notify(`Added ${e.startup_name} to the pipeline.`);
-                                  load();
-                                } catch (err) {
-                                  if (err instanceof ApiError && err.status === 409) {
-                                    setShortlist((prev) => prev.filter((entry) => entry.id !== e.id));
-                                    try {
-                                      await api.investorShortlist.remove(e.id);
-                                    } catch {
-                                      // The deal already exists; the shortlist will reconcile on reload.
-                                    }
-                                    notify(`${e.startup_name} is already in the pipeline.`);
-                                  } else {
-                                    notify(err instanceof ApiError ? err.message : 'Could not add deal.');
-                                  }
-                                } finally {
-                                  setAddingShortlistId(null);
-                                }
-                              }}
-                            >
-                              {addingShortlistId === e.id ? 'Adding…' : 'Add deal'}
                             </Button>
                           </div>
                         ))}
                       </div>
                     )}
-                    <div className="mt-4 flex justify-end">
-                      <Link
-                        href="/investor/discover"
-                        className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                      >
-                        Discover startups →
-                      </Link>
-                    </div>
-                    <div className="mt-4 flex justify-end">
-                      <button
-                        type="button"
-                        onClick={() => setModal('')}
-                        className="rounded-lg border px-3 py-2 text-xs font-medium text-[#4A5568]"
-                      >
-                        Close
-                      </button>
-                    </div>
-                  </section>
+                  </Card>
                 </div>
+              </div>
+            )}
+
+            <Card variant="soft">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                <Icon name="trust" size={16} />
+                <span>
+                  Pipeline stage, ticket size, deal probability and notes are private to your
+                  investment team.
+                </span>
+              </div>
+            </Card>
+
+            <InvestorDisclaimer
+              onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+            />
+
+            {/* Deal Management Drawer */}
+            <Drawer
+              open={Boolean(drawer)}
+              onOpenChange={(open) => {
+                if (!open) setDrawer(null);
+              }}
+              title={drawer?.startup_name || 'Deal management'}
+              description={drawer?.startup_tagline || 'Update stage, ticket size, probability, and next steps.'}
+            >
+              {drawer && (
+                <form
+                  onSubmit={saveDrawer}
+                  style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}
+                >
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <Badge variant="green">{stageLabel(draft.stage)}</Badge>
+                    {drawer.startup_sector && (
+                      <Badge variant="neutral">{drawer.startup_sector}</Badge>
+                    )}
+                  </div>
+
+                  <label
+                    htmlFor="drawer-stage"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Pipeline stage
+                    <select
+                      id="drawer-stage"
+                      className="fm-select"
+                      value={draft.stage}
+                      onChange={(e) => setDraft((prev) => ({ ...prev, stage: e.target.value }))}
+                    >
+                      {PIPELINE_STAGE_ORDER.map((x) => (
+                        <option key={x} value={x}>
+                          {stageLabel(x)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  <label
+                    htmlFor="drawer-ticket"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Expected ticket size (₹)
+                    <input
+                      id="drawer-ticket"
+                      type="number"
+                      min="0"
+                      className="fm-input"
+                      value={draft.ticket_size}
+                      onChange={(e) =>
+                        setDraft((prev) => ({ ...prev, ticket_size: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="drawer-prob"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Probability (%)
+                    <input
+                      id="drawer-prob"
+                      type="number"
+                      min="0"
+                      max="100"
+                      className="fm-input"
+                      value={draft.probability}
+                      onChange={(e) =>
+                        setDraft((prev) => ({ ...prev, probability: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="drawer-next"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Next action step
+                    <input
+                      id="drawer-next"
+                      className="fm-input"
+                      value={draft.next_step}
+                      onChange={(e) =>
+                        setDraft((prev) => ({ ...prev, next_step: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="drawer-note"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Fit note
+                    <textarea
+                      id="drawer-note"
+                      rows={3}
+                      className="fm-textarea"
+                      value={draft.fit_note}
+                      onChange={(e) =>
+                        setDraft((prev) => ({ ...prev, fit_note: e.target.value }))
+                      }
+                    />
+                  </label>
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 4 }}>
+                    <Button type="submit" variant="primary" loading={savingDrawer}>
+                      {savingDrawer ? 'Saving…' : 'Save changes'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      loading={removingDeal}
+                      onClick={handleRemoveDeal}
+                      style={{ color: 'var(--fm-amber-ink)' }}
+                    >
+                      <Icon name="delete" size={14} />
+                      {removingDeal ? 'Removing…' : 'Remove deal'}
+                    </Button>
+                  </div>
+
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: '1fr 1fr',
+                      gap: 8,
+                      paddingTop: 12,
+                      borderTop: '1px solid var(--fm-border)',
+                    }}
+                  >
+                    <Link
+                      href={`/investor/startups/${drawer.startup_slug}`}
+                      className="fm-btn fm-btn--ghost fm-btn--sm"
+                    >
+                      Profile
+                      <Icon name="openElsewhere" size={14} />
+                    </Link>
+                    <Link href="/investor/compare" className="fm-btn fm-btn--ghost fm-btn--sm">
+                      Compare
+                      <Icon name="next" size={14} />
+                    </Link>
+                  </div>
+                </form>
               )}
-            </>
-          )}
-        </>
-      )}
-    </InvestorShell>
+            </Drawer>
+
+            {/* Add Startup Modal */}
+            <Modal
+              open={addModalOpen}
+              onOpenChange={setAddModalOpen}
+              title="Add to pipeline"
+              description="Promote a startup from your shortlist into your deal pipeline."
+            >
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginTop: 12 }}>
+                {shortlist.length === 0 ? (
+                  <EmptyState
+                    icon="shortlist"
+                    title="Your shortlist is empty"
+                    description="Bookmark a startup from Discover to add it to your pipeline here."
+                    actionLabel="Discover startups"
+                    actionHref="/investor/discover"
+                  />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {shortlist.map((e) => (
+                      <div
+                        key={e.id}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 10,
+                          padding: 12,
+                          borderRadius: 'var(--fm-r-md)',
+                          border: '1px solid var(--fm-border)',
+                        }}
+                      >
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                          <Avatar name={e.startup_name || 'Startup'} size={32} />
+                          <span style={{ fontWeight: 600, fontSize: 13.5 }}>{e.startup_name}</span>
+                        </div>
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          loading={addingShortlistId === e.id}
+                          onClick={async () => {
+                            if (addingShortlistId) return;
+                            setAddingShortlistId(e.id);
+                            try {
+                              await api.investorDeals.create({
+                                startup_org_id: e.startup_org_id,
+                                stage: 'interested',
+                              });
+                              setShortlist((prev) => prev.filter((entry) => entry.id !== e.id));
+                              toast({
+                                title: `Added ${e.startup_name} to the pipeline.`,
+                                variant: 'success',
+                              });
+                              load();
+                            } catch (err) {
+                              if (err instanceof ApiError && err.status === 409) {
+                                setShortlist((prev) => prev.filter((entry) => entry.id !== e.id));
+                                try {
+                                  await api.investorShortlist.remove(e.id);
+                                } catch {
+                                  // The deal already exists; the shortlist will reconcile on reload.
+                                }
+                                toast({
+                                  title: `${e.startup_name} is already in the pipeline.`,
+                                  variant: 'info',
+                                });
+                              } else {
+                                toast({
+                                  title:
+                                    err instanceof ApiError ? err.message : 'Could not add deal.',
+                                  variant: 'error',
+                                });
+                              }
+                            } finally {
+                              setAddingShortlistId(null);
+                            }
+                          }}
+                        >
+                          {addingShortlistId === e.id ? 'Adding…' : 'Add deal'}
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    paddingTop: 8,
+                  }}
+                >
+                  <Link href="/investor/discover" className="fm-link" style={{ fontSize: 13 }}>
+                    Discover startups
+                  </Link>
+                  <Button type="button" variant="ghost" onClick={() => setAddModalOpen(false)}>
+                    Close
+                  </Button>
+                </div>
+              </div>
+            </Modal>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorPipelinePage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorPipelineLoading />}>
+        <PipelineContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
