@@ -15,9 +15,6 @@ import {
   Modal,
   PageHeader,
   ProgressBar,
-  Skeleton,
-  SkeletonCircle,
-  SkeletonText,
   ToastProvider,
   useToast,
 } from '@/components/ui/index';
@@ -25,6 +22,7 @@ import { api } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
 import { InvestorDisclaimer } from '../../investor-data';
 import { PublicDocumentsPanel } from '@/components/data-room/shared';
+import InvestorStartupDetailLoading from './loading';
 
 const TABS = [
   'Overview',
@@ -234,43 +232,7 @@ function InvestorStartupProfileContent() {
   const saved = Boolean(shortlistEntryId);
 
   if (loading) {
-    return (
-      <AppShell role="investor">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
-          <div className="fm-page-header">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <Skeleton style={{ width: 180, height: 14 }} />
-              <Skeleton style={{ width: 280, height: 32 }} />
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Skeleton style={{ width: 90, height: 36, borderRadius: 'var(--fm-r-pill)' }} />
-              <Skeleton style={{ width: 130, height: 36, borderRadius: 'var(--fm-r-pill)' }} />
-            </div>
-          </div>
-          <div className="fm-bento" style={{ gridTemplateColumns: '2fr 1fr' }}>
-            <div className="fm-card fm-card--hero" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                <SkeletonCircle size={56} />
-                <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <Skeleton style={{ width: '48%', height: 22 }} />
-                  <Skeleton style={{ width: '75%', height: 14 }} />
-                </div>
-              </div>
-              <SkeletonText lines={2} />
-            </div>
-            <div className="fm-card fm-card--lg" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Skeleton style={{ width: '60%', height: 16 }} />
-              <Skeleton style={{ width: '45%', height: 32 }} />
-              <Skeleton style={{ width: '100%', height: 8, borderRadius: 'var(--fm-r-pill)' }} />
-            </div>
-          </div>
-          <div className="fm-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Skeleton style={{ width: 180, height: 20 }} />
-            <SkeletonText lines={4} />
-          </div>
-        </div>
-      </AppShell>
-    );
+    return <InvestorStartupDetailLoading />;
   }
 
   if (loadError || !startup) {
@@ -347,7 +309,7 @@ function InvestorStartupProfileContent() {
               </Button>
               {introPending ? (
                 <Badge variant="green">
-                  <Icon name="checkCircle" size={13} />
+                  <Icon name="checkCircle" size={12} />
                   Request sent
                 </Badge>
               ) : (
@@ -483,7 +445,16 @@ function InvestorStartupProfileContent() {
 
         {/* Main Bento (1.5fr 1fr) */}
         <div className="fm-bento" style={{ gridTemplateColumns: '1.5fr 1fr', alignItems: 'start' }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+          <div
+            key={tab}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--fm-gap)',
+              animation: 'fmTabIn 180ms ease-out',
+            }}
+          >
+            <style>{'@keyframes fmTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }'}</style>
             {tab === 'Overview' && (
               <>
                 <Card>
@@ -496,8 +467,8 @@ function InvestorStartupProfileContent() {
                       style={{
                         display: 'grid',
                         gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
-                        gap: 14,
-                        marginTop: 18,
+                        gap: 12,
+                        marginTop: 16,
                       }}
                     >
                       {startup.problem ? (
@@ -519,7 +490,7 @@ function InvestorStartupProfileContent() {
                 {milestones.length > 0 ? (
                   <Card>
                     <h3 className="fm-h3" style={{ marginTop: 0 }}>Recent milestones</h3>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                       {milestones.map((m, idx) => (
                         <div
                           key={m.id || idx}
@@ -605,7 +576,7 @@ function InvestorStartupProfileContent() {
                     description="This startup has not published fundraising terms yet. Request an intro to connect with the founders."
                   />
                 ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                     {(rounds.length > 0 ? rounds : [activeRound]).map((r, idx) => (
                       <div
                         key={r.id || idx}
@@ -897,7 +868,7 @@ function InvestorStartupProfileContent() {
 export default function InvestorStartupProfilePage() {
   return (
     <ToastProvider>
-      <Suspense fallback={null}>
+      <Suspense fallback={<InvestorStartupDetailLoading />}>
         <InvestorStartupProfileContent />
       </Suspense>
     </ToastProvider>
