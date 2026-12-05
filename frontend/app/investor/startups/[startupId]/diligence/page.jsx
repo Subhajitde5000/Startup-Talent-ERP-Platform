@@ -13,13 +13,12 @@ import {
   Icon,
   PageHeader,
   ProgressBar,
-  Skeleton,
-  SkeletonText,
   ToastProvider,
   useToast,
 } from '@/components/ui/index';
 import { api } from '@/lib/api/client';
 import { InvestorDisclaimer } from '../../../investor-data';
+import InvestorStartupDiligenceLoading from './loading';
 
 const TABS = [
   'Overview',
@@ -313,37 +312,7 @@ function StartupDiligenceContent() {
   const tabOptions = useMemo(() => TABS.map((t) => ({ value: t, label: t })), []);
 
   if (loading) {
-    return (
-      <AppShell role="investor">
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
-          <div className="fm-page-header">
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <Skeleton style={{ width: 200, height: 14 }} />
-              <Skeleton style={{ width: 320, height: 32 }} />
-            </div>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <Skeleton style={{ width: 110, height: 36, borderRadius: 'var(--fm-r-pill)' }} />
-              <Skeleton style={{ width: 120, height: 36, borderRadius: 'var(--fm-r-pill)' }} />
-            </div>
-          </div>
-          <div className="fm-bento" style={{ gridTemplateColumns: '2fr 1fr' }}>
-            <div className="fm-card fm-card--hero" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-              <Skeleton style={{ width: '55%', height: 22 }} />
-              <Skeleton style={{ width: '100%', height: 10, borderRadius: 'var(--fm-r-pill)' }} />
-              <Skeleton style={{ width: '40%', height: 14 }} />
-            </div>
-            <div className="fm-card fm-card--lg" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-              <Skeleton style={{ width: '50%', height: 16 }} />
-              <Skeleton style={{ width: '45%', height: 32 }} />
-            </div>
-          </div>
-          <div className="fm-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-            <Skeleton style={{ width: 160, height: 20 }} />
-            <SkeletonText lines={4} />
-          </div>
-        </div>
-      </AppShell>
-    );
+    return <InvestorStartupDiligenceLoading />;
   }
 
   if (loadError) {
@@ -460,6 +429,8 @@ function StartupDiligenceContent() {
 
         <FilterChips options={tabOptions} value={tab} onChange={setTab} />
 
+        <div key={tab} style={{ animation: 'fmTabIn 180ms ease-out' }}>
+          <style>{'@keyframes fmTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }'}</style>
         {tab === 'Overview' && (
           <div className="fm-bento" style={{ gridTemplateColumns: '1fr 1fr' }}>
             <Card>
@@ -509,7 +480,7 @@ function StartupDiligenceContent() {
                 style={{
                   display: 'grid',
                   gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
-                  gap: 10,
+                  gap: 12,
                   alignItems: 'end',
                 }}
               >
@@ -562,7 +533,7 @@ function StartupDiligenceContent() {
                   description="Add diligence items above to track legal, financial, and technical verification."
                 />
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {checklistItems.map((item) => (
                     <div
                       key={item.id}
@@ -597,7 +568,12 @@ function StartupDiligenceContent() {
                             </option>
                           ))}
                         </select>
-                        <Button variant="ghost" size="sm" onClick={() => removeItem(item)}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeItem(item)}
+                          aria-label={`Remove ${item.title}`}
+                        >
                           <Icon name="xCircle" size={14} />
                         </Button>
                       </div>
@@ -638,7 +614,7 @@ function StartupDiligenceContent() {
                   description="Track open questions for the founder team here."
                 />
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {questions.map((q) => (
                     <div
                       key={q.id}
@@ -664,7 +640,12 @@ function StartupDiligenceContent() {
                           <option value="answered">Answered</option>
                           <option value="needs_info">Needs follow-up</option>
                         </select>
-                        <Button variant="ghost" size="sm" onClick={() => removeItem(q)}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeItem(q)}
+                          aria-label={`Remove question: ${q.title}`}
+                        >
                           <Icon name="xCircle" size={14} />
                         </Button>
                       </div>
@@ -725,7 +706,7 @@ function StartupDiligenceContent() {
                   description="Capture key strengths, red flags, and diligence risks here."
                 />
               ) : (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {findings.map((f) => (
                     <div
                       key={f.id}
@@ -750,7 +731,12 @@ function StartupDiligenceContent() {
                           <p className="fm-muted" style={{ margin: '6px 0 0', fontSize: 13 }}>{f.notes}</p>
                         ) : null}
                       </div>
-                      <Button variant="ghost" size="sm" onClick={() => removeItem(f)}>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => removeItem(f)}
+                        aria-label={`Remove finding: ${f.title}`}
+                      >
                         <Icon name="xCircle" size={14} />
                       </Button>
                     </div>
@@ -774,7 +760,7 @@ function StartupDiligenceContent() {
                 {savingScores ? 'Saving...' : 'Save scorecard'}
               </Button>
             </div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {SCORE_WEIGHTS.map(([label, weight]) => (
                 <div
                   key={label}
@@ -844,6 +830,7 @@ function StartupDiligenceContent() {
             />
           </Card>
         )}
+        </div>
 
         <InvestorDisclaimer
           onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
