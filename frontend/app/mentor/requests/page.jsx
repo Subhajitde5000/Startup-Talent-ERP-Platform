@@ -1,18 +1,26 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Search, ShieldCheck, X } from 'lucide-react';
-import MentorPageShell from '../mentor-page-shell';
-import { Card } from '../mentor-data';
-import { api, ApiError } from '@/lib/api/client';
 import {
-  EmptyBlock,
-  ErrorBlock,
-  FieldError,
-  LoadingBlock,
-  fieldErrorsFrom,
-} from '@/components/async-state';
+  AppShell,
+  Avatar,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Icon,
+  Modal,
+  PageHeader,
+  SearchPill,
+  StatCard,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
+import { api, ApiError } from '@/lib/api/client';
+import { FieldError, fieldErrorsFrom } from '@/components/async-state';
 import {
   MENTORSHIP_STATUS_LABEL,
   STAGE_LABEL,
@@ -20,14 +28,10 @@ import {
   formatInstant,
   formatMoney,
 } from '@/lib/mentorship-labels';
+import { MentorRequestsSkeleton } from './loading';
 
 /**
  * Tabs map onto the API's status values.
- *
- * "Invitations sent" has no tab: 8b has no mentor-initiated invite endpoint,
- * so that list would have been an empty promise. "Auto-match suggestions"
- * also has no source — `fit_score` is never written — so it is gone rather
- * than filled with invented ranking.
  */
 const TABS = [
   { key: 'Incoming', statuses: ['requested'] },
@@ -35,11 +39,17 @@ const TABS = [
   { key: 'Past', statuses: ['completed', 'declined', 'cancelled'] },
 ];
 
-/** Sent-to-startup requests cannot be edited by a mentor; nothing else can. */
 const CAN_RESPOND = ['requested'];
 
-export default function MentorRequestsPage() {
-  const [toast, setToast] = useState('');
+function statusBadgeVariant(status) {
+  if (status === 'active' || status === 'completed') return 'green';
+  if (status === 'requested' || status === 'paused') return 'warn';
+  return 'neutral';
+}
+
+function MentorRequestsContent() {
+  const { toast } = useToast();
+
   const [tab, setTab] = useState('Incoming');
   const [search, setSearch] = useState('');
   const [stageFilter, setStageFilter] = useState('All stages');
@@ -57,11 +67,6 @@ export default function MentorRequestsPage() {
   const [formErrs, setFormErrs] = useState({});
   const [formError, setFormError] = useState('');
   const [saving, setSaving] = useState(false);
-
-  const notify = useCallback((x) => {
-    setToast(x);
-    setTimeout(() => setToast(''), 2600);
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -85,6 +90,13 @@ export default function MentorRequestsPage() {
       alive = false;
     };
   }, [reload]);
+
+  const counts = useMemo(() => {
+    const incoming = items.filter((m) => TABS[0].statuses.includes(m.status)).length;
+    const active = items.filter((m) => TABS[1].statuses.includes(m.status)).length;
+    const past = items.filter((m) => TABS[2].statuses.includes(m.status)).length;
+    return { incoming, active, past };
+  }, [items]);
 
   const activeTab = TABS.find((t) => t.key === tab) || TABS[0];
 
@@ -113,14 +125,14 @@ export default function MentorRequestsPage() {
     return sorted;
   }, [items, activeTab, search, stageFilter, sort]);
 
-  const openModal = (kind, row) => {
+  const openModal = useCallback((kind, row) => {
     setSelected(row);
     setModal(kind);
     setNote('');
     setDeclineReason('');
     setFormErrs({});
     setFormError('');
-  };
+  }, []);
 
   /** All three actions share one write path and one error mapping. */
   const runAction = async (fn, successMessage) => {
@@ -132,7 +144,7 @@ export default function MentorRequestsPage() {
       setItems((prev) => prev.map((m) => (m.id === updated.id ? updated : m)));
       setModal('');
       setSelected(null);
-      notify(successMessage);
+      toast({ title: successMessage, variant: 'success' });
     } catch (err) {
       const errs = fieldErrorsFrom(err);
       if (Object.keys(errs).length) setFormErrs(errs);
@@ -171,358 +183,483 @@ export default function MentorRequestsPage() {
     const fee = formatMoney(m.fee_amount, m.currency);
     const needs = m.needs || [];
     return (
-      <article key={m.id} className="rounded-xl border border-[#E5E1D8] bg-white p-5">
-        <div className="flex items-start gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#F3EBDD] font-serif text-lg font-semibold text-[#806236]">
-            {s.avatar_initials || '–'}
-          </span>
-          <div className="flex-1">
-            <h2 className="font-semibold text-[#0F1B2D]">{s.display_name}</h2>
-            <p className="mt-1 text-xs text-[#4A5568]">
-              {s.stage ? STAGE_LABEL[s.stage] || s.stage : 'Stage not set'}
-              {s.sector ? ` · ${s.sector}` : ''}
-              {s.city ? ` · ${s.city}` : ''}
-            </p>
-          </div>
-          <span className="rounded-full bg-[#FFF3D6] px-2 py-1 text-xs font-medium text-[#8A5700]">
-            {formatDate(m.created_at) || '—'}
-          </span>
-        </div>
-        <div className="mt-3 rounded-lg bg-[#FAF8F4] p-3">
-          <p className="text-xs leading-5 text-[#0F1B2D]">
-            “{m.goal || 'No goal was provided.'}”
-          </p>
-          {needs.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-1">
-              {needs.map((n) => (
-                <span
-                  key={n}
-                  className="rounded-full bg-white px-2 py-1 text-xs text-[#4A5568]"
-                >
-                  {n}
-                </span>
-              ))}
+      <Card key={m.id} style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 }}>
+              <Avatar name={s.display_name || 'Startup'} size={44} />
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontWeight: 700, fontSize: 16, color: 'var(--fm-ink)' }}>
+                  {s.display_name}
+                </h2>
+                <p className="fm-muted" style={{ margin: '3px 0 0', fontSize: 12 }}>
+                  {s.stage ? STAGE_LABEL[s.stage] || s.stage : 'Stage not set'}
+                  {s.sector ? ` · ${s.sector}` : ''}
+                  {s.city ? ` · ${s.city}` : ''}
+                </p>
+              </div>
             </div>
-          )}
-        </div>
-        <div className="mt-3 flex flex-wrap justify-between gap-2 text-xs text-[#4A5568]">
-          <span>
-            {[m.cadence, fee ? `${fee} per session` : null].filter(Boolean).join(' · ') ||
-              'Terms not specified'}
-          </span>
-          <span className="font-semibold text-[#9A7A45]">
-            {MENTORSHIP_STATUS_LABEL[m.status] || m.status}
-          </span>
-        </div>
-        <div className="mt-4 flex justify-end gap-2">
-          <button
-            type="button"
-            onClick={() => openModal('details', m)}
-            className="rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
+            <Badge variant="warn">{formatDate(m.created_at) || '—'}</Badge>
+          </div>
+
+          <div
+            style={{
+              marginTop: 12,
+              padding: 12,
+              borderRadius: 'var(--fm-r-sm)',
+              background: 'var(--fm-bg)',
+            }}
           >
+            <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5, color: 'var(--fm-ink)' }}>
+              “{m.goal || 'No goal was provided.'}”
+            </p>
+            {needs.length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+                {needs.map((n) => (
+                  <Badge key={n} variant="neutral">{n}</Badge>
+                ))}
+              </div>
+            )}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginTop: 12, fontSize: 12 }}>
+            <span className="fm-muted">
+              {[m.cadence, fee ? `${fee} per session` : null].filter(Boolean).join(' · ') ||
+                'Terms not specified'}
+            </span>
+            <Badge variant={statusBadgeVariant(m.status)}>
+              {MENTORSHIP_STATUS_LABEL[m.status] || m.status}
+            </Badge>
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--fm-border)', paddingTop: 12 }}>
+          <Button variant="sm" onClick={() => openModal('details', m)}>
             View details
-          </button>
+          </Button>
           {CAN_RESPOND.includes(m.status) ? (
             <>
-              <button
-                type="button"
+              <Button
+                variant="sm"
                 onClick={() => openModal('decline', m)}
-                className="rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs font-semibold text-[#B42318] hover:bg-[#FEE4E2]"
+                style={{ color: 'var(--fm-amber-ink)', borderColor: 'var(--fm-amber-border)' }}
               >
                 Decline
-              </button>
-              <button
-                type="button"
+              </Button>
+              <Button
+                variant="primary"
                 onClick={() => openModal('accept', m)}
-                className="rounded-lg bg-[#0F1B2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1C2B42]"
+                style={{ minHeight: 36, padding: '0 14px', fontSize: 12 }}
               >
                 Accept
-              </button>
+              </Button>
             </>
           ) : (
             <Link
               href={`/mentor/startups/${m.id}`}
-              className="rounded-lg bg-[#0F1B2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1C2B42]"
+              className="fm-btn fm-btn--primary"
+              style={{ minHeight: 36, padding: '0 14px', fontSize: 12 }}
             >
-              Open mentorship
+              <span>Open mentorship</span>
+              <Icon name="next" size={14} />
             </Link>
           )}
         </div>
-      </article>
+      </Card>
     );
   };
 
-  const body = () => {
-    if (phase === 'loading') return <LoadingBlock label="Loading requests…" rows={2} />;
-    if (phase === 'error')
-      return <ErrorBlock message={loadError} onRetry={() => setReload((n) => n + 1)} />;
-    if (filtered.length === 0) {
-      return (
-        <EmptyBlock
-          title={
-            search || stageFilter !== 'All stages'
-              ? 'No requests match these filters'
-              : tab === 'Incoming'
-                ? 'No incoming requests'
-                : tab === 'Active'
-                  ? 'No active mentorships'
-                  : 'Nothing in your past requests'
-          }
-          hint={
-            search || stageFilter !== 'All stages'
-              ? 'Clear the search or stage filter to see everything.'
-              : tab === 'Incoming'
-                ? 'Startups that request you will appear here for a decision.'
-                : tab === 'Active'
-                  ? 'Accepted mentorships appear here until they end.'
-                  : 'Declined, cancelled and completed mentorships are kept here.'
-          }
-        />
-      );
-    }
-    return <div className="grid gap-4 lg:grid-cols-2">{filtered.map(renderCard)}</div>;
-  };
+  const hasFilters = Boolean(search.trim() || stageFilter !== 'All stages');
 
   return (
-    <MentorPageShell active="Requests" toast={toast} notify={notify}>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-[#4A5568]">
-            Mentor workspace <span className="mx-2 text-[#B8955A]">·</span> Forma
-          </p>
-          <h1 className="serif mt-1 text-[30px] font-semibold text-[#0F1B2D]">
-            Startup requests
-          </h1>
-          <p className="mt-1 text-sm text-[#4A5568]">
-            Review incoming mentorship requests and invitations.
-          </p>
-        </div>
-        <Link
-          href="/mentor/discover"
-          className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#0F1B2D] px-4 text-sm font-semibold text-white hover:bg-[#1C2B42]"
-        >
-          <Search size={15} /> Discover startups
-        </Link>
-      </div>
+    <AppShell role="mentor">
+      <div className="fm-stack">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'Requests' },
+          ]}
+          title="Startup requests"
+          subtitle="Review incoming mentorship requests and invitations."
+          actions={
+            <Link href="/mentor/discover" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
+              <Icon name="search" size={16} />
+              <span>Discover startups</span>
+            </Link>
+          }
+        />
 
-      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-        {TABS.map((t) => (
-          <button
-            type="button"
-            key={t.key}
-            onClick={() => setTab(t.key)}
-            className={`min-h-10 shrink-0 rounded-lg px-4 text-xs font-medium transition-colors ${
-              tab === t.key
-                ? 'bg-[#0F1B2D] text-white'
-                : 'border border-[#E5E1D8] bg-white text-[#4A5568] hover:bg-[#FAF8F4]'
-            }`}
-          >
-            {t.key}
-          </button>
-        ))}
-      </div>
+        {phase === 'loading' && <MentorRequestsSkeleton />}
 
-      <div className="mb-4 flex flex-wrap gap-2">
-        <div className="relative min-w-[180px] flex-1">
-          <Search size={15} className="absolute left-3 top-3 text-[#A0A7B4]" />
-          <input
-            aria-label="Search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search startups, stage or need"
-            className="h-10 w-full rounded-lg border border-[#E5E1D8] bg-white pl-9 text-xs focus:border-[#0F1B2D] focus:outline-none"
-          />
-        </div>
-        <select
-          value={stageFilter}
-          onChange={(e) => setStageFilter(e.target.value)}
-          className="h-10 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-[#0F1B2D] focus:outline-none"
-        >
-          <option>All stages</option>
-          {Object.values(STAGE_LABEL).map((x) => (
-            <option key={x}>{x}</option>
-          ))}
-        </select>
-        <select
-          value={sort}
-          onChange={(e) => setSort(e.target.value)}
-          className="h-10 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-[#0F1B2D] focus:outline-none"
-        >
-          <option>Newest</option>
-          <option>Waiting longest</option>
-          <option>Startup name</option>
-        </select>
-      </div>
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{loadError}</span>
+              </div>
+              <Button variant="sm" onClick={() => setReload((n) => n + 1)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
 
-      {body()}
-
-      {modal && selected && (
-        <div className="fixed inset-0 z-40 grid place-items-center bg-[#0F1B2D]/45 p-4">
-          <section
-            role="dialog"
-            aria-modal="true"
-            className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
-          >
-            <div className="mb-5 flex items-center justify-between">
-              <h2 className="serif text-2xl font-semibold text-[#0F1B2D]">
-                {modal === 'accept'
-                  ? 'Accept mentorship request'
-                  : modal === 'decline'
-                    ? 'Decline request'
-                    : modal === 'cancel'
-                      ? 'Cancel mentorship'
-                      : selected.startup.display_name}
-              </h2>
-              <button
-                type="button"
-                onClick={() => setModal('')}
-                aria-label="Close"
-                className="text-[#4A5568] hover:text-[#0F1B2D]"
-              >
-                <X size={18} />
-              </button>
+        {phase === 'ready' && (
+          <>
+            {/* KPI Stat Row */}
+            <div className="fm-row">
+              <StatCard
+                label="Incoming requests"
+                icon="requests"
+                value={counts.incoming}
+                hint={counts.incoming ? 'Awaiting your decision' : 'No pending requests'}
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              />
+              <StatCard
+                label="Active mentorships"
+                icon="team"
+                value={counts.active}
+                actionLabel="View startups"
+                actionHref="/mentor/startups"
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              />
+              <StatCard
+                label="Past decisions"
+                icon="deliverables"
+                value={counts.past}
+                hint="Completed, declined, or cancelled"
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              />
             </div>
 
-            {modal === 'details' ? (
-              <div className="space-y-3 text-sm">
-                <p>
-                  <b>Goal:</b> {selected.goal || 'Not provided'}
-                </p>
-                <p>
-                  <b>Needs:</b> {(selected.needs || []).join(', ') || 'None listed'}
-                </p>
-                <p>
-                  <b>Cadence:</b> {selected.cadence || 'Not set'}
-                </p>
-                <p>
-                  <b>Fee:</b>{' '}
-                  {formatMoney(selected.fee_amount, selected.currency) || 'No fee set'}
-                </p>
-                <p>
-                  <b>Equity:</b>{' '}
-                  {selected.equity_pct !== null && selected.equity_pct !== undefined
-                    ? `${selected.equity_pct}%`
-                    : 'None'}
-                </p>
-                <p>
-                  <b>Stage:</b>{' '}
-                  {selected.startup.stage
-                    ? STAGE_LABEL[selected.startup.stage] || selected.startup.stage
-                    : 'Not set'}
-                </p>
-                <p>
-                  <b>Requested:</b> {formatInstant(selected.created_at)}
-                </p>
-                {selected.terms && (
-                  <p className="rounded-lg bg-[#FAF8F4] p-3 text-xs">{selected.terms}</p>
-                )}
-              </div>
-            ) : modal === 'decline' ? (
-              <>
-                <label className="block text-sm font-medium text-[#0F1B2D]">
-                  Reason (required)
+            {/* Filter & Search Bar */}
+            <Card>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <FilterChips
+                  value={tab}
+                  onChange={setTab}
+                  options={TABS.map((t) => ({ value: t.key, label: t.key }))}
+                />
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, flex: '1 1 320px', justifyContent: 'flex-end' }}>
+                  <div style={{ minWidth: 200, flex: '1 1 200px', maxWidth: 320 }}>
+                    <SearchPill
+                      value={search}
+                      onChange={setSearch}
+                      placeholder="Search startups, stage or need"
+                    />
+                  </div>
                   <select
-                    value={declineReason}
-                    onChange={(e) => setDeclineReason(e.target.value)}
-                    className="mt-2 h-11 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 focus:outline-none"
+                    aria-label="Filter by stage"
+                    value={stageFilter}
+                    onChange={(e) => setStageFilter(e.target.value)}
+                    style={{
+                      minHeight: 40,
+                      padding: '0 12px',
+                      borderRadius: 'var(--fm-r-sm)',
+                      border: '1px solid var(--fm-border)',
+                      background: 'var(--fm-surface)',
+                      fontSize: 13,
+                    }}
                   >
-                    <option value="">Choose a reason</option>
-                    {[
-                      'Not my expertise',
-                      'At capacity',
-                      'Stage mismatch',
-                      'Terms',
-                      'Other',
-                    ].map((x) => (
+                    <option>All stages</option>
+                    {Object.values(STAGE_LABEL).map((x) => (
                       <option key={x}>{x}</option>
                     ))}
                   </select>
-                </label>
-                <label className="mt-4 block text-sm font-medium text-[#0F1B2D]">
-                  Note
-                  <textarea
-                    rows={3}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Add a helpful, respectful note"
-                    className="mt-2 w-full rounded-lg border border-[#E5E1D8] p-3 text-sm focus:outline-none"
-                  />
-                </label>
-              </>
-            ) : modal === 'accept' ? (
-              <>
-                <p className="text-sm text-[#4A5568]">
-                  Accept {selected.startup.display_name}’s request to create a mentorship
-                  workspace?
-                </p>
-                <label className="mt-4 block text-sm font-medium text-[#0F1B2D]">
-                  Welcome message (optional)
-                  <textarea
-                    rows={3}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Share a short welcome and next step"
-                    className="mt-2 w-full rounded-lg border border-[#E5E1D8] p-3 text-sm focus:outline-none"
-                  />
-                </label>
-                <p className="mt-3 rounded-lg bg-[#FFF8E8] p-3 text-xs text-[#806236]">
-                  Review any equity or advisory terms with a lawyer. The platform does not
-                  provide legal advice.
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-sm text-[#4A5568]">
-                  Cancel this mentorship with {selected.startup.display_name}? Sessions already
-                  booked are not cancelled automatically.
-                </p>
-                <label className="mt-4 block text-sm font-medium text-[#0F1B2D]">
-                  Note (optional)
-                  <textarea
-                    rows={3}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    className="mt-2 w-full rounded-lg border border-[#E5E1D8] p-3 text-sm focus:outline-none"
-                  />
-                </label>
-              </>
-            )}
-
-            {modal !== 'details' && (
-              <>
-                {formError && <FieldError>{formError}</FieldError>}
-                <div className="mt-6 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setModal('')}
-                    className="min-h-10 px-4 text-sm font-medium text-[#4A5568] hover:text-[#0F1B2D]"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="button"
-                    disabled={saving || (modal === 'decline' && !declineReason)}
-                    onClick={() => {
-                      if (modal === 'accept') doAccept();
-                      else if (modal === 'decline') doDecline();
-                      else doCancel();
+                  <select
+                    aria-label="Sort requests"
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value)}
+                    style={{
+                      minHeight: 40,
+                      padding: '0 12px',
+                      borderRadius: 'var(--fm-r-sm)',
+                      border: '1px solid var(--fm-border)',
+                      background: 'var(--fm-surface)',
+                      fontSize: 13,
                     }}
-                    className="min-h-10 rounded-lg bg-[#0F1B2D] px-4 text-sm font-semibold text-white hover:bg-[#1C2B42] disabled:opacity-50"
                   >
-                    {saving
-                      ? 'Saving…'
-                      : modal === 'accept'
-                        ? 'Accept request'
-                        : modal === 'decline'
-                          ? 'Decline request'
-                          : 'Cancel mentorship'}
-                  </button>
+                    <option>Newest</option>
+                    <option>Waiting longest</option>
+                    <option>Startup name</option>
+                  </select>
                 </div>
+              </div>
+            </Card>
+
+            {/* Main Content Row (1.5 : 1) */}
+            <div className="fm-row">
+              <div style={{ flex: '1.5 1 420px', minWidth: 0 }}>
+                {filtered.length === 0 ? (
+                  <Card variant="lg">
+                    <EmptyState
+                      icon={hasFilters ? 'search' : 'requests'}
+                      title={
+                        hasFilters
+                          ? 'No requests match these filters'
+                          : tab === 'Incoming'
+                            ? 'No incoming requests'
+                            : tab === 'Active'
+                              ? 'No active mentorships'
+                              : 'Nothing in your past requests'
+                      }
+                      description={
+                        hasFilters
+                          ? 'Clear the search or stage filter to see everything.'
+                          : tab === 'Incoming'
+                            ? 'Startups that request you will appear here for a decision.'
+                            : tab === 'Active'
+                              ? 'Accepted mentorships appear here until they end.'
+                              : 'Declined, cancelled and completed mentorships are kept here.'
+                      }
+                      action={
+                        hasFilters ? (
+                          <Button
+                            variant="ghost"
+                            onClick={() => {
+                              setSearch('');
+                              setStageFilter('All stages');
+                            }}
+                          >
+                            Clear filters
+                          </Button>
+                        ) : (
+                          <Link href="/mentor/discover" className="fm-btn fm-btn--primary" style={{ color: '#fff' }}>
+                            <Icon name="search" size={16} />
+                            <span>Discover startups</span>
+                          </Link>
+                        )
+                      }
+                    />
+                  </Card>
+                ) : (
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                    {filtered.map(renderCard)}
+                  </div>
+                )}
+              </div>
+
+              {/* Right Sidebar */}
+              <aside style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="hero">
+                  <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                    Decision queue
+                  </span>
+                  <div className="fm-display" style={{ fontSize: 40, fontWeight: 800, color: 'var(--fm-cream)', marginTop: 8, letterSpacing: '-0.03em' }}>
+                    {counts.incoming}
+                  </div>
+                  <p style={{ margin: '6px 0 0', fontSize: 13, color: 'rgba(246, 241, 231, 0.82)', lineHeight: 1.5 }}>
+                    {counts.incoming > 0
+                      ? 'Incoming startup request(s) waiting for your acceptance or decline.'
+                      : 'You are caught up on incoming mentorship requests.'}
+                  </p>
+                  <div style={{ marginTop: 14 }}>
+                    <Link href="/mentor/discover" className="fm-btn fm-btn--light" style={{ color: 'var(--fm-green-deep)' }}>
+                      <Icon name="search" size={16} />
+                      <span>Browse startups</span>
+                    </Link>
+                  </div>
+                </Card>
+
+                <Card>
+                  <h2 className="fm-section-title" style={{ fontSize: 16 }}>Review notes</h2>
+                  <p className="fm-muted" style={{ fontSize: 13, margin: '8px 0 0', lineHeight: 1.5 }}>
+                    Inspect each startup&apos;s goal, cadence, and fee terms before accepting. Declining lets you leave a respectful note explaining capacity or stage fit.
+                  </p>
+                </Card>
+              </aside>
+            </div>
+          </>
+        )}
+
+        {/* Request Details / Accept / Decline / Cancel Modal */}
+        <Modal
+          open={Boolean(modal && selected)}
+          onOpenChange={(open) => {
+            if (!open) setModal('');
+          }}
+          title={
+            !selected
+              ? ''
+              : modal === 'accept'
+                ? 'Accept mentorship request'
+                : modal === 'decline'
+                  ? 'Decline request'
+                  : modal === 'cancel'
+                    ? 'Cancel mentorship'
+                    : selected.startup.display_name
+          }
+          footer={
+            modal !== 'details' && selected ? (
+              <>
+                <Button variant="ghost" onClick={() => setModal('')}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="primary"
+                  loading={saving}
+                  disabled={saving || (modal === 'decline' && !declineReason)}
+                  onClick={() => {
+                    if (modal === 'accept') doAccept();
+                    else if (modal === 'decline') doDecline();
+                    else doCancel();
+                  }}
+                >
+                  {saving
+                    ? 'Saving…'
+                    : modal === 'accept'
+                      ? 'Accept request'
+                      : modal === 'decline'
+                        ? 'Decline request'
+                        : 'Cancel mentorship'}
+                </Button>
               </>
-            )}
-          </section>
-        </div>
-      )}
-    </MentorPageShell>
+            ) : undefined
+          }
+        >
+          {selected && modal === 'details' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
+              <div><strong>Goal:</strong> {selected.goal || 'Not provided'}</div>
+              <div><strong>Needs:</strong> {(selected.needs || []).join(', ') || 'None listed'}</div>
+              <div><strong>Cadence:</strong> {selected.cadence || 'Not set'}</div>
+              <div><strong>Fee:</strong> {formatMoney(selected.fee_amount, selected.currency) || 'No fee set'}</div>
+              <div>
+                <strong>Equity:</strong>{' '}
+                {selected.equity_pct !== null && selected.equity_pct !== undefined
+                  ? `${selected.equity_pct}%`
+                  : 'None'}
+              </div>
+              <div>
+                <strong>Stage:</strong>{' '}
+                {selected.startup.stage
+                  ? STAGE_LABEL[selected.startup.stage] || selected.startup.stage
+                  : 'Not set'}
+              </div>
+              <div><strong>Requested:</strong> {formatInstant(selected.created_at)}</div>
+              {selected.terms && (
+                <div style={{ padding: 12, borderRadius: 'var(--fm-r-sm)', background: 'var(--fm-bg)', fontSize: 12 }}>
+                  {selected.terms}
+                </div>
+              )}
+            </div>
+          )}
+
+          {selected && modal === 'decline' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+                <span>Reason (required)</span>
+                <select
+                  value={declineReason}
+                  onChange={(e) => setDeclineReason(e.target.value)}
+                  style={{
+                    minHeight: 44,
+                    padding: '0 12px',
+                    borderRadius: 'var(--fm-r-sm)',
+                    border: '1px solid var(--fm-border)',
+                    background: 'var(--fm-surface)',
+                    fontSize: 13,
+                  }}
+                >
+                  <option value="">Choose a reason</option>
+                  {[
+                    'Not my expertise',
+                    'At capacity',
+                    'Stage mismatch',
+                    'Terms',
+                    'Other',
+                  ].map((x) => (
+                    <option key={x}>{x}</option>
+                  ))}
+                </select>
+              </label>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+                <span>Note</span>
+                <textarea
+                  rows={3}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Add a helpful, respectful note"
+                  style={{
+                    padding: 12,
+                    borderRadius: 'var(--fm-r-sm)',
+                    border: '1px solid var(--fm-border)',
+                    background: 'var(--fm-surface)',
+                    fontSize: 13,
+                  }}
+                />
+              </label>
+            </div>
+          )}
+
+          {selected && modal === 'accept' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                Accept {selected.startup.display_name}’s request to create a mentorship workspace?
+              </p>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+                <span>Welcome message (optional)</span>
+                <textarea
+                  rows={3}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder="Share a short welcome and next step"
+                  style={{
+                    padding: 12,
+                    borderRadius: 'var(--fm-r-sm)',
+                    border: '1px solid var(--fm-border)',
+                    background: 'var(--fm-surface)',
+                    fontSize: 13,
+                  }}
+                />
+              </label>
+              <Banner>
+                Review any equity or advisory terms with a lawyer. The platform does not provide legal advice.
+              </Banner>
+            </div>
+          )}
+
+          {selected && modal === 'cancel' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                Cancel this mentorship with {selected.startup.display_name}? Sessions already booked are not cancelled automatically.
+              </p>
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+                <span>Note (optional)</span>
+                <textarea
+                  rows={3}
+                  value={note}
+                  onChange={(e) => setNote(e.target.value)}
+                  style={{
+                    padding: 12,
+                    borderRadius: 'var(--fm-r-sm)',
+                    border: '1px solid var(--fm-border)',
+                    background: 'var(--fm-surface)',
+                    fontSize: 13,
+                  }}
+                />
+              </label>
+            </div>
+          )}
+
+          {modal !== 'details' && formError && (
+            <div style={{ marginTop: 10 }}>
+              <FieldError>{formError}</FieldError>
+            </div>
+          )}
+        </Modal>
+      </div>
+    </AppShell>
+  );
+}
+
+export default function MentorRequestsPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorRequestsSkeleton />}>
+        <MentorRequestsContent />
+      </Suspense>
+    </ToastProvider>
   );
 }

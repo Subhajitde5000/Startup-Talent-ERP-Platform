@@ -1,58 +1,48 @@
 'use client';
 
-import { useEffect, useState, useMemo } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import {
-  AlertCircle,
-  ArrowRight,
-  Building2,
-  Calendar,
-  CalendarDays,
-  CheckCircle2,
-  Clock,
-  Compass,
-  DollarSign,
-  ExternalLink,
-  Plus,
-  Sliders,
-  Sparkles,
-  TrendingUp,
-  Users,
-  Video,
-} from 'lucide-react';
-import MentorPageShell from '../mentor-page-shell';
-import { Btn, Card } from '../mentor-data';
+  AppShell,
+  Avatar,
+  Badge,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  StatCard,
+  ToastProvider,
+} from '@/components/ui/index';
 import { api, ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
-import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
 import {
   STAGE_LABEL,
-  SESSION_STATUS_CHIP,
   SESSION_STATUS_LABEL,
-  MENTORSHIP_STATUS_CHIP,
   MENTORSHIP_STATUS_LABEL,
   formatInstant,
-  formatDate,
   formatMoney,
 } from '@/lib/mentorship-labels';
+import { MentorDashboardSkeleton } from './loading';
 
-export default function MentorDashboardPage() {
+function statusBadgeVariant(status) {
+  if (status === 'active' || status === 'completed' || status === 'confirmed' || status === 'live') {
+    return 'green';
+  }
+  if (status === 'requested' || status === 'paused' || status === 'rescheduled') {
+    return 'warn';
+  }
+  return 'neutral';
+}
+
+function MentorDashboardContent() {
   const { user } = useAuth();
-  const router = useRouter();
 
-  const [toast, setToast] = useState('');
   const [data, setData] = useState(null);
   const [sessions, setSessions] = useState(null);
   const [pendingRequests, setPendingRequests] = useState([]);
   const [error, setError] = useState('');
   const [phase, setPhase] = useState('loading'); // 'loading' | 'ready' | 'error'
   const [revision, setRevision] = useState(0);
-
-  const notify = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 2800);
-  };
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,612 +78,528 @@ export default function MentorDashboardPage() {
     return () => controller.abort();
   }, [revision]);
 
-  // Next immediate session
   const nextSession = useMemo(() => {
     if (!sessions?.items?.length) return null;
     return sessions.items[0];
   }, [sessions]);
 
-  // Active mentorships
   const activeMentorships = useMemo(() => {
     if (!data?.mentorships?.items) return [];
     return data.mentorships.items;
   }, [data]);
 
   return (
-    <MentorPageShell active="Dashboard" toast={toast} notify={notify}>
-      {/* Header Banner & Quick Actions */}
-      <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-[#4A5568]">
-            <span>Mentor workspace</span>
-            <span className="text-[#B8955A]">·</span>
-            <span>Forma</span>
-          </div>
-          <h1 className="serif mt-1 text-2xl font-bold text-[#0F1B2D] sm:text-3xl">
-            Welcome back{user?.display_name ? `, ${user.display_name}` : ''}
-          </h1>
-          <p className="mt-1 text-sm text-[#4A5568]">
-            Overview of your active startup engagements, upcoming sessions, and earnings.
-          </p>
-        </div>
+    <AppShell role="mentor">
+      <div className="fm-stack">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace' },
+            { label: 'Dashboard' },
+          ]}
+          title={`Welcome back${user?.display_name ? `, ${user.display_name}` : ''}`}
+          subtitle="Overview of your active startup engagements, upcoming sessions, and earnings."
+          actions={
+            <>
+              <Link href="/mentor/discover" className="fm-btn fm-btn--ghost" style={{ color: 'var(--fm-ink)' }}>
+                <Icon name="search" size={16} />
+                <span>Discover Startups</span>
+              </Link>
+              <Link href="/mentor/profile/edit" className="fm-btn fm-btn--ghost">
+                <Icon name="filter" size={16} />
+                <span>Availability</span>
+              </Link>
+              <Link href="/mentor/sessions" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
+                <Icon name="calendar" size={16} />
+                <span>View Schedule</span>
+              </Link>
+            </>
+          }
+        />
 
-        {/* Action Buttons */}
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/mentor/sessions"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[9px] bg-[#0F1B2D] px-4 text-xs font-semibold text-white transition hover:bg-[#1E2D42]"
-          >
-            <Calendar size={14} />
-            View Schedule
-          </Link>
-          <Link
-            href="/mentor/discover"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[9px] border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-[#0F1B2D] transition hover:bg-[#FAF8F4]"
-          >
-            <Compass size={14} className="text-[#9A7A45]" />
-            Discover Startups
-          </Link>
-          <Link
-            href="/mentor/profile/edit"
-            className="inline-flex min-h-10 items-center justify-center gap-1.5 rounded-[9px] border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-[#0F1B2D] transition hover:bg-[#FAF8F4]"
-          >
-            <Sliders size={14} className="text-[#4A5568]" />
-            Availability
-          </Link>
-        </div>
-      </div>
+        {phase === 'loading' && <MentorDashboardSkeleton />}
 
-      {phase === 'loading' && <LoadingBlock label="Loading mentor dashboard…" rows={4} />}
-
-      {phase === 'error' && (
-        <ErrorBlock message={error} onRetry={() => setRevision((n) => n + 1)} />
-      )}
-
-      {phase === 'ready' && data && (
-        <div className="space-y-7">
-          {/* Top Metric Cards */}
-          <section aria-label="Key metrics" className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-            {/* Active Startups */}
-            <div className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm transition hover:shadow-md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#4A5568]">Active Startups</span>
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#F0EBE1] text-[#806236]">
-                  <Users size={16} />
-                </span>
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{error}</span>
               </div>
-              <p className="serif mt-3 text-3xl font-bold text-[#0F1B2D]">
-                {data.impact?.active_startups ?? 0}
-              </p>
-              <div className="mt-3 flex items-center justify-between border-t border-[#F3F0EA] pt-2 text-[11px] text-[#6B7280]">
-                <span>Total mentored: {data.impact?.startups_mentored ?? 0}</span>
-                <Link
-                  href="/mentor/startups"
-                  className="font-semibold text-[#9A7A45] hover:underline"
-                >
-                  View all →
-                </Link>
-              </div>
+              <button
+                type="button"
+                className="fm-btn fm-btn--sm-outline"
+                onClick={() => setRevision((n) => n + 1)}
+              >
+                Retry
+              </button>
             </div>
+          </Card>
+        )}
 
-            {/* Sessions Delivered */}
-            <div className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm transition hover:shadow-md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#4A5568]">Sessions Delivered</span>
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EBF6EE] text-[#1B6E32]">
-                  <CalendarDays size={16} />
-                </span>
-              </div>
-              <p className="serif mt-3 text-3xl font-bold text-[#0F1B2D]">
-                {data.impact?.sessions_delivered ?? 0}
-              </p>
-              <div className="mt-3 flex items-center justify-between border-t border-[#F3F0EA] pt-2 text-[11px] text-[#6B7280]">
-                <span>Upcoming: {sessions?.total ?? 0}</span>
-                <Link
-                  href="/mentor/sessions"
-                  className="font-semibold text-[#9A7A45] hover:underline"
-                >
-                  Schedule →
-                </Link>
-              </div>
-            </div>
+        {phase === 'ready' && data && (
+          <>
+            {/* Hero Row (2:1): Next Scheduled Session + Earnings Snapshot */}
+            <div className="fm-row">
+              <Card variant="hero" style={{ flex: '2 1 360px', minWidth: 0 }}>
+                {nextSession ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', gap: 16 }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+                        <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                          Next scheduled session
+                        </span>
+                        <Link
+                          href={`/mentor/sessions/${nextSession.id}`}
+                          className="fm-link"
+                          style={{ color: 'var(--fm-cream)', fontSize: 12 }}
+                        >
+                          Session page
+                        </Link>
+                      </div>
+                      <h2 className="fm-display" style={{ margin: '10px 0 0', fontSize: 28, fontWeight: 800, color: 'var(--fm-cream)', letterSpacing: '-0.025em' }}>
+                        {nextSession.topic || 'Mentoring Session'}
+                      </h2>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 16, marginTop: 12, fontSize: 13, color: 'rgba(246, 241, 231, 0.85)' }}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <Icon name="runway" size={14} />
+                          <span>{formatInstant(nextSession.scheduled_at)}</span>
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <Icon name="team" size={14} />
+                          <span>{nextSession.duration_min} minutes</span>
+                        </span>
+                        {nextSession.session_type && (
+                          <span style={{ textTransform: 'capitalize' }}>{nextSession.session_type}</span>
+                        )}
+                      </div>
+                    </div>
 
-            {/* Current Sign-offs */}
-            <div className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm transition hover:shadow-md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#4A5568]">Sign-offs & Audits</span>
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#EFF6FF] text-[#1E40AF]">
-                  <CheckCircle2 size={16} />
-                </span>
-              </div>
-              <p className="serif mt-3 text-3xl font-bold text-[#0F1B2D]">
-                {data.impact?.current_signoffs ?? 0}
-              </p>
-              <div className="mt-3 flex items-center justify-between border-t border-[#F3F0EA] pt-2 text-[11px] text-[#6B7280]">
-                <span>Verified milestones</span>
-                <span className="text-[11px] text-[#4A5568]">Readiness</span>
-              </div>
-            </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                      {nextSession.can_join && nextSession.meeting_url ? (
+                        <a
+                          href={nextSession.meeting_url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="fm-btn fm-btn--light"
+                        >
+                          <Icon name="practice" size={16} />
+                          <span>Join Meeting Link</span>
+                          <Icon name="openElsewhere" size={14} />
+                        </a>
+                      ) : (
+                        <Link
+                          href={`/mentor/sessions/${nextSession.id}`}
+                          className="fm-btn fm-btn--light"
+                        >
+                          <span>View Details &amp; Agenda</span>
+                          <Icon name="next" size={16} />
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', gap: 16 }}>
+                    <div>
+                      <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                        Schedule
+                      </span>
+                      <h2 className="fm-display" style={{ margin: '10px 0 0', fontSize: 28, fontWeight: 800, color: 'var(--fm-cream)', letterSpacing: '-0.025em' }}>
+                        No upcoming session booked
+                      </h2>
+                      <p style={{ margin: '8px 0 0', fontSize: 14, color: 'rgba(246, 241, 231, 0.82)', maxWidth: 460 }}>
+                        Keep your recurring availability updated so founders can book time and join links appear here.
+                      </p>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                      <Link href="/mentor/profile/edit" className="fm-btn fm-btn--light">
+                        <Icon name="filter" size={16} />
+                        <span>Set Available Slots</span>
+                      </Link>
+                      <Link
+                        href="/mentor/sessions"
+                        className="fm-btn fm-btn--sm-outline"
+                        style={{ color: 'var(--fm-cream)', borderColor: 'rgba(246,241,231,0.35)', background: 'transparent' }}
+                      >
+                        <span>Manage Sessions</span>
+                      </Link>
+                    </div>
+                  </div>
+                )}
+              </Card>
 
-            {/* Pending Earnings */}
-            <div className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm transition hover:shadow-md">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-medium text-[#4A5568]">Pending Earnings</span>
-                <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#FFF8E8] text-[#9A7A45]">
-                  <DollarSign size={16} />
-                </span>
-              </div>
-              <p className="serif mt-3 text-3xl font-bold text-[#0F1B2D]">
-                {formatMoney(data.earnings?.pending_amount, data.earnings?.currency) || '₹0'}
-              </p>
-              <div className="mt-3 flex items-center justify-between border-t border-[#F3F0EA] pt-2 text-[11px] text-[#6B7280]">
-                <span>Paid: {formatMoney(data.earnings?.paid_amount, data.earnings?.currency) || '₹0'}</span>
+              <Card variant="lg" style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between' }}>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 }}>
+                    <h2 className="fm-section-title">Earnings Snapshot</h2>
+                    <Link href="/mentor/earnings" className="fm-link" style={{ fontSize: 12 }}>
+                      Details
+                    </Link>
+                  </div>
+                  <div className="fm-list">
+                    <div className="fm-list-row" style={{ padding: '10px 0', fontSize: 13 }}>
+                      <span className="fm-muted">Pending payout</span>
+                      <strong>
+                        {formatMoney(data.earnings?.pending_amount, data.earnings?.currency) || '₹0'}
+                      </strong>
+                    </div>
+                    <div className="fm-list-row" style={{ padding: '10px 0', fontSize: 13 }}>
+                      <span className="fm-muted">Paid out</span>
+                      <strong style={{ color: 'var(--fm-green)' }}>
+                        {formatMoney(data.earnings?.paid_amount, data.earnings?.currency) || '₹0'}
+                      </strong>
+                    </div>
+                    <div className="fm-list-row" style={{ padding: '10px 0', fontSize: 13 }}>
+                      <span className="fm-muted">Total lifetime</span>
+                      <strong className="fm-display" style={{ fontSize: 16 }}>
+                        {formatMoney(data.earnings?.lifetime_amount, data.earnings?.currency) || '₹0'}
+                      </strong>
+                    </div>
+                  </div>
+                </div>
                 <Link
                   href="/mentor/earnings"
-                  className="font-semibold text-[#9A7A45] hover:underline"
+                  className="fm-btn fm-btn--ghost"
+                  style={{ width: '100%', marginTop: 14 }}
                 >
-                  Ledger →
+                  <span>Open Earnings &amp; Ledger</span>
+                  <Icon name="next" size={16} />
                 </Link>
-              </div>
+              </Card>
             </div>
-          </section>
 
-          {/* Needs Attention / Urgent Queue */}
-          <section aria-label="Action items">
+            {/* KPI Stat Row */}
+            <div className="fm-row">
+              <StatCard
+                label="Active Startups"
+                icon="team"
+                value={data.impact?.active_startups ?? 0}
+                actionLabel={`View all (${data.impact?.startups_mentored ?? 0} mentored)`}
+                actionHref="/mentor/startups"
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              />
+              <StatCard
+                label="Sessions Delivered"
+                icon="calendar"
+                value={data.impact?.sessions_delivered ?? 0}
+                actionLabel={`Upcoming: ${sessions?.total ?? 0}`}
+                actionHref="/mentor/sessions"
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              />
+              <StatCard
+                label="Sign-offs & Audits"
+                icon="deliverables"
+                value={data.impact?.current_signoffs ?? 0}
+                hint="Verified readiness milestones"
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              />
+              <StatCard
+                label="Pending Earnings"
+                icon="commitments"
+                value={formatMoney(data.earnings?.pending_amount, data.earnings?.currency) || '₹0'}
+                actionLabel={`Paid: ${formatMoney(data.earnings?.paid_amount, data.earnings?.currency) || '₹0'}`}
+                actionHref="/mentor/earnings"
+                style={{ flex: '1 1 200px', minWidth: 0 }}
+              />
+            </div>
+
+            {/* Needs Attention / Pending Requests Queue */}
             {pendingRequests.length > 0 ? (
-              <div className="rounded-2xl border border-[#F3D79B] bg-[#FFFBF0] p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2 text-sm font-semibold text-[#806236]">
-                    <AlertCircle size={18} />
+              <Card variant="warn">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14 }}>
+                    <Icon name="warning" size={18} />
                     <span>
                       {pendingRequests.length} Mentorship Request{pendingRequests.length === 1 ? '' : 's'} Waiting for Response
                     </span>
                   </div>
-                  <Link
-                    href="/mentor/requests"
-                    className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                  >
-                    View all requests →
+                  <Link href="/mentor/requests" className="fm-link" style={{ fontSize: 12 }}>
+                    View all requests
                   </Link>
                 </div>
-                <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 12 }}>
                   {pendingRequests.map((req) => (
-                    <div
-                      key={req.id}
-                      className="flex flex-col justify-between rounded-xl border border-[#EBD7B0] bg-white p-4 shadow-xs"
-                    >
+                    <Card key={req.id} style={{ padding: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="grid h-8 w-8 place-items-center rounded-lg bg-[#F3EBDD] font-serif text-sm font-bold text-[#806236]">
-                            {(req.startup?.display_name || '?').slice(0, 1).toUpperCase()}
-                          </span>
-                          <div>
-                            <p className="font-semibold text-[#0F1B2D] text-sm line-clamp-1">
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                          <Avatar name={req.startup?.display_name || 'Startup'} size={36} />
+                          <div style={{ minWidth: 0 }}>
+                            <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--fm-ink)' }}>
                               {req.startup?.display_name || 'Startup'}
-                            </p>
-                            <p className="text-[11px] text-[#6B7280]">
+                            </div>
+                            <div className="fm-muted" style={{ fontSize: 11 }}>
                               {[STAGE_LABEL[req.startup?.stage], req.startup?.city]
                                 .filter(Boolean)
                                 .join(' · ') || 'Startup request'}
-                            </p>
+                            </div>
                           </div>
                         </div>
                         {req.goal && (
-                          <p className="mt-2.5 text-xs text-[#4A5568] line-clamp-2 leading-relaxed">
+                          <p className="fm-muted" style={{ fontSize: 12, margin: '10px 0 0', lineHeight: 1.5 }}>
                             &ldquo;{req.goal}&rdquo;
                           </p>
                         )}
                       </div>
-                      <div className="mt-4 flex items-center justify-between border-t border-[#F3F0EA] pt-2">
-                        <span className="text-[11px] text-[#806236] font-medium">Pending response</span>
-                        <Link
-                          href={`/mentor/startups/${req.id}`}
-                          className="rounded-md bg-[#0F1B2D] px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-[#1E2D42]"
-                        >
-                          Review →
+                      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--fm-border)', paddingTop: 10 }}>
+                        <Badge variant="warn">Pending response</Badge>
+                        <Link href={`/mentor/startups/${req.id}`} className="fm-btn fm-btn--sm-outline">
+                          <span>Review</span>
+                          <Icon name="next" size={14} />
                         </Link>
                       </div>
-                    </div>
+                    </Card>
                   ))}
                 </div>
-              </div>
+              </Card>
             ) : (
-              <div className="rounded-xl border border-[#E5E1D8] bg-white p-4 flex items-center justify-between">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-8 w-8 place-items-center rounded-full bg-[#E7F3EC] text-[#286749]">
-                    <CheckCircle2 size={16} />
-                  </span>
-                  <div>
-                    <p className="text-xs font-semibold text-[#0F1B2D]">
-                      Priority Queue: You&apos;re all caught up!
-                    </p>
-                    <p className="text-[11px] text-[#6B7280]">
-                      No pending mentorship requests waiting for your response.
-                    </p>
-                  </div>
-                </div>
-                <Link
-                  href="/mentor/discover"
-                  className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                >
-                  Browse startups →
-                </Link>
-              </div>
-            )}
-          </section>
-
-          {/* Main 2-Column Content Grid */}
-          <div className="grid items-start gap-7 lg:grid-cols-3">
-            {/* Left 2 Cols: Sessions and Mentorships */}
-            <div className="space-y-7 lg:col-span-2">
-              {/* Upcoming Sessions Section */}
-              <section className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <CalendarDays size={18} className="text-[#9A7A45]" />
-                    <h2 className="text-base font-semibold text-[#0F1B2D]">
-                      Upcoming Sessions
-                    </h2>
-                  </div>
-                  <Link
-                    href="/mentor/sessions"
-                    className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                  >
-                    View calendar & all sessions ({sessions?.total || 0}) →
-                  </Link>
-                </div>
-
-                {!sessions?.items?.length ? (
-                  <div className="rounded-xl border border-dashed border-[#E5E1D8] bg-[#FAF8F4] p-6 text-center">
-                    <Calendar size={28} className="mx-auto text-[#A0A7B4]" />
-                    <p className="mt-2 text-sm font-semibold text-[#0F1B2D]">
-                      No upcoming sessions scheduled
-                    </p>
-                    <p className="mt-1 text-xs text-[#6B7280] max-w-sm mx-auto">
-                      When startups book time or you schedule meetings, they will appear here with live join links.
-                    </p>
-                    <div className="mt-4 flex justify-center gap-3">
-                      <Link
-                        href="/mentor/profile/edit"
-                        className="rounded-lg border border-[#E5E1D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                      >
-                        Set Available Slots
-                      </Link>
-                      <Link
-                        href="/mentor/sessions"
-                        className="rounded-lg bg-[#0F1B2D] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#1E2D42]"
-                      >
-                        Manage Sessions
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="divide-y divide-[#F3F0EA]">
-                    {sessions.items.slice(0, 5).map((s) => (
-                      <article
-                        key={s.id}
-                        className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center sm:justify-between transition hover:bg-[#FAF8F4]/50 rounded-lg px-2 -mx-2"
-                      >
-                        <div className="space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <Link
-                              href={`/mentor/sessions/${s.id}`}
-                              className="font-semibold text-sm text-[#0F1B2D] hover:text-[#9A7A45]"
-                            >
-                              {s.topic || 'Mentoring Session'}
-                            </Link>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                                SESSION_STATUS_CHIP[s.status] || 'bg-[#F3F4F6] text-[#4A5568]'
-                              }`}
-                            >
-                              {SESSION_STATUS_LABEL[s.status] || s.status}
-                            </span>
-                          </div>
-
-                          <div className="flex flex-wrap items-center gap-3 text-xs text-[#6B7280]">
-                            <span className="inline-flex items-center gap-1 font-medium text-[#4A5568]">
-                              <Clock size={12} className="text-[#A0A7B4]" />
-                              {formatInstant(s.scheduled_at) || 'TBD'}
-                            </span>
-                            <span>·</span>
-                            <span>{s.duration_min} mins</span>
-                            {s.session_type && (
-                              <>
-                                <span>·</span>
-                                <span className="capitalize">{s.session_type}</span>
-                              </>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2 shrink-0">
-                          {s.can_join && s.meeting_url ? (
-                            <a
-                              href={s.meeting_url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="inline-flex items-center gap-1 rounded-lg bg-[#1B6E32] px-3 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-[#155A28]"
-                            >
-                              <Video size={13} />
-                              Join Call
-                            </a>
-                          ) : null}
-                          <Link
-                            href={`/mentor/sessions/${s.id}`}
-                            className="rounded-lg border border-[#E5E1D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                          >
-                            Details →
-                          </Link>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-
-              {/* Startups at a Glance */}
-              <section className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-                <div className="mb-4 flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <Building2 size={18} className="text-[#9A7A45]" />
-                    <h2 className="text-base font-semibold text-[#0F1B2D]">
-                      My Startups ({data.mentorships?.total || 0})
-                    </h2>
-                  </div>
-                  <Link
-                    href="/mentor/startups"
-                    className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                  >
-                    View directory ({data.mentorships?.total || 0}) →
-                  </Link>
-                </div>
-
-                {!activeMentorships.length ? (
-                  <div className="rounded-xl border border-dashed border-[#E5E1D8] bg-[#FAF8F4] p-6 text-center">
-                    <Users size={28} className="mx-auto text-[#A0A7B4]" />
-                    <p className="mt-2 text-sm font-semibold text-[#0F1B2D]">
-                      No active mentorship engagements
-                    </p>
-                    <p className="mt-1 text-xs text-[#6B7280] max-w-sm mx-auto">
-                      Explore early-stage startups that have opted in to mentor discovery on Forma.
-                    </p>
-                    <div className="mt-4">
-                      <Link
-                        href="/mentor/discover"
-                        className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1E2D42]"
-                      >
-                        <Compass size={13} />
-                        Explore Startups
-                      </Link>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    {activeMentorships.map((m) => (
-                      <article
-                        key={m.id}
-                        className="flex flex-col justify-between rounded-xl border border-[#E5E1D8] bg-white p-5 shadow-xs transition hover:border-[#C4BEB2] hover:shadow-sm"
-                      >
-                        <div>
-                          <div className="flex items-start justify-between gap-3">
-                            <div className="flex items-start gap-3">
-                              <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-[#F3EBDD] font-serif text-base font-bold text-[#806236]">
-                                {(m.startup?.display_name || '?').slice(0, 1).toUpperCase()}
-                              </span>
-                              <div>
-                                <h3 className="font-semibold text-[#0F1B2D] text-sm">
-                                  {m.startup?.display_name || 'Startup'}
-                                </h3>
-                                <p className="mt-0.5 text-[11px] text-[#6B7280]">
-                                  {[STAGE_LABEL[m.startup?.stage], m.startup?.sector, m.startup?.city]
-                                    .filter(Boolean)
-                                    .join(' · ') || 'Active startup'}
-                                </p>
-                              </div>
-                            </div>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                                MENTORSHIP_STATUS_CHIP[m.status] || 'bg-[#F3F4F6] text-[#4A5568]'
-                              }`}
-                            >
-                              {MENTORSHIP_STATUS_LABEL[m.status] || m.status}
-                            </span>
-                          </div>
-
-                          {m.goal && (
-                            <p className="mt-3 text-xs text-[#4A5568] line-clamp-2 leading-relaxed">
-                              {m.goal}
-                            </p>
-                          )}
-
-                          {m.needs && m.needs.length > 0 && (
-                            <div className="mt-2.5 flex flex-wrap gap-1.5">
-                              {m.needs.slice(0, 3).map((need, idx) => (
-                                <span
-                                  key={idx}
-                                  className="rounded bg-[#FAF8F4] border border-[#EBE7DF] px-1.5 py-0.5 text-[10px] font-medium text-[#4A5568]"
-                                >
-                                  {need}
-                                </span>
-                              ))}
-                              {m.needs.length > 3 && (
-                                <span className="text-[10px] text-[#A0A7B4] self-center">
-                                  +{m.needs.length - 3} more
-                                </span>
-                              )}
-                            </div>
-                          )}
-                        </div>
-
-                        <div className="mt-4 flex items-center justify-between border-t border-[#F3F0EA] pt-3 text-xs">
-                          <span className="text-[11px] text-[#6B7280]">
-                            {m.cadence || 'Regular advisory'}
-                          </span>
-                          <Link
-                            href={`/mentor/startups/${m.id}`}
-                            className="font-semibold text-[#9A7A45] hover:underline"
-                          >
-                            Workspace →
-                          </Link>
-                        </div>
-                      </article>
-                    ))}
-                  </div>
-                )}
-              </section>
-            </div>
-
-            {/* Right 1 Col: Highlights, Earnings & Controls */}
-            <div className="space-y-7">
-              {/* Immediate Next Session Focus Card */}
-              {nextSession && (
-                <section className="rounded-2xl border border-[#D5E3D8] bg-[#F7FAF8] p-5 shadow-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1B6E32]">
-                      <span className="relative flex h-2 w-2">
-                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#34D399] opacity-75"></span>
-                        <span className="relative inline-flex rounded-full h-2 w-2 bg-[#1B6E32]"></span>
-                      </span>
-                      Next Scheduled Session
-                    </span>
-                    <Link
-                      href={`/mentor/sessions/${nextSession.id}`}
-                      className="text-[11px] font-medium text-[#1B6E32] hover:underline"
+              <Card variant="soft">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <span
+                      style={{
+                        width: 34,
+                        height: 34,
+                        borderRadius: '50%',
+                        background: 'var(--fm-green)',
+                        color: '#fff',
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                      }}
+                      aria-hidden="true"
                     >
-                      Session page
+                      <Icon name="done" size={16} />
+                    </span>
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 14 }}>Priority Queue: You&apos;re all caught up</div>
+                      <div className="fm-muted" style={{ fontSize: 12 }}>
+                        No pending mentorship requests waiting for your response.
+                      </div>
+                    </div>
+                  </div>
+                  <Link href="/mentor/discover" className="fm-btn fm-btn--sm-outline" style={{ color: 'var(--fm-green)' }}>
+                    <span>Browse startups</span>
+                    <Icon name="search" size={14} />
+                  </Link>
+                </div>
+              </Card>
+            )}
+
+            {/* Main Content Row (1.5 : 1) */}
+            <div className="fm-row">
+              {/* Left column: Upcoming Sessions + My Startups */}
+              <div style={{ flex: '1.5 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="lg">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
+                    <h2 className="fm-section-title">Upcoming Sessions</h2>
+                    <Link href="/mentor/sessions" className="fm-link" style={{ fontSize: 12 }}>
+                      View calendar &amp; all sessions ({sessions?.total || 0})
                     </Link>
                   </div>
 
-                  <h3 className="serif mt-3 text-lg font-bold text-[#0F1B2D]">
-                    {nextSession.topic || 'Mentoring Session'}
-                  </h3>
+                  {!sessions?.items?.length ? (
+                    <EmptyState
+                      icon="calendar"
+                      title="No upcoming sessions scheduled"
+                      description="When startups book time or you schedule meetings, they will appear here with live join links."
+                      action={
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, justifyContent: 'center' }}>
+                          <Link href="/mentor/profile/edit" className="fm-btn fm-btn--ghost">
+                            Set Available Slots
+                          </Link>
+                          <Link href="/mentor/sessions" className="fm-btn fm-btn--primary">
+                            Manage Sessions
+                          </Link>
+                        </div>
+                      }
+                    />
+                  ) : (
+                    <div className="fm-list">
+                      {sessions.items.slice(0, 5).map((s) => (
+                        <div
+                          key={s.id}
+                          className="fm-list-row"
+                          style={{ padding: '12px 0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+                        >
+                          <div style={{ minWidth: 0, flex: '1 1 220px' }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                              <Link
+                                href={`/mentor/sessions/${s.id}`}
+                                style={{ fontWeight: 700, fontSize: 14, color: 'var(--fm-ink)', textDecoration: 'none' }}
+                              >
+                                {s.topic || 'Mentoring Session'}
+                              </Link>
+                              <Badge variant={statusBadgeVariant(s.status)}>
+                                {SESSION_STATUS_LABEL[s.status] || s.status}
+                              </Badge>
+                            </div>
+                            <div className="fm-muted" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, fontSize: 12, marginTop: 4 }}>
+                              <span>{formatInstant(s.scheduled_at) || 'TBD'}</span>
+                              <span>·</span>
+                              <span>{s.duration_min} mins</span>
+                              {s.session_type && (
+                                <>
+                                  <span>·</span>
+                                  <span style={{ textTransform: 'capitalize' }}>{s.session_type}</span>
+                                </>
+                              )}
+                            </div>
+                          </div>
 
-                  <div className="mt-3 space-y-1.5 text-xs text-[#4A5568]">
-                    <div className="flex items-center gap-2">
-                      <Clock size={13} className="text-[#9A7A45]" />
-                      <span className="font-semibold text-[#0F1B2D]">
-                        {formatInstant(nextSession.scheduled_at)}
-                      </span>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            {s.can_join && s.meeting_url && (
+                              <a
+                                href={s.meeting_url}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="fm-btn fm-btn--primary"
+                                style={{ minHeight: 36, padding: '0 14px', fontSize: 12 }}
+                              >
+                                <Icon name="practice" size={14} />
+                                <span>Join Call</span>
+                              </a>
+                            )}
+                            <Link href={`/mentor/sessions/${s.id}`} className="fm-btn fm-btn--sm-outline">
+                              <span>Details</span>
+                              <Icon name="next" size={14} />
+                            </Link>
+                          </div>
+                        </div>
+                      ))}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Users size={13} className="text-[#A0A7B4]" />
-                      <span>{nextSession.duration_min} minutes</span>
+                  )}
+                </Card>
+
+                <Card variant="lg">
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 14 }}>
+                    <h2 className="fm-section-title">My Startups ({data.mentorships?.total || 0})</h2>
+                    <Link href="/mentor/startups" className="fm-link" style={{ fontSize: 12 }}>
+                      View directory ({data.mentorships?.total || 0})
+                    </Link>
+                  </div>
+
+                  {!activeMentorships.length ? (
+                    <EmptyState
+                      icon="team"
+                      title="No active mentorship engagements"
+                      description="Explore early-stage startups that have opted in to mentor discovery on Forma."
+                      action={
+                        <Link href="/mentor/discover" className="fm-btn fm-btn--primary">
+                          <Icon name="stageToolkit" size={16} />
+                          <span>Explore Startups</span>
+                        </Link>
+                      }
+                    />
+                  ) : (
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))', gap: 12 }}>
+                      {activeMentorships.map((m) => (
+                        <Card key={m.id} style={{ padding: 16, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}>
+                          <div>
+                            <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 10 }}>
+                              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10, minWidth: 0 }}>
+                                <Avatar name={m.startup?.display_name || 'Startup'} size={38} />
+                                <div style={{ minWidth: 0 }}>
+                                  <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--fm-ink)' }}>
+                                    {m.startup?.display_name || 'Startup'}
+                                  </div>
+                                  <div className="fm-muted" style={{ fontSize: 11, marginTop: 2 }}>
+                                    {[STAGE_LABEL[m.startup?.stage], m.startup?.sector, m.startup?.city]
+                                      .filter(Boolean)
+                                      .join(' · ') || 'Active startup'}
+                                  </div>
+                                </div>
+                              </div>
+                              <Badge variant={statusBadgeVariant(m.status)}>
+                                {MENTORSHIP_STATUS_LABEL[m.status] || m.status}
+                              </Badge>
+                            </div>
+
+                            {m.goal && (
+                              <p className="fm-muted" style={{ fontSize: 12, margin: '10px 0 0', lineHeight: 1.5 }}>
+                                {m.goal}
+                              </p>
+                            )}
+
+                            {m.needs && m.needs.length > 0 && (
+                              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                                {m.needs.slice(0, 3).map((need, idx) => (
+                                  <Badge key={idx} variant="neutral">{need}</Badge>
+                                ))}
+                                {m.needs.length > 3 && (
+                                  <span className="fm-muted" style={{ fontSize: 11, alignSelf: 'center' }}>
+                                    +{m.needs.length - 3} more
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--fm-border)', paddingTop: 10, fontSize: 12 }}>
+                            <span className="fm-muted">{m.cadence || 'Regular advisory'}</span>
+                            <Link href={`/mentor/startups/${m.id}`} className="fm-link">
+                              Workspace
+                            </Link>
+                          </div>
+                        </Card>
+                      ))}
                     </div>
-                  </div>
-
-                  <div className="mt-4">
-                    {nextSession.can_join && nextSession.meeting_url ? (
-                      <a
-                        href={nextSession.meeting_url}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1B6E32] px-4 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#155A28]"
-                      >
-                        <Video size={14} />
-                        Join Meeting Link
-                        <ExternalLink size={12} />
-                      </a>
-                    ) : (
-                      <Link
-                        href={`/mentor/sessions/${nextSession.id}`}
-                        className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-[#D5E3D8] bg-white px-4 py-2 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                      >
-                        View Details & Agenda
-                        <ArrowRight size={12} />
-                      </Link>
-                    )}
-                  </div>
-                </section>
-              )}
-
-              {/* Earnings Snapshot Card */}
-              <section className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-sm font-semibold text-[#0F1B2D]">Earnings Snapshot</h3>
-                  <Link
-                    href="/mentor/earnings"
-                    className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                  >
-                    Details →
-                  </Link>
-                </div>
-
-                <div className="mt-4 space-y-3">
-                  <div className="flex items-center justify-between border-b border-[#F3F0EA] pb-2 text-xs">
-                    <span className="text-[#6B7280]">Pending payout</span>
-                    <span className="font-semibold text-[#0F1B2D]">
-                      {formatMoney(data.earnings?.pending_amount, data.earnings?.currency) || '₹0'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between border-b border-[#F3F0EA] pb-2 text-xs">
-                    <span className="text-[#6B7280]">Paid out</span>
-                    <span className="font-semibold text-[#1B6E32]">
-                      {formatMoney(data.earnings?.paid_amount, data.earnings?.currency) || '₹0'}
-                    </span>
-                  </div>
-                  <div className="flex items-center justify-between text-xs">
-                    <span className="text-[#6B7280]">Total lifetime</span>
-                    <span className="serif text-base font-bold text-[#0F1B2D]">
-                      {formatMoney(data.earnings?.lifetime_amount, data.earnings?.currency) || '₹0'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="mt-4 pt-3 border-t border-[#F3F0EA]">
-                  <Link
-                    href="/mentor/earnings"
-                    className="inline-flex w-full items-center justify-center gap-1 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] py-2 text-xs font-semibold text-[#0F1B2D] transition hover:bg-[#F3EBDD]"
-                  >
-                    Open Earnings & Ledger
-                    <ArrowRight size={12} />
-                  </Link>
-                </div>
-              </section>
-
-              {/* Quick Preferences & Capacity */}
-              <section className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm">
-                <h3 className="text-sm font-semibold text-[#0F1B2D]">Availability & Profile</h3>
-                <p className="mt-1 text-xs text-[#6B7280] leading-relaxed">
-                  Keep your recurring slots and advisory preferences updated so startups can discover and book time.
-                </p>
-
-                <div className="mt-4 space-y-2">
-                  <Link
-                    href="/mentor/profile/edit"
-                    className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-3 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Sliders size={14} className="text-[#9A7A45]" />
-                      Manage Booking Slots
-                    </span>
-                    <ArrowRight size={12} className="text-[#A0A7B4]" />
-                  </Link>
-
-                  <Link
-                    href="/mentor/profile/edit"
-                    className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-3 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                  >
-                    <span className="flex items-center gap-2">
-                      <Users size={14} className="text-[#9A7A45]" />
-                      Edit Bio & Expertise
-                    </span>
-                    <ArrowRight size={12} className="text-[#A0A7B4]" />
-                  </Link>
-                </div>
-              </section>
-
-              {/* Advisory Policy */}
-              <div className="rounded-xl border border-[#E7D4B0] bg-[#FFFBF0] p-4 text-xs text-[#806236] leading-relaxed">
-                <p className="font-semibold text-[#73572E]">Mentor Guidelines</p>
-                <p className="mt-1">
-                  Deliver sessions promptly, log summaries to help founders track milestone progression, and maintain audit integrity.
-                </p>
+                  )}
+                </Card>
               </div>
+
+              {/* Right sidebar: Availability & Guidelines */}
+              <aside style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="lg">
+                  <h2 className="fm-section-title">Availability &amp; Profile</h2>
+                  <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 14px', lineHeight: 1.5 }}>
+                    Keep your recurring slots and advisory preferences updated so startups can discover and book time.
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <Link
+                      href="/mentor/profile/edit"
+                      className="fm-btn fm-btn--ghost"
+                      style={{ justifyContent: 'space-between', width: '100%' }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <Icon name="filter" size={15} />
+                        <span>Manage Booking Slots</span>
+                      </span>
+                      <Icon name="next" size={14} />
+                    </Link>
+                    <Link
+                      href="/mentor/profile/edit"
+                      className="fm-btn fm-btn--ghost"
+                      style={{ justifyContent: 'space-between', width: '100%' }}
+                    >
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                        <Icon name="team" size={15} />
+                        <span>Edit Bio &amp; Expertise</span>
+                      </span>
+                      <Icon name="next" size={14} />
+                    </Link>
+                  </div>
+                </Card>
+
+                <Card variant="warn">
+                  <div className="fm-eyebrow" style={{ marginBottom: 6 }}>Mentor guidelines</div>
+                  <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+                    Deliver sessions promptly, log summaries to help founders track milestone progression, and maintain audit integrity.
+                  </p>
+                </Card>
+              </aside>
             </div>
-          </div>
-        </div>
-      )}
-    </MentorPageShell>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function MentorDashboardPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorDashboardSkeleton />}>
+        <MentorDashboardContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
