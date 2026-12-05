@@ -538,6 +538,7 @@ function InterviewsContent() {
                             <Link
                               href={`/startup/hiring/${nextInterview.job_id}/applicants/${nextInterview.application_id}`}
                               className="fm-btn fm-btn--light"
+                              style={{ color: 'var(--fm-green-deep)' }}
                             >
                               View applicant
                             </Link>
