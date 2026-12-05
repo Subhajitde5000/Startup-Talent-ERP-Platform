@@ -94,6 +94,7 @@ function PipelineContent() {
   const [savingDrawer, setSavingDrawer] = useState(false);
   const [removingDeal, setRemovingDeal] = useState(false);
   const [addModalOpen, setAddModalOpen] = useState(false);
+  const [loadingAddModal, setLoadingAddModal] = useState(false);
   const [shortlist, setShortlist] = useState([]);
   const [addingShortlistId, setAddingShortlistId] = useState(null);
 
@@ -120,11 +121,15 @@ function PipelineContent() {
   }, [user?.id]);
 
   const openAdd = async () => {
+    if (loadingAddModal) return;
+    setLoadingAddModal(true);
     try {
       const entries = await api.investorShortlist.list();
       setShortlist(entries);
     } catch {
       setShortlist([]);
+    } finally {
+      setLoadingAddModal(false);
     }
     setAddModalOpen(true);
   };
@@ -220,15 +225,15 @@ function PipelineContent() {
           actions={
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <FilterChips options={VIEW_OPTIONS} value={view} onChange={setView} />
-              <Button variant="primary" onClick={openAdd}>
+              <Button variant="primary" loading={loadingAddModal} onClick={openAdd}>
                 <Icon name="add" size={16} />
-                Add startup
+                {loadingAddModal ? 'Loading…' : 'Add startup'}
               </Button>
             </div>
           }
         />
 
-        {phase === 'loading' && <PipelineSkeleton />}
+        {phase === 'loading' && <PipelineSkeleton view={view} />}
 
         {phase === 'error' && (
           <Card variant="warn">
@@ -346,7 +351,7 @@ function PipelineContent() {
                     </select>
                     <Link href="/investor/compare" className="fm-btn fm-btn--ghost fm-btn--sm">
                       Compare deals
-                      <Icon name="next" size={14} />
+                      <Icon name="next" size={16} />
                     </Link>
                   </div>
                 </Card>
@@ -385,9 +390,9 @@ function PipelineContent() {
                       </div>
                     ) : deals.length === 0 ? (
                       <div>
-                        <Button variant="light" size="sm" onClick={openAdd}>
-                          <Icon name="add" size={14} />
-                          Add from shortlist
+                        <Button variant="light" size="sm" loading={loadingAddModal} onClick={openAdd}>
+                          <Icon name="add" size={16} />
+                          {loadingAddModal ? 'Loading…' : 'Add from shortlist'}
                         </Button>
                       </div>
                     ) : null}
@@ -396,6 +401,8 @@ function PipelineContent() {
               </div>
             </div>
 
+            <div key={view} style={{ animation: 'fmViewIn 150ms var(--fm-ease-out)' }}>
+              <style>{'@keyframes fmViewIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }'}</style>
             {/* Board View */}
             {view === 'Board' && (
               <div
@@ -619,7 +626,7 @@ function PipelineContent() {
                           <td style={{ padding: '12px 14px' }}>
                             <Button variant="ghost" size="sm" onClick={() => openDrawer(d)}>
                               Details
-                              <Icon name="next" size={14} />
+                              <Icon name="next" size={16} />
                             </Button>
                           </td>
                         </tr>
@@ -726,6 +733,8 @@ function PipelineContent() {
                 </div>
               </div>
             )}
+
+            </div>
 
             <Card variant="soft">
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
@@ -858,7 +867,7 @@ function PipelineContent() {
                       onClick={handleRemoveDeal}
                       style={{ color: 'var(--fm-amber-ink)' }}
                     >
-                      <Icon name="delete" size={14} />
+                      <Icon name="delete" size={16} />
                       {removingDeal ? 'Removing…' : 'Remove deal'}
                     </Button>
                   </div>
@@ -877,11 +886,11 @@ function PipelineContent() {
                       className="fm-btn fm-btn--ghost fm-btn--sm"
                     >
                       Profile
-                      <Icon name="openElsewhere" size={14} />
+                      <Icon name="openElsewhere" size={16} />
                     </Link>
                     <Link href="/investor/compare" className="fm-btn fm-btn--ghost fm-btn--sm">
                       Compare
-                      <Icon name="next" size={14} />
+                      <Icon name="next" size={16} />
                     </Link>
                   </div>
                 </form>

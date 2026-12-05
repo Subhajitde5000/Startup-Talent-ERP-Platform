@@ -3,11 +3,13 @@
 import {
   AppShell,
   Skeleton,
+  SkeletonRow,
   SkeletonStat,
+  SkeletonTable,
   SkeletonText,
 } from '@/components/ui/index';
 
-export function PipelineSkeleton() {
+export function PipelineSkeleton({ view = 'Board' }: { view?: string }) {
   return (
     <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
       <span
@@ -54,19 +56,43 @@ export function PipelineSkeleton() {
         </div>
       </div>
 
-      <div className="fm-row">
-        {Array.from({ length: 4 }).map((_, idx) => (
+      {view === 'Table' ? (
+        <div className="fm-card">
+          <SkeletonTable rows={5} />
+        </div>
+      ) : view === 'Funnel' ? (
+        <div className="fm-row" style={{ alignItems: 'flex-start' }}>
           <div
-            key={idx}
             className="fm-card"
-            style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}
+            style={{ flex: '1.2 1 360px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}
           >
-            <Skeleton style={{ width: '60%', height: 16 }} />
-            <Skeleton style={{ width: '100%', height: 90, borderRadius: 'var(--fm-r-md)' }} />
-            <Skeleton style={{ width: '100%', height: 90, borderRadius: 'var(--fm-r-md)' }} />
+            <Skeleton style={{ width: 200, height: 20 }} />
+            <SkeletonText lines={5} />
           </div>
-        ))}
-      </div>
+          <div
+            className="fm-card"
+            style={{ flex: '1 1 320px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}
+          >
+            <Skeleton style={{ width: 220, height: 20 }} />
+            <SkeletonRow />
+            <SkeletonRow />
+          </div>
+        </div>
+      ) : (
+        <div className="fm-row">
+          {Array.from({ length: 4 }).map((_, idx) => (
+            <div
+              key={idx}
+              className="fm-card"
+              style={{ flex: '1 1 240px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}
+            >
+              <Skeleton style={{ width: '60%', height: 16 }} />
+              <Skeleton style={{ width: '100%', height: 90, borderRadius: 'var(--fm-r-md)' }} />
+              <Skeleton style={{ width: '100%', height: 90, borderRadius: 'var(--fm-r-md)' }} />
+            </div>
+          ))}
+        </div>
+      )}
     </div>
   );
 }
