@@ -27,7 +27,7 @@ function formatMemberSince(iso) {
 }
 
 function StartupUserProfileInner() {
-  const { user, loading } = useAuth();
+  const { user, loading, logout } = useAuth();
   const { toast } = useToast();
 
   const name = user?.display_name || '';
@@ -81,6 +81,9 @@ function StartupUserProfileInner() {
                   <Icon name="edit" size={16} />
                   Edit profile
                 </Link>
+                <Button variant="ghost" onClick={logout} style={{ color: '#B42318' }}>
+                  Sign out
+                </Button>
               </>
             }
           />
