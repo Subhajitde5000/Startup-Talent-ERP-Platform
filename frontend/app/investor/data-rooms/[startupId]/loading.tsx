@@ -7,7 +7,7 @@ import {
   SkeletonText,
 } from '@/components/ui/index';
 
-export function DataRoomViewerSkeleton() {
+export function DataRoomViewerSkeleton({ showBanner = true }: { showBanner?: boolean }) {
   return (
     <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
       <span
@@ -27,7 +27,9 @@ export function DataRoomViewerSkeleton() {
         Loading data room…
       </span>
 
-      <Skeleton style={{ width: '100%', height: 48, borderRadius: 'var(--fm-r-md)' }} />
+      {showBanner && (
+        <Skeleton style={{ width: '100%', height: 48, borderRadius: 'var(--fm-r-md)' }} />
+      )}
 
       <div className="fm-row" style={{ alignItems: 'stretch' }}>
         <div

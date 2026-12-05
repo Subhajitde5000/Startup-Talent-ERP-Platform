@@ -11,6 +11,7 @@ import {
   EmptyState,
   Icon,
   PageHeader,
+  SkeletonRow,
   ToastProvider,
   useToast,
 } from '@/components/ui/index';
@@ -96,7 +97,7 @@ function RoomViewer({ startupId, grant, onInvalid }) {
         description="Retrievals are logged. No watermark or download-prevention guarantee."
       />
 
-      {resource.loading && <DataRoomViewerSkeleton />}
+      {resource.loading && <DataRoomViewerSkeleton showBanner={false} />}
 
       {!resource.loading && resource.error && (
         <Card variant="warn">
@@ -182,8 +183,10 @@ function RoomViewer({ startupId, grant, onInvalid }) {
               </h2>
 
               {documents.loading && (
-                <div className="fm-muted" style={{ fontSize: 13 }}>
-                  Loading documents…
+                <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                  <SkeletonRow />
+                  <SkeletonRow />
+                  <SkeletonRow />
                 </div>
               )}
 
@@ -370,7 +373,7 @@ function ViewerContent() {
           }
         />
 
-        {resource.loading && <DataRoomViewerSkeleton />}
+        {resource.loading && <DataRoomViewerSkeleton showBanner={false} />}
 
         {!resource.loading && resource.error && (
           <Card variant="warn">
