@@ -236,10 +236,10 @@ function MentorDiscoverContent() {
                   <Link
                     href={`/mentor/discover/${s.slug}`}
                     className="fm-btn fm-btn--dark"
-                    style={{ minHeight: 36, padding: '0 14px', fontSize: 12 }}
+                    style={{ minHeight: 36, padding: '0 14px', fontSize: 12, color: 'var(--fm-cream)' }}
                   >
                     <span>View startup profile</span>
-                    <Icon name="next" size={14} />
+                    <Icon name="startupProfile" size={14} />
                   </Link>
                 </div>
               </Card>

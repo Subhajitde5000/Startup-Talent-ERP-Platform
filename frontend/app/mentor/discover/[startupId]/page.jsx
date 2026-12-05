@@ -95,9 +95,10 @@ function MentorDiscoverStartupDetailContent() {
                 <Link
                   href={`/mentor/startups/${startup.existing_mentorship_id}`}
                   className="fm-btn fm-btn--dark"
+                  style={{ color: 'var(--fm-cream)' }}
                 >
                   <span>Open Mentorship Workspace</span>
-                  <Icon name="next" size={16} />
+                  <Icon name="offers" size={16} />
                 </Link>
               )}
             </>
@@ -215,10 +216,10 @@ function MentorDiscoverStartupDetailContent() {
                     <Link
                       href={`/mentor/startups/${startup.existing_mentorship_id}`}
                       className="fm-btn fm-btn--primary"
-                      style={{ width: '100%' }}
+                      style={{ width: '100%', color: '#fff' }}
                     >
                       <span>Open Mentorship Workspace</span>
-                      <Icon name="next" size={16} />
+                      <Icon name="offers" size={16} />
                     </Link>
                   </>
                 ) : (
