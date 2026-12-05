@@ -5697,147 +5697,6 @@ async def seed_step15q(db) -> int:
     return added
 
 
-# Steps 10a-10d: the community page used to read its threads from
-# community-data.js. The spaces come from the bootstrap list; these demo
-# threads are now real rows written by the seeded accounts. Helpful votes are
-# real reaction rows (so the counters match), the expert label and stage
-# badge are worked out by the API, and the poll thread waits for Step 10f.
-STEP10_POSTS = [
-    # key, space, author email, author role, type, hours ago, title, content, tags
-    ("gst", "ask-community", "founder@forma.dev", "startup", "question", 3,
-     "How should a B2B SaaS startup in India structure GST and export invoices for Stripe "
-     "payments from US/EU customers?",
-     "We are a DPIIT-recognised SaaS startup in Pune with our first 18 paying customers in the "
-     "US and Germany, paid through Stripe. We hold a regular GSTIN and have filed an LUT (Form "
-     "GST RFD-11) for FY 2026-27 so exports are zero-rated.\n\nQuestions:\n- Do we need a "
-     "separate invoice series for export invoices?\n- How do you match FIRC / e-BRC with your "
-     "AD Code bank?",
-     ["GST", "SaaS", "ExportOfServices", "Finance"]),
-    ("nextjs", "product-tech", "jobseeker@forma.dev", "jobseeker", "discussion", 5,
-     "Server Components vs client WebSockets for real-time B2B workspaces: 60-day benchmarks",
-     "We moved our table views from client polling to server actions plus a small Redis pub/sub "
-     "WebSocket bridge. First load dropped from 3.4s to 820ms on Jio 4G and DOM nodes fell by "
-     "48%. Sockets open only when someone opens a live drawer.\n\nHow do other teams handle "
-     "optimistic updates when several people triage the same queue?",
-     ["NextJS", "Architecture", "WebSockets", "Performance"]),
-    ("pilots", "wins-milestones", "founder@forma.dev", "startup", "showcase", 26,
-     "Signed our first 20 enterprise manufacturing pilots across Gujarat and Pune",
-     "Six months ago we were coding in a co-working space in Thane. Today we run 20 paid pilots "
-     "of our IoT energy sensors across Surat and Pune.\n\nBiggest lesson: procurement teams "
-     "care about downtime and whether we plug into their Tally ERP. A one-click Tally XML export "
-     "doubled our close rate.",
-     ["Milestone", "B2B", "Manufacturing", "IoT"]),
-    ("hiring", "hiring-careers", "founder@forma.dev", "startup", "looking_for", 50,
-     "Looking for a founding full-stack engineer in Pune (equity + INR 18-24L)",
-     "We are pre-seed backed and building treasury connectors. Stack: Next.js, Node.js, "
-     "PostgreSQL, Redis. Full-time in Baner, Pune, with a 0.5-1.5% ESOP grant. Reply here or "
-     "send a connect request.",
-     ["Hiring", "FoundingEngineer", "Pune", "ESOP"]),
-]
-STEP10_COMMENTS = [
-    # post key, author email, author role, hours ago, accepted, body
-    ("gst", "mentor@forma.dev", "mentor", 2, True,
-     "Yes, keep a separate series (Rule 46 CGST), e.g. EXP/26-27/001 next to DOM/26-27/001, "
-     "with the endorsement 'supply meant for export under LUT without payment of IGST'. Stripe "
-     "India issues monthly FIRCs; give Stripe your bank's AD Code so the e-BRC is logged on DGFT "
-     "within nine months. Show USD and the INR equivalent at the RBI reference rate."),
-    ("gst", "investor@forma.dev", "investor", 1, False,
-     "Seconding the e-BRC point: in Series A diligence, foreign counsel will ask for inward "
-     "remittance proofs to rule out FEMA issues. Keep every FIRC in your data room."),
-    ("nextjs", "mentor@forma.dev", "mentor", 4, False,
-     "Keeping sockets idle until a drawer is focused is the right call. For conflicts, take a "
-     "short lease in Redis (SET ticket:id:lock uid NX EX 30) and show who holds it."),
-]
-STEP10_HELPFUL = {
-    # post key -> voters (emails); comments use "key:index"
-    "gst": ["mentor@forma.dev", "investor@forma.dev", "jobseeker@forma.dev", "employer@forma.dev"],
-    "nextjs": ["founder@forma.dev", "mentor@forma.dev", "employer@forma.dev"],
-    "pilots": ["mentor@forma.dev", "investor@forma.dev", "jobseeker@forma.dev"],
-    "gst:0": ["founder@forma.dev", "investor@forma.dev", "jobseeker@forma.dev"],
-    "gst:1": ["founder@forma.dev"],
-    "nextjs:0": ["jobseeker@forma.dev", "founder@forma.dev"],
-}
-
-
-async def seed_step10(db) -> tuple[int, int, int]:
-    """Spaces (idempotent bootstrap) plus demo threads while there are no
-    posts yet. Returns (spaces, posts, comments) inserted."""
-    from app.models.community import (
-        CommunityComment,
-        CommunityPost,
-        CommunityReaction,
-        CommunitySpace,
-    )
-    from app.services.community_post_service import _stage_badge
-    from app.services.community_space_service import seed_spaces
-
-    if get_settings().ENVIRONMENT != "development":
-        raise RuntimeError("Community samples require ENVIRONMENT=development")
-    spaces_added = await seed_spaces(db)
-    if (await db.execute(select(CommunityPost.id).limit(1))).first():
-        return spaces_added, 0, 0
-    now = datetime.now(UTC)
-    spaces = {s.slug: s for s in (await db.execute(select(CommunitySpace))).scalars()}
-    emails = {e for row in STEP10_POSTS for e in [row[2]]} | {c[1] for c in STEP10_COMMENTS}
-    emails |= {e for voters in STEP10_HELPFUL.values() for e in voters}
-    users = {
-        u.primary_email: u
-        for u in (await db.execute(select(User).where(User.primary_email.in_(emails)))).scalars()
-    }
-    posts: dict[str, CommunityPost] = {}
-    for key, slug, email, role, ptype, ago, title, content, tags in STEP10_POSTS:
-        author = users.get(email)
-        if author is None or slug not in spaces:
-            continue
-        when = now - timedelta(hours=ago)
-        post = CommunityPost(
-            space_id=spaces[slug].id, author_id=author.id, author_role=role, post_type=ptype,
-            title=title, content=content, tags=tags, status="published",
-            stage_badge=await _stage_badge(db, author.id) if role == "startup" else None,
-            created_at=when, updated_at=when,
-        )
-        db.add(post)
-        posts[key] = post
-    await db.flush()
-    comments: dict[str, list[CommunityComment]] = {}
-    for key, email, role, ago, accepted, body in STEP10_COMMENTS:
-        author = users.get(email)
-        if author is None or key not in posts:
-            continue
-        when = now - timedelta(hours=ago)
-        c = CommunityComment(
-            post_id=posts[key].id, author_id=author.id, author_role=role, body=body,
-            status="published", created_at=when, updated_at=when,
-        )
-        db.add(c)
-        await db.flush()
-        comments.setdefault(key, []).append(c)
-        posts[key].comment_count += 1
-        if accepted:
-            posts[key].accepted_comment_id = c.id
-    for target, voters in STEP10_HELPFUL.items():
-        key, _, index = target.partition(":")
-        if key not in posts:
-            continue
-        if index:
-            if len(comments.get(key, [])) <= int(index):
-                continue
-            row: CommunityPost | CommunityComment = comments[key][int(index)]
-        else:
-            row = posts[key]
-        for email in voters:
-            voter = users.get(email)
-            if voter is None or voter.id == row.author_id:
-                continue
-            db.add(CommunityReaction(
-                user_id=voter.id, kind="helpful", created_at=now,
-                post_id=row.id if not index else None, comment_id=row.id if index else None,
-            ))
-            row.helpful_votes += 1
-    await db.commit()
-    return spaces_added, len(posts), sum(len(v) for v in comments.values())
-
-
 async def seed() -> None:
     settings = get_settings()
     if settings.ENVIRONMENT != "development":
@@ -7826,9 +7685,6 @@ async def seed() -> None:
         # retention (the dashboard and analytics figures are computed).
         cohort_15q_added = await seed_step15q(db)
 
-        # Steps 10a-10d: community spaces and the demo threads.
-        spaces_10_added, posts_10_added, comments_10_added = await seed_step10(db)
-
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -7862,8 +7718,6 @@ async def seed() -> None:
           f"{rules_15n_added} / {metrics_15n_added}")
     print(f"  + AI models / AI reviews (15o): {models_15o_added} / {reviews_15o_added}")
     print(f"  + content items (templates, announcements, rubrics) (15p): {content_15p_added}")
-    print(f"  + community spaces / posts / comments (10a-10d): {spaces_10_added} / "
-          f"{posts_10_added} / {comments_10_added}")
     print(f"  + backdated analytics cohort accounts (15q): {cohort_15q_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")

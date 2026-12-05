@@ -548,23 +548,6 @@ ADMIN_CAPABILITIES: list[AdminCapability] = [
         can_write=True,
         can_delete=False,
     ),
-    # Step 10a
-    AdminCapability(
-        key="community.spaces.read",
-        label="View every community space, including archived ones",
-        minimum_level=AdminPermissionLevel.analyst,
-        module="Community",
-        can_write=False,
-        can_delete=False,
-    ),
-    AdminCapability(
-        key="community.spaces.manage",
-        label="Create, edit and archive community spaces and set space moderators and hosts",
-        minimum_level=AdminPermissionLevel.manager,
-        module="Community",
-        can_write=True,
-        can_delete=False,
-    ),
     # Step 15p
     AdminCapability(
         key="content.read",

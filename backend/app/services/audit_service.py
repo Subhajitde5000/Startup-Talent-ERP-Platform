@@ -196,9 +196,6 @@ ACTION_CATEGORY: dict[AuditAction, AuditCategory] = {
     AuditAction.ai_review_closed: AuditCategory.admin_action,
     AuditAction.ai_review_subject_viewed: AuditCategory.sensitive_access,
     # Step 15p
-    AuditAction.community_space_created: AuditCategory.admin_action,
-    AuditAction.community_space_updated: AuditCategory.admin_action,
-    AuditAction.community_space_role_set: AuditCategory.admin_action,
     AuditAction.content_created: AuditCategory.admin_action,
     AuditAction.content_updated: AuditCategory.admin_action,
     AuditAction.content_published: AuditCategory.admin_action,
