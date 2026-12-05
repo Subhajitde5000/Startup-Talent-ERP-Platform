@@ -1,11 +1,23 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { InvestorShell, Card, Button } from '@/components';
-import { LoadingBlock, EmptyBlock, ErrorBlock, FieldError } from '@/components/async-state';
+import {
+  AppShell,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  Skeleton,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
+import { FieldError } from '@/components/async-state';
 import { api, ApiError } from '@/lib/api/client';
 import { InvestorDisclaimer } from '../../investor-data';
+import InvestorNewOfferLoading from './loading';
 
 const INSTRUMENTS = [
   { value: 'safe', label: 'SAFE (Simple Agreement for Future Equity)' },
@@ -17,8 +29,9 @@ const INSTRUMENTS = [
   { value: 'other', label: 'Other' },
 ];
 
-export default function InvestorNewOfferPage() {
+function NewOfferContent() {
   const router = useRouter();
+  const { toast } = useToast();
   const [startups, setStartups] = useState([]);
   const [startupsLoading, setStartupsLoading] = useState(true);
   const [startupsError, setStartupsError] = useState('');
@@ -38,6 +51,7 @@ export default function InvestorNewOfferPage() {
   });
   const [formErrors, setFormErrors] = useState({});
   const [saving, setSaving] = useState(false);
+  const [savingDraft, setSavingDraft] = useState(false);
   const [submitError, setSubmitError] = useState('');
 
   const loadStartups = useCallback(async () => {
@@ -67,8 +81,8 @@ export default function InvestorNewOfferPage() {
     if (!startup) return;
     let active = true;
     setRoundsLoading(true);
-    api
-      .investorDiscovery.rounds(startup.slug || startup.org_id, { limit: 50 })
+    api.investorDiscovery
+      .rounds(startup.slug || startup.org_id, { limit: 50 })
       .then((page) => {
         if (active) setRounds(page.items);
       })
@@ -113,6 +127,7 @@ export default function InvestorNewOfferPage() {
       });
       // Create makes a draft; sending it puts it before the founder.
       await api.offers.send(created.id);
+      toast({ title: 'Offer submitted to founder.', variant: 'success' });
       router.push(`/investor/offers/${created.id}`);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -121,8 +136,8 @@ export default function InvestorNewOfferPage() {
             (err.details || []).map((d) => {
               const key = Array.isArray(d.loc) ? d.loc[d.loc.length - 1] : '';
               return [key, d.msg || 'Invalid value.'];
-            }),
-          ),
+            })
+          )
         );
         setSubmitError(err.message);
       } else {
@@ -133,289 +148,393 @@ export default function InvestorNewOfferPage() {
     }
   };
 
+  const handleSaveDraft = async () => {
+    if (saving || savingDraft) return;
+    setSavingDraft(true);
+    try {
+      const created = await api.offers.create({
+        round_id: form.round_id,
+        amount: parseFloat(String(form.amount).replace(/[^0-9.]/g, '')) || 0,
+        currency: selectedRound?.currency || 'INR',
+        instrument: form.instrument,
+        valuation_cap: form.valuation_cap ? parseFloat(form.valuation_cap) : null,
+        discount_pct: form.discount_pct ? parseFloat(form.discount_pct) : null,
+        expires_on: form.expires_on || null,
+        notes: form.notes || null,
+      });
+      toast({ title: 'Term sheet draft saved.', variant: 'success' });
+      router.push(`/investor/offers/${created.id}`);
+    } catch (err) {
+      toast({
+        title: err instanceof ApiError ? err.message : 'Could not save the draft.',
+        variant: 'error',
+      });
+    } finally {
+      setSavingDraft(false);
+    }
+  };
+
   return (
-    <InvestorShell
-      active="Offers"
-      module="Deal flow"
-      title="Create term sheet offer"
-      description="Draft and propose investment terms for an active company in your pipeline."
-      backHref="/investor/offers"
-      backLabel="← Back to Offers"
-      actions={
-        <Link
-          href="/investor/offers"
-          className="inline-flex min-h-10 items-center rounded-lg border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-        >
-          ← Offers
-        </Link>
-      }
-    >
-      {({ notify }) => (
-        <>
-          <div className="grid items-start gap-6 xl:grid-cols-[1fr_340px]">
-            {/* Form Fields Column */}
-            <form onSubmit={onSubmit} className="space-y-6">
-              <Card title="1 · Startup and fundraising round">
-                {startupsLoading ? (
-                  <LoadingBlock label="Loading startups…" rows={1} />
-                ) : startupsError ? (
-                  <ErrorBlock message={startupsError} onRetry={loadStartups} />
-                ) : startups.length === 0 ? (
-                  <EmptyBlock
-                    title="No startups to offer"
-                    hint="Discover startups to find a round to invest in."
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Deal flow', href: '/investor/dashboard' },
+            { label: 'Offers', href: '/investor/offers' },
+            { label: 'New offer' },
+          ]}
+          title="Create term sheet offer"
+          subtitle="Draft and propose investment terms for an active company in your pipeline."
+          actions={
+            <Link href="/investor/offers" className="fm-btn fm-btn--ghost">
+              Back to offers
+            </Link>
+          }
+        />
+
+        <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+          {/* Form Fields Column */}
+          <form
+            onSubmit={onSubmit}
+            style={{
+              flex: '1.6 1 420px',
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--fm-gap)',
+            }}
+          >
+            <Card>
+              <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                1 · Startup and fundraising round
+              </h2>
+
+              {startupsLoading ? (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  <Skeleton style={{ width: '40%', height: 14 }} />
+                  <Skeleton style={{ width: '100%', height: 44, borderRadius: 'var(--fm-r-sm)' }} />
+                </div>
+              ) : startupsError ? (
+                <Card variant="warn">
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}>
+                    <span style={{ fontSize: 13 }}>{startupsError}</span>
+                    <Button type="button" variant="primary" size="sm" onClick={loadStartups}>
+                      Retry
+                    </Button>
+                  </div>
+                </Card>
+              ) : startups.length === 0 ? (
+                <EmptyState
+                  icon="offers"
+                  title="No startups to offer"
+                  description="Discover startups to find a round to invest in."
+                  actionLabel="Discover startups"
+                  actionHref="/investor/discover"
+                />
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <label
+                    htmlFor="target-startup"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
                   >
-                    <Link
-                      href="/investor/discover"
-                      className="inline-flex min-h-9 items-center rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-                    >
-                      Discover startups
-                    </Link>
-                  </EmptyBlock>
-                ) : (
-                  <div className="space-y-4">
-                    <div>
-                      <label htmlFor="target-startup" className="block text-xs font-medium text-ink">
-                        Select startup from pipeline
-                      </label>
-                      <select
-                        id="target-startup"
-                        value={startupOrgId}
-                        onChange={(e) => {
-                          setStartupOrgId(e.target.value);
-                          setForm((f) => ({ ...f, round_id: '' }));
-                        }}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                      >
-                        <option value="">Select a startup…</option>
-                        {startups.map((s) => (
-                          <option key={s.org_id} value={s.org_id}>
-                            {s.name}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
-                    {startupOrgId && (
-                      <div>
-                        <label htmlFor="target-round" className="block text-xs font-medium text-ink">
-                          Fundraising round
-                        </label>
-                        {roundsLoading ? (
-                          <LoadingBlock label="Loading rounds…" rows={1} />
-                        ) : rounds.length === 0 ? (
-                          <p className="mt-1 text-xs text-[#4A5568]">
-                            This startup has no visible rounds to offer against.
-                          </p>
-                        ) : (
-                          <select
-                            id="target-round"
-                            value={form.round_id}
-                            onChange={(e) => setForm((f) => ({ ...f, round_id: e.target.value }))}
-                            className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                          >
-                            <option value="">Select a round…</option>
-                            {rounds.map((r) => (
-                              <option key={r.id} value={r.id}>
-                                {r.name} · {r.round_type}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                        {formErrors.round_id && <FieldError>{formErrors.round_id}</FieldError>}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </Card>
-
-              <Card title="2 · Investment amount & instrument">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="offer-amount" className="block text-xs font-medium text-ink">
-                      Proposed commitment amount
-                    </label>
-                    <input
-                      id="offer-amount"
-                      type="number"
-                      min="0"
-                      value={form.amount}
-                      onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                      placeholder="e.g. 2500000"
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                    />
-                    {formErrors.amount && <FieldError>{formErrors.amount}</FieldError>}
-                  </div>
-
-                  <div>
-                    <label htmlFor="offer-inst" className="block text-xs font-medium text-ink">
-                      Investment instrument
-                    </label>
+                    Select startup from pipeline
                     <select
-                      id="offer-inst"
-                      value={form.instrument}
-                      onChange={(e) => setForm({ ...form, instrument: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
+                      id="target-startup"
+                      className="fm-select"
+                      value={startupOrgId}
+                      onChange={(e) => {
+                        setStartupOrgId(e.target.value);
+                        setForm((f) => ({ ...f, round_id: '' }));
+                      }}
                     >
-                      {INSTRUMENTS.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label}
+                      <option value="">Select a startup…</option>
+                      {startups.map((s) => (
+                        <option key={s.org_id} value={s.org_id}>
+                          {s.name}
                         </option>
                       ))}
                     </select>
-                  </div>
+                  </label>
 
-                  <div>
-                    <label htmlFor="offer-val" className="block text-xs font-medium text-ink">
-                      Valuation cap / Pre-money valuation
-                    </label>
-                    <input
-                      id="offer-val"
-                      type="number"
-                      min="0"
-                      value={form.valuation_cap}
-                      onChange={(e) => setForm({ ...form, valuation_cap: e.target.value })}
-                      placeholder="e.g. 100000000"
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                    />
-                  </div>
-
-                  <div>
-                    <label htmlFor="offer-disc" className="block text-xs font-medium text-ink">
-                      Discount rate (%)
-                    </label>
-                    <input
-                      id="offer-disc"
-                      type="number"
-                      min="0"
-                      max="100"
-                      value={form.discount_pct}
-                      onChange={(e) => setForm({ ...form, discount_pct: e.target.value })}
-                      placeholder="e.g. 15"
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                    />
-                  </div>
+                  {startupOrgId && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <label htmlFor="target-round" style={{ fontSize: 13, fontWeight: 600 }}>
+                        Fundraising round
+                      </label>
+                      {roundsLoading ? (
+                        <Skeleton style={{ width: '100%', height: 44, borderRadius: 'var(--fm-r-sm)' }} />
+                      ) : rounds.length === 0 ? (
+                        <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                          This startup has no visible rounds to offer against.
+                        </p>
+                      ) : (
+                        <select
+                          id="target-round"
+                          className="fm-select"
+                          value={form.round_id}
+                          onChange={(e) => setForm((f) => ({ ...f, round_id: e.target.value }))}
+                        >
+                          <option value="">Select a round…</option>
+                          {rounds.map((r) => (
+                            <option key={r.id} value={r.id}>
+                              {r.name} · {r.round_type}
+                            </option>
+                          ))}
+                        </select>
+                      )}
+                      {formErrors.round_id && <FieldError>{formErrors.round_id}</FieldError>}
+                    </div>
+                  )}
                 </div>
-              </Card>
+              )}
+            </Card>
 
-              <Card title="3 · Expiry & cover note">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <div>
-                    <label htmlFor="offer-exp" className="block text-xs font-medium text-ink">
-                      Offer expiry date
-                    </label>
+            <Card>
+              <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                2 · Investment amount &amp; instrument
+              </h2>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                  gap: 14,
+                }}
+              >
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  <label htmlFor="offer-amount" style={{ fontSize: 13, fontWeight: 600 }}>
+                    Proposed commitment amount
+                  </label>
+                  <input
+                    id="offer-amount"
+                    type="number"
+                    min="0"
+                    className="fm-input"
+                    value={form.amount}
+                    onChange={(e) => setForm({ ...form, amount: e.target.value })}
+                    placeholder="e.g. 2500000"
+                  />
+                  {formErrors.amount && <FieldError>{formErrors.amount}</FieldError>}
+                </div>
+
+                <label
+                  htmlFor="offer-inst"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                >
+                  Investment instrument
+                  <select
+                    id="offer-inst"
+                    className="fm-select"
+                    value={form.instrument}
+                    onChange={(e) => setForm({ ...form, instrument: e.target.value })}
+                  >
+                    {INSTRUMENTS.map((t) => (
+                      <option key={t.value} value={t.value}>
+                        {t.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label
+                  htmlFor="offer-val"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                >
+                  Valuation cap / Pre-money valuation
+                  <input
+                    id="offer-val"
+                    type="number"
+                    min="0"
+                    className="fm-input"
+                    value={form.valuation_cap}
+                    onChange={(e) => setForm({ ...form, valuation_cap: e.target.value })}
+                    placeholder="e.g. 100000000"
+                  />
+                </label>
+
+                <label
+                  htmlFor="offer-disc"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                >
+                  Discount rate (%)
+                  <input
+                    id="offer-disc"
+                    type="number"
+                    min="0"
+                    max="100"
+                    className="fm-input"
+                    value={form.discount_pct}
+                    onChange={(e) => setForm({ ...form, discount_pct: e.target.value })}
+                    placeholder="e.g. 15"
+                  />
+                </label>
+              </div>
+            </Card>
+
+            <Card>
+              <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                3 · Expiry &amp; cover note
+              </h2>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                <div style={{ maxWidth: 260 }}>
+                  <label
+                    htmlFor="offer-exp"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Offer expiry date
                     <input
                       id="offer-exp"
                       type="date"
+                      className="fm-input"
                       value={form.expires_on}
                       onChange={(e) => setForm({ ...form, expires_on: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
                     />
-                  </div>
-                </div>
-                <div className="mt-4">
-                  <label htmlFor="cover-msg" className="block text-xs font-medium text-ink">
-                    Note to founder
                   </label>
+                </div>
+
+                <label
+                  htmlFor="cover-msg"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                >
+                  Note to founder
                   <textarea
                     id="cover-msg"
                     rows={4}
+                    className="fm-textarea"
                     value={form.notes}
                     onChange={(e) => setForm({ ...form, notes: e.target.value })}
                     placeholder="Outline context, rationale and strategic partnership value..."
-                    className="mt-1 w-full rounded-lg border border-[#E5E1D8] p-3 text-xs focus:border-ink focus:outline-none"
                   />
-                </div>
-              </Card>
-
-              {submitError && (
-                <p className="text-xs font-medium text-[#B42318]" role="alert">
-                  {submitError}
-                </p>
-              )}
-
-              <div className="flex flex-wrap items-center gap-3">
-                <Button type="submit" disabled={saving}>
-                  {saving ? 'Submitting…' : 'Submit offer to founder'}
-                </Button>
-                <Button
-                  secondary
-                  type="button"
-                  disabled={saving}
-                  onClick={async () => {
-                    try {
-                      const created = await api.offers.create({
-                        round_id: form.round_id,
-                        amount: parseFloat(String(form.amount).replace(/[^0-9.]/g, '')) || 0,
-                        currency: selectedRound?.currency || 'INR',
-                        instrument: form.instrument,
-                        valuation_cap: form.valuation_cap ? parseFloat(form.valuation_cap) : null,
-                        discount_pct: form.discount_pct ? parseFloat(form.discount_pct) : null,
-                        expires_on: form.expires_on || null,
-                        notes: form.notes || null,
-                      });
-                      notify('Term sheet draft saved.');
-                      router.push(`/investor/offers/${created.id}`);
-                    } catch (err) {
-                      notify(err instanceof ApiError ? err.message : 'Could not save the draft.');
-                    }
-                  }}
-                >
-                  Save as draft
-                </Button>
-                <button
-                  type="button"
-                  onClick={() => notify('Sample SAFE template downloaded.')}
-                  className="rounded-lg border border-[#E5E1D8] bg-white px-3.5 py-2 text-xs font-medium text-ink hover:bg-[#FAF8F4]"
-                >
-                  Generate sample SAFE
-                </button>
+                </label>
               </div>
-            </form>
+            </Card>
 
-            {/* Live Summary Column */}
-            <aside className="space-y-6">
-              <Card title="Term sheet summary">
-                <dl className="space-y-2 text-xs">
-                  <div className="flex justify-between border-b border-[#E5E1D8] pb-2">
-                    <dt className="text-[#4A5568]">Target</dt>
-                    <dd className="font-semibold text-ink">
-                      {selectedStartup?.name || '—'}
-                    </dd>
+            {submitError && (
+              <Card variant="warn">
+                <span role="alert" style={{ fontSize: 13, fontWeight: 600 }}>
+                  {submitError}
+                </span>
+              </Card>
+            )}
+
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <Button type="submit" variant="primary" loading={saving} disabled={savingDraft}>
+                {saving ? 'Submitting…' : 'Submit offer to founder'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                loading={savingDraft}
+                disabled={saving}
+                onClick={handleSaveDraft}
+              >
+                {savingDraft ? 'Saving…' : 'Save as draft'}
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => toast({ title: 'Sample SAFE template downloaded.', variant: 'info' })}
+              >
+                <Icon name="documents" size={16} />
+                Generate sample SAFE
+              </Button>
+            </div>
+          </form>
+
+          {/* Live Summary Column */}
+          <div
+            style={{
+              flex: '1 1 280px',
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--fm-gap)',
+            }}
+          >
+            <Card variant="hero">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                  Term sheet summary
+                </span>
+                <h2
+                  className="fm-display"
+                  style={{ margin: 0, fontSize: 20, fontWeight: 700, color: 'var(--fm-cream)' }}
+                >
+                  {selectedStartup?.name || 'Select a startup'}
+                </h2>
+                <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      paddingBottom: 6,
+                      borderBottom: '1px solid rgba(246, 241, 231, 0.16)',
+                    }}
+                  >
+                    <dt style={{ opacity: 0.78 }}>Round</dt>
+                    <dd style={{ margin: 0, fontWeight: 600 }}>{selectedRound?.name || '—'}</dd>
                   </div>
-                  <div className="flex justify-between border-b border-[#E5E1D8] pb-2">
-                    <dt className="text-[#4A5568]">Round</dt>
-                    <dd className="font-semibold text-ink">
-                      {selectedRound?.name || '—'}
-                    </dd>
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      paddingBottom: 6,
+                      borderBottom: '1px solid rgba(246, 241, 231, 0.16)',
+                    }}
+                  >
+                    <dt style={{ opacity: 0.78 }}>Amount</dt>
+                    <dd style={{ margin: 0, fontWeight: 600 }}>{form.amount || '—'}</dd>
                   </div>
-                  <div className="flex justify-between border-b border-[#E5E1D8] pb-2">
-                    <dt className="text-[#4A5568]">Amount</dt>
-                    <dd className="font-semibold text-ink">{form.amount || '—'}</dd>
-                  </div>
-                  <div className="flex justify-between border-b border-[#E5E1D8] pb-2">
-                    <dt className="text-[#4A5568]">Instrument</dt>
-                    <dd className="font-semibold text-ink">
+                  <div
+                    style={{
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      paddingBottom: 6,
+                      borderBottom: '1px solid rgba(246, 241, 231, 0.16)',
+                    }}
+                  >
+                    <dt style={{ opacity: 0.78 }}>Instrument</dt>
+                    <dd style={{ margin: 0, fontWeight: 600, textAlign: 'right' }}>
                       {INSTRUMENTS.find((t) => t.value === form.instrument)?.label || form.instrument}
                     </dd>
                   </div>
-                  <div className="flex justify-between border-b border-[#E5E1D8] pb-2">
-                    <dt className="text-[#4A5568]">Valuation</dt>
-                    <dd className="font-semibold text-ink">{form.valuation_cap || '—'}</dd>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <dt style={{ opacity: 0.78 }}>Valuation</dt>
+                    <dd style={{ margin: 0, fontWeight: 600 }}>{form.valuation_cap || '—'}</dd>
                   </div>
                 </dl>
-              </Card>
+              </div>
+            </Card>
 
-              <Card title="Legal note">
-                <p className="text-xs leading-relaxed text-[#4A5568]">
-                  Term sheet records created here are non-binding unless a mutually executed agreement expressly states otherwise. Always obtain independent legal and financial advice before executing binding venture commitments.
-                </p>
-              </Card>
-            </aside>
+            <Card>
+              <h3 className="fm-display" style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>
+                Legal note
+              </h3>
+              <p className="fm-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+                Term sheet records created here are non-binding unless a mutually executed agreement
+                expressly states otherwise. Always obtain independent legal and financial advice
+                before executing binding venture commitments.
+              </p>
+            </Card>
           </div>
+        </div>
 
-          <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
-        </>
-      )}
-    </InvestorShell>
+        <InvestorDisclaimer
+          onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+        />
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorNewOfferPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorNewOfferLoading />}>
+        <NewOfferContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
