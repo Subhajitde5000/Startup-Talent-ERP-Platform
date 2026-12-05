@@ -230,6 +230,38 @@
 .fm-search input { border: 0; background: transparent; outline: none; color: var(--fm-ink); font: inherit; width: 100%; min-width: 120px; }
 .fm-search input::placeholder { color: var(--fm-muted); }
 
+.fm-input,
+.fm-textarea,
+.fm-select {
+  font: inherit;
+  color: var(--fm-ink);
+  background: var(--fm-surface);
+  border: 1px solid var(--fm-border);
+  border-radius: var(--fm-r-sm);
+  padding: 10px 14px;
+  min-height: var(--fm-tap);
+  transition: border-color var(--fm-dur-fast) var(--fm-ease-out),
+              box-shadow var(--fm-dur-fast) var(--fm-ease-out);
+}
+.fm-input,
+.fm-textarea { width: 100%; }
+.fm-textarea { min-height: 88px; resize: vertical; line-height: 1.5; }
+.fm-input::placeholder,
+.fm-textarea::placeholder { color: var(--fm-muted); }
+.fm-input:hover:not(:disabled),
+.fm-textarea:hover:not(:disabled),
+.fm-select:hover:not(:disabled) { border-color: var(--fm-faint); }
+.fm-input:focus-visible,
+.fm-textarea:focus-visible,
+.fm-select:focus-visible {
+  outline: none;
+  border-color: var(--fm-green);
+  box-shadow: 0 0 0 2px var(--fm-green-soft);
+}
+.fm-input:disabled,
+.fm-textarea:disabled,
+.fm-select:disabled { opacity: 0.6; cursor: not-allowed; }
+
 /* ---------- 16. PageHeader, FilterChips, EmptyState, Spinner ---------- */
 .fm-page-header { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 16px; }
 .fm-page-header__left { min-width: 0; flex: 1 1 320px; }
