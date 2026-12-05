@@ -1,39 +1,76 @@
 'use client';
-import { useEffect, useState, useRef } from 'react';
+
+import { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  Settings,
-  Shield,
-  Bell,
-  Users,
-  LockKeyhole,
-  Check,
-  X,
-} from 'lucide-react';
-import { InvestorShell, Card, Button } from '@/components';
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  Icon,
+  Modal,
+  PageHeader,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { InvestorDisclaimer } from '../investor-data';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
+import InvestorSettingsLoading from './loading';
 
-export default function InvestorSettingsPage() {
+const NOTIF_CATEGORIES = [
+  'Suggested dealflow matches & saved searches',
+  'Intro requests and founder replies',
+  'Data room access & document uploads',
+  'Diligence question responses',
+  'Meeting invitations and schedule updates',
+  'Offer counters and term sheet revisions',
+  'Capital commitment & funds settlement',
+  'Portfolio updates and reports',
+];
+
+const SECTIONS = [
+  { id: 'Account', icon: 'users' },
+  { id: 'Security', icon: 'trust' },
+  { id: 'Verification', icon: 'done' },
+  { id: 'Organization', icon: 'team' },
+  { id: 'Notifications', icon: 'notifications' },
+  { id: 'Privacy and visibility', icon: 'info' },
+  { id: 'Investing preferences', icon: 'filter' },
+  { id: 'Data room defaults', icon: 'documents' },
+  { id: 'Danger zone', icon: 'warning' },
+];
+
+const notifSlug = (label) =>
+  label
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_|_$/g, '');
+
+const defaultNotif = () =>
+  Object.fromEntries(NOTIF_CATEGORIES.map((label) => [label, [true, true, false]]));
+
+function SettingsContent() {
   const { user, refreshUser } = useAuth();
+  const { toast } = useToast();
 
-  const NOTIF_CATEGORIES = [
-    'Suggested dealflow matches & saved searches',
-    'Intro requests and founder replies',
-    'Data room access & document uploads',
-    'Diligence question responses',
-    'Meeting invitations and schedule updates',
-    'Offer counters and term sheet revisions',
-    'Capital commitment & funds settlement',
-    'Portfolio updates and reports'
-  ];
-  const notifSlug = (label) => label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
-  const defaultNotif = () =>
-    Object.fromEntries(NOTIF_CATEGORIES.map((label) => [label, [true, true, false]]));
   const [notif, setNotif] = useState(defaultNotif);
   const [notifLoading, setNotifLoading] = useState(false);
-  const notifyRef = useRef(null);
+
+  const [section, setSection] = useState('Account');
+  const [modal, setModal] = useState(''); // '' | 'invite-member' | 'delete-acc'
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+
+  const [account, setAccount] = useState(() => ({
+    fullName: user?.display_name || '',
+    email: user?.email || '',
+    phone: user?.phone || '',
+    timezone: user?.timezone || 'Asia/Kolkata',
+  }));
+  const [profilePublic, setProfilePublic] = useState(() => user?.profile_public ?? true);
 
   useEffect(() => {
     let cancelled = false;
@@ -43,11 +80,11 @@ export default function InvestorSettingsPage() {
         if (cancelled) return;
         if (data.items.length) {
           setNotif((prev) => {
-            const next = {...prev};
+            const next = { ...prev };
             for (const item of data.items) {
               const label = NOTIF_CATEGORIES.find((l) => notifSlug(l) === item.category);
               if (!label) continue;
-              const ch = {in_app: 0, email: 1, push: 2}[item.channel];
+              const ch = { in_app: 0, email: 1, push: 2 }[item.channel];
               if (ch != null) next[label][ch] = item.is_enabled;
             }
             return next;
@@ -57,8 +94,9 @@ export default function InvestorSettingsPage() {
         // no saved rows yet — defaults apply
       }
     })();
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const saveNotif = async () => {
@@ -69,30 +107,22 @@ export default function InvestorSettingsPage() {
       for (const label of NOTIF_CATEGORIES) {
         const [inApp, email, push] = notif[label];
         items.push(
-          {category: notifSlug(label), channel: 'in_app', is_enabled: inApp},
-          {category: notifSlug(label), channel: 'email', is_enabled: email},
-          {category: notifSlug(label), channel: 'push', is_enabled: push}
+          { category: notifSlug(label), channel: 'in_app', is_enabled: inApp },
+          { category: notifSlug(label), channel: 'email', is_enabled: email },
+          { category: notifSlug(label), channel: 'push', is_enabled: push }
         );
       }
       await api.notificationPreferences.update(items);
-      notifyRef.current?.('Notification preferences saved.');
+      toast({ title: 'Notification preferences saved.', variant: 'success' });
     } catch (err) {
-      notifyRef.current?.(err instanceof ApiError ? err.message : 'Could not save preferences.');
+      toast({
+        title: err instanceof ApiError ? err.message : 'Could not save preferences.',
+        variant: 'error',
+      });
     } finally {
       setNotifLoading(false);
     }
   };
-  const [section, setSection] = useState('Account');
-  const [modal, setModal] = useState('');
-  const [inviteEmail, setInviteEmail] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [account, setAccount] = useState(() => ({
-    fullName: user?.display_name || '',
-    email: user?.email || '',
-    phone: user?.phone || '',
-    timezone: user?.timezone || 'Asia/Kolkata',
-  }));
-  const [profilePublic, setProfilePublic] = useState(() => user?.profile_public ?? true);
 
   const saveAccount = async (e) => {
     e.preventDefault();
@@ -105,9 +135,12 @@ export default function InvestorSettingsPage() {
         timezone: account.timezone,
       });
       await refreshUser();
-      notifyRef.current?.('Account profile details updated.');
+      toast({ title: 'Account profile details updated.', variant: 'success' });
     } catch (err) {
-      notifyRef.current?.(err instanceof ApiError ? err.message : 'Could not save your profile.');
+      toast({
+        title: err instanceof ApiError ? err.message : 'Could not save your profile.',
+        variant: 'error',
+      });
     } finally {
       setSaving(false);
     }
@@ -119,444 +152,594 @@ export default function InvestorSettingsPage() {
     try {
       await api.users.updateMe({ profile_public: next });
       await refreshUser();
-      notifyRef.current?.('Visibility updated.');
+      toast({ title: 'Visibility updated.', variant: 'success' });
     } catch (err) {
       setProfilePublic(!next);
-      notifyRef.current?.(err instanceof ApiError ? err.message : 'Could not save visibility.');
+      toast({
+        title: err instanceof ApiError ? err.message : 'Could not save visibility.',
+        variant: 'error',
+      });
     }
   };
 
   const submitDeleteRequest = async () => {
+    if (deleting) return;
+    setDeleting(true);
     try {
       await api.users.createDeleteRequest();
-      notifyRef.current?.('Deletion request submitted.');
+      toast({ title: 'Deletion request submitted.', variant: 'success' });
+      setModal('');
     } catch (err) {
-      notifyRef.current?.(
-        err instanceof ApiError && err.code === 'CONFLICT'
-          ? 'You already have an open data request.'
-          : err instanceof ApiError
-            ? err.message
-            : 'Could not submit the request.',
-      );
+      toast({
+        title:
+          err instanceof ApiError && err.code === 'CONFLICT'
+            ? 'You already have an open data request.'
+            : err instanceof ApiError
+              ? err.message
+              : 'Could not submit the request.',
+        variant: 'error',
+      });
+      setModal('');
+    } finally {
+      setDeleting(false);
     }
-    setModal('');
   };
 
   return (
-    <InvestorShell
-      active="Settings"
-      module="Deal flow"
-      title="Investor workspace settings"
-      description="Configure your investor account, security, organization members, notification digests and privacy."
-    >
-      {({ notify }) => {
-        notifyRef.current = notify;
-        return (
-          <>
-          <div className="mb-6 rounded-lg bg-[#E7F3EC] p-3 text-xs text-[#286749] border border-[#C3E4D1] flex items-center justify-between">
-            <span>✓ Verified Institutional & Individual Investor Status: <b>Active & Compliant</b></span>
-            <span className="font-semibold text-xs">Full Access Level</span>
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Deal flow', href: '/investor/dashboard' },
+            { label: 'Settings' },
+          ]}
+          title="Investor workspace settings"
+          subtitle="Configure your investor account, security, organization members, notification digests and privacy."
+        />
+
+        <Card variant="soft">
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 12,
+              flexWrap: 'wrap',
+              fontSize: 13,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Icon name="trust" size={16} />
+              <span>
+                Verified Institutional &amp; Individual Investor Status:{' '}
+                <strong>Active &amp; Compliant</strong>
+              </span>
+            </div>
+            <Badge variant="green">Full Access Level</Badge>
           </div>
+        </Card>
 
-          <div className="grid items-start gap-6 lg:grid-cols-[240px_minmax(0,1fr)]">
-            {/* Settings Navigation Sidebar */}
-            <nav className="rounded-xl border border-[#E5E1D8] bg-white p-2 space-y-1">
-              {[
-                'Account',
-                'Security',
-                'Verification',
-                'Organization',
-                'Notifications',
-                'Privacy and visibility',
-                'Investing preferences',
-                'Data room defaults',
-                'Danger zone',
-              ].map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => setSection(s)}
-                  className={`block min-h-10 w-full rounded-lg px-3 text-left text-xs transition ${
-                    section === s
-                      ? 'bg-[#F3EBDD] font-semibold text-ink'
-                      : 'text-[#4A5568] hover:bg-[#FAF8F4] hover:text-ink'
-                  }`}
-                >
-                  {s}
-                </button>
-              ))}
-            </nav>
-
-            {/* Settings Section Panel */}
-            <div className="space-y-6">
-              {section === 'Account' && (
-                <Card title="Personal & professional profile">
-                  <form onSubmit={saveAccount} className="grid gap-4 sm:grid-cols-2">
-                    <div>
-                      <label htmlFor="acc-name" className="block text-xs font-medium text-ink">
-                        Full legal name
-                      </label>
-                      <input
-                        id="acc-name"
-                        value={account.fullName}
-                        onChange={(e) => setAccount({ ...account, fullName: e.target.value })}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="acc-email" className="block text-xs font-medium text-ink">
-                        Primary email
-                      </label>
-                      <input
-                        id="acc-email"
-                        type="email"
-                        value={account.email}
-                        disabled
-                        className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 text-xs text-[#7B8CA3] focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="acc-phone" className="block text-xs font-medium text-ink">
-                        Phone number
-                      </label>
-                      <input
-                        id="acc-phone"
-                        value={account.phone}
-                        onChange={(e) => setAccount({ ...account, phone: e.target.value })}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label htmlFor="acc-tz" className="block text-xs font-medium text-ink">
-                        Time zone
-                      </label>
-                      <select
-                        id="acc-tz"
-                        value={account.timezone}
-                        onChange={(e) => setAccount({ ...account, timezone: e.target.value })}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                      >
-                        <option value="Asia/Kolkata">Asia/Kolkata (IST · UTC+5:30)</option>
-                        <option value="Asia/Singapore">Asia/Singapore (SGT · UTC+8:00)</option>
-                        <option value="Europe/London">Europe/London (GMT · UTC+0:00)</option>
-                        <option value={account.timezone}>{account.timezone}</option>
-                      </select>
-                    </div>
-                    <div className="sm:col-span-2 pt-2">
-                      <Button type="submit" disabled={saving}>
-                        {saving ? 'Saving…' : 'Save account profile'}
-                      </Button>
-                    </div>
-                  </form>
-                </Card>
-              )}
-
-              {section === 'Security' && (
-                <Card title="Security & authentication">
-                  <div className="space-y-4 text-xs">
-                    <div className="rounded-xl border border-[#E5E1D8] p-4 flex items-center justify-between">
-                      <div>
-                        <b className="text-ink">Two-Factor Authentication (2FA)</b>
-                        <span className="block text-[#4A5568]">Authenticator app (TOTP) enabled</span>
-                      </div>
-                      <span className="rounded-full bg-[#E7F3EC] px-2.5 py-0.5 font-semibold text-[#286749]">
-                        Enabled
-                      </span>
-                    </div>
-
-                    <div className="rounded-xl border border-[#E5E1D8] p-4 flex items-center justify-between">
-                      <div>
-                        <b className="text-ink">Active session</b>
-                        <span className="block text-[#4A5568]">Chrome on Windows 11 · Kolkata, India (Current device)</span>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => notify('Terminated all remote sessions.')}
-                        className="text-xs font-semibold text-[#B42318] hover:underline"
-                      >
-                        Sign out other devices
-                      </button>
-                    </div>
-                  </div>
-                </Card>
-              )}
-
-              {section === 'Verification' && (
-                <Card title="Investor compliance verification">
-                  <p className="text-xs text-ink leading-relaxed">
-                    Accredited investor documents on file · Verified on Aug 14, 2026. Annual re-certification scheduled for Aug 2027.
-                  </p>
-                  <Button
-                    secondary
-                    className="mt-4"
-                    onClick={() => notify('Investor certification documents displayed.')}
+        <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+          {/* Left Settings Sub-Navigation */}
+          <Card style={{ flex: '1 1 220px', maxWidth: 260, minWidth: 0, padding: 10 }}>
+            <nav aria-label="Settings sections" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {SECTIONS.map((s) => {
+                const active = section === s.id;
+                const isDanger = s.id === 'Danger zone';
+                return (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => setSection(s.id)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      width: '100%',
+                      minHeight: 40,
+                      padding: '8px 12px',
+                      borderRadius: 'var(--fm-r-sm)',
+                      border: 0,
+                      background: active
+                        ? isDanger
+                          ? 'var(--fm-amber-bg)'
+                          : 'var(--fm-green-soft)'
+                        : 'transparent',
+                      color: active
+                        ? isDanger
+                          ? 'var(--fm-amber-ink)'
+                          : 'var(--fm-green-deep)'
+                        : 'var(--fm-muted)',
+                      fontWeight: active ? 600 : 500,
+                      fontSize: 13,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                    }}
                   >
-                    View accreditation records
-                  </Button>
-                </Card>
-              )}
+                    <Icon name={s.icon} size={16} />
+                    <span>{s.id}</span>
+                  </button>
+                );
+              })}
+            </nav>
+          </Card>
 
-              {section === 'Organization' && (
-                <Card
-                  title="Team members & roles"
-                  action={
-                    <Button secondary onClick={() => setModal('invite-member')}>
-                      Invite colleague
+          {/* Right Content Column */}
+          <div
+            key={section}
+            style={{
+              flex: '3 1 420px',
+              minWidth: 0,
+              animation: 'fmTabIn 150ms var(--fm-ease-out)',
+            }}
+          >
+            <style>{'@keyframes fmTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }'}</style>
+
+            {section === 'Account' && (
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                  Personal &amp; professional profile
+                </h2>
+                <form
+                  onSubmit={saveAccount}
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                    gap: 14,
+                  }}
+                >
+                  <label
+                    htmlFor="acc-name"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Full legal name
+                    <input
+                      id="acc-name"
+                      className="fm-input"
+                      value={account.fullName}
+                      onChange={(e) => setAccount({ ...account, fullName: e.target.value })}
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="acc-email"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Primary email
+                    <input
+                      id="acc-email"
+                      type="email"
+                      className="fm-input"
+                      value={account.email}
+                      disabled
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="acc-phone"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Phone number
+                    <input
+                      id="acc-phone"
+                      className="fm-input"
+                      value={account.phone}
+                      onChange={(e) => setAccount({ ...account, phone: e.target.value })}
+                    />
+                  </label>
+
+                  <label
+                    htmlFor="acc-tz"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Time zone
+                    <select
+                      id="acc-tz"
+                      className="fm-select"
+                      value={account.timezone}
+                      onChange={(e) => setAccount({ ...account, timezone: e.target.value })}
+                    >
+                      <option value="Asia/Kolkata">Asia/Kolkata (IST · UTC+5:30)</option>
+                      <option value="Asia/Singapore">Asia/Singapore (SGT · UTC+8:00)</option>
+                      <option value="Europe/London">Europe/London (GMT · UTC+0:00)</option>
+                      {!['Asia/Kolkata', 'Asia/Singapore', 'Europe/London'].includes(account.timezone) && (
+                        <option value={account.timezone}>{account.timezone}</option>
+                      )}
+                    </select>
+                  </label>
+
+                  <div style={{ gridColumn: '1 / -1', paddingTop: 4 }}>
+                    <Button type="submit" variant="primary" loading={saving}>
+                      {saving ? 'Saving…' : 'Save account profile'}
                     </Button>
+                  </div>
+                </form>
+              </Card>
+            )}
+
+            {section === 'Security' && (
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                  Security &amp; authentication
+                </h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                  <div
+                    style={{
+                      border: '1px solid var(--fm-border)',
+                      borderRadius: 'var(--fm-r-md)',
+                      padding: 14,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: 13.5 }}>Two-Factor Authentication (2FA)</strong>
+                      <div className="fm-muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                        Authenticator app (TOTP) enabled
+                      </div>
+                    </div>
+                    <Badge variant="green">Enabled</Badge>
+                  </div>
+
+                  <div
+                    style={{
+                      border: '1px solid var(--fm-border)',
+                      borderRadius: 'var(--fm-r-md)',
+                      padding: 14,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      flexWrap: 'wrap',
+                    }}
+                  >
+                    <div>
+                      <strong style={{ fontSize: 13.5 }}>Active session</strong>
+                      <div className="fm-muted" style={{ fontSize: 12.5, marginTop: 2 }}>
+                        Current browser session
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      onClick={() =>
+                        toast({ title: 'Terminated all remote sessions.', variant: 'success' })
+                      }
+                      style={{ color: 'var(--fm-amber-ink)' }}
+                    >
+                      Sign out other devices
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            )}
+
+            {section === 'Verification' && (
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>
+                  Investor compliance verification
+                </h2>
+                <p className="fm-muted" style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
+                  Accredited investor documents are verified against your investor organization
+                  profile.
+                </p>
+                <Button
+                  variant="ghost"
+                  onClick={() =>
+                    toast({ title: 'Investor certification documents displayed.', variant: 'info' })
                   }
                 >
-                  <div className="space-y-3 text-xs">
-                    {[
-                      ['Arjun Mehta', 'Managing Partner (Owner)', 'arjun@formaventures.example'],
-                      ['Mira Shah', 'Partner · Full Diligence & Offer Authority', 'mira@formaventures.example'],
-                      ['Dev Patel', 'Associate · Diligence & Market Insights', 'dev@formaventures.example'],
-                    ].map(([name, role, email]) => (
-                      <div
-                        key={name}
-                        className="flex items-center justify-between border-b border-[#E5E1D8] pb-3 last:border-0 last:pb-0"
-                      >
-                        <div>
-                          <b className="text-ink">{name}</b>
-                          <span className="block text-[#4A5568]">{role}</span>
-                          <span className="text-[11px] text-[#806236]">{email}</span>
-                        </div>
-                        <span className="rounded bg-[#FAF8F4] px-2 py-1 text-xs text-[#4A5568]">
-                          Active
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </Card>
-              )}
+                  <Icon name="documents" size={16} />
+                  View accreditation records
+                </Button>
+              </Card>
+            )}
 
-              {section === 'Notifications' && (
-                <Card title="Notification & digest preferences">
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs text-left">
-                      <thead>
-                        <tr className="border-b border-[#E5E1D8] text-[#4A5568]">
-                          <th className="py-2.5">Category</th>
-                          <th className="py-2.5 text-center">In-app</th>
-                          <th className="py-2.5 text-center">Email</th>
-                          <th className="py-2.5 text-center">Push</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E1D8]">
-                        {NOTIF_CATEGORIES.map((cat, i) => (
-                          <tr key={cat}>
-                            <td className="py-2.5 font-medium text-ink">{cat}</td>
-                            {[0, 1, 2].map((c) => (
-                              <td key={c} className="py-2.5 text-center">
-                                <input
-                                  type="checkbox"
-                                  aria-label={`${cat} ${['in-app', 'email', 'push'][c]}`}
-                                  checked={notif[cat][c]}
-                                  onChange={(e) => {
-                                    const next = {...notif, [cat]: [...notif[cat]]};
-                                    next[cat][c] = e.target.checked;
-                                    setNotif(next);
-                                  }}
-                                  className="accent-ink"
-                                />
-                              </td>
-                            ))}
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                  <Button className="mt-4" disabled={notifLoading} onClick={saveNotif}>
-                    {notifLoading ? 'Saving…' : 'Save preferences'}
+            {section === 'Organization' && (
+              <Card>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    marginBottom: 14,
+                    flexWrap: 'wrap',
+                  }}
+                >
+                  <h2 className="fm-display" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+                    Team members &amp; roles
+                  </h2>
+                  <Button variant="primary" size="sm" onClick={() => setModal('invite-member')}>
+                    <Icon name="add" size={16} />
+                    Invite colleague
                   </Button>
-                </Card>
-              )}
+                </div>
 
-              {section === 'Privacy and visibility' && (
-                <Card title="Profile visibility & discovery status">
-                  <div className="space-y-4 text-xs">
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 12,
+                    padding: '12px 0',
+                    borderTop: '1px solid var(--fm-border)',
+                    borderBottom: '1px solid var(--fm-border)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <Avatar name={user?.display_name || 'Investor'} size={36} />
                     <div>
-                      <label htmlFor="vis-select" className="block font-medium text-ink">
-                        Investor directory visibility
-                      </label>
-                      <select
-                        id="vis-select"
-                        value={profilePublic ? 'visible' : 'stealth'}
-                        onChange={(e) => saveVisibility(e.target.value)}
-                        className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                      >
-                        <option value="visible">Visible to startups I contact or who match my thesis</option>
-                        <option value="public">Publicly discoverable by all verified startups</option>
-                        <option value="stealth">Stealth mode (Hidden from discover directory)</option>
-                      </select>
+                      <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                        {user?.display_name || 'Investor account'}
+                      </div>
+                      <div className="fm-muted" style={{ fontSize: 12.5 }}>
+                        {user?.email || '—'}
+                      </div>
                     </div>
                   </div>
-                </Card>
-              )}
+                  <Badge variant="green">Active</Badge>
+                </div>
+              </Card>
+            )}
 
-              {section === 'Investing preferences' && (
-                <Card title="Investment thesis & match criteria">
-                  <p className="text-xs text-[#4A5568] leading-relaxed">
-                    Manage preferred sectors, stages (Pre-seed, Seed, Series A), ticket ranges and instruments in your dealflow feed.
-                  </p>
+            {section === 'Notifications' && (
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                  Notification &amp; digest preferences
+                </h2>
+                <div style={{ overflowX: 'auto' }}>
+                  <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+                    <thead>
+                      <tr style={{ borderBottom: '1px solid var(--fm-border)', color: 'var(--fm-muted)' }}>
+                        <th style={{ padding: '10px 8px' }}>Category</th>
+                        <th style={{ padding: '10px 8px', textAlign: 'center' }}>In-app</th>
+                        <th style={{ padding: '10px 8px', textAlign: 'center' }}>Email</th>
+                        <th style={{ padding: '10px 8px', textAlign: 'center' }}>Push</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {NOTIF_CATEGORIES.map((cat) => (
+                        <tr key={cat} style={{ borderBottom: '1px solid var(--fm-border)' }}>
+                          <td style={{ padding: '10px 8px', fontWeight: 500 }}>{cat}</td>
+                          {[0, 1, 2].map((c) => (
+                            <td key={c} style={{ padding: '10px 8px', textAlign: 'center' }}>
+                              <input
+                                type="checkbox"
+                                aria-label={`${cat} ${['in-app', 'email', 'push'][c]}`}
+                                checked={notif[cat][c]}
+                                onChange={(e) => {
+                                  const next = { ...notif, [cat]: [...notif[cat]] };
+                                  next[cat][c] = e.target.checked;
+                                  setNotif(next);
+                                }}
+                              />
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <div style={{ marginTop: 16 }}>
+                  <Button variant="primary" loading={notifLoading} onClick={saveNotif}>
+                    {notifLoading ? 'Saving…' : 'Save preferences'}
+                  </Button>
+                </div>
+              </Card>
+            )}
+
+            {section === 'Privacy and visibility' && (
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                  Profile visibility &amp; discovery status
+                </h2>
+                <label
+                  htmlFor="vis-select"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                >
+                  Investor directory visibility
+                  <select
+                    id="vis-select"
+                    className="fm-select"
+                    value={profilePublic ? 'visible' : 'stealth'}
+                    onChange={(e) => saveVisibility(e.target.value)}
+                  >
+                    <option value="visible">
+                      Visible to startups I contact or who match my thesis
+                    </option>
+                    <option value="public">Publicly discoverable by all verified startups</option>
+                    <option value="stealth">Stealth mode (Hidden from discover directory)</option>
+                  </select>
+                </label>
+              </Card>
+            )}
+
+            {section === 'Investing preferences' && (
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>
+                  Investment thesis &amp; match criteria
+                </h2>
+                <p className="fm-muted" style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
+                  Manage preferred sectors, stages (Pre-seed, Seed, Series A), ticket ranges and
+                  instruments in your dealflow feed.
+                </p>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                   <Button
-                    className="mt-4"
-                    onClick={() => notify('Preferences saved.')}
+                    variant="primary"
+                    onClick={() => toast({ title: 'Preferences saved.', variant: 'success' })}
                   >
                     Update criteria
                   </Button>
-                </Card>
-              )}
-
-              {section === 'Data room defaults' && (
-                <Card title="Data room inspection preferences">
-                  <form
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      notify('Data room defaults updated.');
-                    }}
-                    className="space-y-4 text-xs"
-                  >
-                    <div>
-                      <label htmlFor="watermark-name" className="block font-medium text-ink">
-                        Watermark display string
-                      </label>
-                      <input
-                        id="watermark-name"
-                        defaultValue="Arjun Mehta · Forma Ventures"
-                        className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                      />
-                    </div>
-                    <Button type="submit">Save defaults</Button>
-                  </form>
-                </Card>
-              )}
-
-              {section === 'Danger zone' && (
-                <Card title="Danger zone">
-                  <p className="text-xs text-[#4A5568] leading-relaxed">
-                    Temporarily pause inbound founder requests or delete your investor account.
-                  </p>
-                  <div className="mt-4 flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={() => notify('Inbound requests paused.')}
-                      className="rounded-lg border border-[#E5E1D8] px-4 py-2 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-                    >
-                      Pause inbound requests
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setModal('delete-acc')}
-                      className="rounded-lg border border-red-200 px-4 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
-                    >
-                      Delete investor account
-                    </button>
-                  </div>
-                </Card>
-              )}
-            </div>
-          </div>
-
-          <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
-
-          {/* Invite Member Modal */}
-          {modal === 'invite-member' && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm">
-              <section
-                role="dialog"
-                aria-modal="true"
-                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="serif text-xl font-bold text-ink">Invite team colleague</h2>
-                  <button type="button" onClick={() => setModal('')}>
-                    <X size={18} />
-                  </button>
+                  <Link href="/investor/profile/edit" className="fm-btn fm-btn--ghost">
+                    Edit investor profile
+                    <Icon name="next" size={16} />
+                  </Link>
                 </div>
+              </Card>
+            )}
+
+            {section === 'Data room defaults' && (
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                  Data room inspection preferences
+                </h2>
                 <form
                   onSubmit={(e) => {
                     e.preventDefault();
-                    notify(`Invitation sent to ${inviteEmail}.`);
-                    setModal('');
-                    setInviteEmail('');
+                    toast({ title: 'Data room defaults updated.', variant: 'success' });
                   }}
-                  className="space-y-3"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 14 }}
                 >
-                  <div>
-                    <label htmlFor="inv-email" className="block text-xs font-medium text-ink">
-                      Colleague email address
-                    </label>
+                  <label
+                    htmlFor="watermark-name"
+                    style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+                  >
+                    Watermark display string
                     <input
-                      id="inv-email"
-                      type="email"
-                      required
-                      value={inviteEmail}
-                      onChange={(e) => setInviteEmail(e.target.value)}
-                      placeholder="colleague@formaventures.example"
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
+                      id="watermark-name"
+                      className="fm-input"
+                      defaultValue={user?.display_name || ''}
+                      placeholder="Your name · Organization"
                     />
-                  </div>
+                  </label>
                   <div>
-                    <label htmlFor="inv-role" className="block text-xs font-medium text-ink">
-                      Role
-                    </label>
-                    <select
-                      id="inv-role"
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                    >
-                      <option>Associate (View & diligence only)</option>
-                      <option>Partner (Diligence & term sheet drafting)</option>
-                      <option>Admin (Full organization governance)</option>
-                    </select>
-                  </div>
-                  <div className="flex justify-end gap-2 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => setModal('')}
-                      className="rounded-lg border px-3 py-2 text-xs font-medium text-[#4A5568]"
-                    >
-                      Cancel
-                    </button>
-                    <Button type="submit">Send invitation</Button>
+                    <Button type="submit" variant="primary">
+                      Save defaults
+                    </Button>
                   </div>
                 </form>
-              </section>
-            </div>
-          )}
+              </Card>
+            )}
 
-          {/* Delete Account Modal */}
-          {modal === 'delete-acc' && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm">
-              <section
-                role="dialog"
-                aria-modal="true"
-                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
-              >
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="serif text-xl font-bold text-ink">Delete account</h2>
-                  <button type="button" onClick={() => setModal('')}>
-                    <X size={18} />
-                  </button>
-                </div>
-                <p className="text-xs text-[#4A5568] leading-relaxed">
-                  Active capital commitments, executed NDA records and signed SAFE agreements must be resolved with startups prior to deleting your institutional account.
+            {section === 'Danger zone' && (
+              <Card variant="warn">
+                <h2 className="fm-display" style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700 }}>
+                  Danger zone
+                </h2>
+                <p className="fm-muted" style={{ margin: '0 0 14px', fontSize: 13.5, lineHeight: 1.6 }}>
+                  Temporarily pause inbound founder requests or delete your investor account.
                 </p>
-                <div className="mt-6 flex justify-end gap-2">
-                  <button
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                  <Button
                     type="button"
-                    onClick={() => setModal('')}
-                    className="rounded-lg border px-3 py-2 text-xs font-medium text-[#4A5568]"
+                    variant="ghost"
+                    onClick={() => toast({ title: 'Inbound requests paused.', variant: 'info' })}
                   >
-                    Close
-                  </button>
-                  <Button onClick={submitDeleteRequest}>Request deletion</Button>
+                    Pause inbound requests
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="dark"
+                    onClick={() => setModal('delete-acc')}
+                  >
+                    Delete investor account
+                  </Button>
                 </div>
-              </section>
+              </Card>
+            )}
+          </div>
+        </div>
+
+        <InvestorDisclaimer
+          onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+        />
+
+        {/* Invite Member Modal */}
+        <Modal
+          open={modal === 'invite-member'}
+          onOpenChange={(open) => {
+            if (!open) setModal('');
+          }}
+          title="Invite team colleague"
+          description="Send an organization invitation to collaborate on diligence and term sheets."
+        >
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              toast({ title: `Invitation sent to ${inviteEmail}.`, variant: 'success' });
+              setModal('');
+              setInviteEmail('');
+            }}
+            style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}
+          >
+            <label
+              htmlFor="inv-email"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+            >
+              Colleague email address
+              <input
+                id="inv-email"
+                type="email"
+                required
+                className="fm-input"
+                value={inviteEmail}
+                onChange={(e) => setInviteEmail(e.target.value)}
+                placeholder="colleague@firm.example"
+              />
+            </label>
+
+            <label
+              htmlFor="inv-role"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+            >
+              Role
+              <select id="inv-role" className="fm-select">
+                <option>Associate (View &amp; diligence only)</option>
+                <option>Partner (Diligence &amp; term sheet drafting)</option>
+                <option>Admin (Full organization governance)</option>
+              </select>
+            </label>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+              <Button type="button" variant="ghost" onClick={() => setModal('')}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary">
+                Send invitation
+              </Button>
             </div>
-          )}
-        </>
-      );
-    }}
-    </InvestorShell>
+          </form>
+        </Modal>
+
+        {/* Delete Account Modal */}
+        <Modal
+          open={modal === 'delete-acc'}
+          onOpenChange={(open) => {
+            if (!open) setModal('');
+          }}
+          title="Delete account"
+          description="Active capital commitments, executed NDA records and signed SAFE agreements must be resolved with startups prior to deleting your institutional account."
+        >
+          <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 16 }}>
+            <Button type="button" variant="ghost" onClick={() => setModal('')}>
+              Close
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              loading={deleting}
+              onClick={submitDeleteRequest}
+            >
+              {deleting ? 'Submitting…' : 'Request deletion'}
+            </Button>
+          </div>
+        </Modal>
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorSettingsPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorSettingsLoading />}>
+        <SettingsContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
