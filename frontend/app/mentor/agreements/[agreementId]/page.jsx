@@ -1,13 +1,21 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
-import { ArrowRight, Info } from 'lucide-react';
-import MentorPageShell from '../../mentor-page-shell';
-import { Btn, Card } from '../../mentor-data';
+import {
+  AppShell,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api, ApiError } from '@/lib/api/client';
-import { ErrorBlock, LoadingBlock } from '@/components/async-state';
 import { formatDate, formatInstant, formatMoney } from '@/lib/mentorship-labels';
 import {
   AGREEMENT_CADENCE_LABEL,
@@ -17,9 +25,9 @@ import {
   TerminateAgreementDialog,
   agreementEquityText,
   agreementFeeText,
-  agreementStatusChip,
   agreementStatusLabel,
 } from '@/components/agreement-ui';
+import { MentorAgreementDetailSkeleton } from './loading';
 
 function durationText(a) {
   if (!a.starts_on && !a.ends_on) return 'Open-ended';
@@ -42,12 +50,18 @@ function nextActionText(a) {
   return `Ended on ${formatDate(a.ended_at)}${a.end_reason ? `: ${a.end_reason}` : '.'}`;
 }
 
-export default function MentorAgreementDetailPage() {
+function agreementBadgeVariant(a) {
+  if (a.status === 'signed') return 'green';
+  if (a.can_sign || a.status === 'sent' || a.status === 'draft') return 'warn';
+  return 'neutral';
+}
+
+function MentorAgreementDetailContent() {
   const params = useParams();
   const router = useRouter();
+  const { toast } = useToast();
   const agreementId = params?.agreementId;
 
-  const [toast, setToast] = useState('');
   const [modal, setModal] = useState('');
   const [agreement, setAgreement] = useState(null);
   const [history, setHistory] = useState(null);
@@ -56,13 +70,15 @@ export default function MentorAgreementDetailPage() {
   const [revision, setRevision] = useState(0);
   const [busy, setBusy] = useState(false);
 
-  const notify = (x) => {
-    setToast(x);
-    setTimeout(() => setToast(''), 2700);
+  const notify = (x, variant = 'success') => {
+    toast({ title: x, variant });
   };
 
   useEffect(() => {
-    if (!agreementId) { setPhase('notfound'); return undefined; }
+    if (!agreementId) {
+      setPhase('notfound');
+      return undefined;
+    }
     const controller = new AbortController();
     setPhase('loading');
     setError('');
@@ -77,7 +93,10 @@ export default function MentorAgreementDetailPage() {
       } catch (err) {
         if (controller.signal.aborted) return;
         if (err instanceof ApiError && err.status === 404) setPhase('notfound');
-        else { setError(err instanceof ApiError ? err.message : 'Could not load this agreement.'); setPhase('error'); }
+        else {
+          setError(err instanceof ApiError ? err.message : 'Could not load this agreement.');
+          setPhase('error');
+        }
       }
     })();
     return () => controller.abort();
@@ -92,25 +111,29 @@ export default function MentorAgreementDetailPage() {
 
   const run = async (fn, msg) => {
     setBusy(true);
-    try { await fn(); notify(msg); setRevision((n) => n + 1); }
-    catch (err) { notify(err instanceof ApiError ? err.message : 'Something went wrong.'); }
-    finally { setBusy(false); }
+    try {
+      await fn();
+      notify(msg);
+      setRevision((n) => n + 1);
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'Something went wrong.', 'error');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const discard = async () => {
     if (!window.confirm('Discard this draft? It has not been shared with the startup.')) return;
     setBusy(true);
-    try { await api.agreements.discard(agreement.id); notify('Draft discarded.'); router.push('/mentor/agreements'); }
-    catch (err) { notify(err instanceof ApiError ? err.message : 'Could not discard the draft.'); setBusy(false); }
+    try {
+      await api.agreements.discard(agreement.id);
+      notify('Draft discarded.');
+      router.push('/mentor/agreements');
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'Could not discard the draft.', 'error');
+      setBusy(false);
+    }
   };
-
-  const disclaimer = (
-    <p className="mt-5 flex items-start gap-2 text-xs leading-4 text-[#4A5568]">
-      <Info size={13} className="mt-0.5 shrink-0" />
-      The platform records agreement terms and payment activity; it does not provide tax, legal or
-      accounting advice. Confirm obligations with a qualified professional.
-    </p>
-  );
 
   const a = agreement;
   const fee = a?.fee_breakdown;
@@ -118,193 +141,306 @@ export default function MentorAgreementDetailPage() {
   const canPropose = a && (a.status === 'signed' || a.status === 'sent') && a.phase !== 'expired';
 
   return (
-    <MentorPageShell
-      active="Agreements"
-      backHref="/mentor/agreements"
-      backLabel="← Agreements"
-      toast={toast}
-      notify={notify}
-    >
-      {phase === 'loading' && <LoadingBlock label="Loading agreement…" rows={4} />}
-      {phase === 'error' && <ErrorBlock message={error} onRetry={() => setRevision((n) => n + 1)} />}
-      {phase === 'notfound' && (
-        <Card title="Agreement not found">
-          <p className="text-xs text-[#4A5568]">
-            This agreement does not exist or you do not have permission to see it.
-          </p>
-          <Link href="/mentor/agreements" className="mt-4 inline-block text-xs font-semibold text-[#9A7A45]">
-            ← Back to agreements
-          </Link>
-        </Card>
-      )}
-
-      {phase === 'ready' && a && (
-        <>
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-sm text-[#4A5568]">
-                Mentor workspace <span className="mx-2 text-[#B8955A]">·</span> Money & agreements
-              </p>
-              <h1 className="serif mt-1 text-[30px] font-semibold text-[#0F1B2D]">
-                {startupName} · Agreement
-              </h1>
-              <p className="mt-1 text-sm text-[#4A5568]">
-                {agreementStatusLabel(a)} · {a.version ? `Version ${a.version}` : 'Not sent yet'}
-                {a.starts_on ? ` · Starts ${formatDate(a.starts_on)}` : ''}
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href="/mentor/agreements"
-                className="inline-flex min-h-10 items-center rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-              >
-                ← Agreements
-              </Link>
-              {a.can_edit && (
-                <>
-                  <Btn secondary disabled={busy} onClick={discard}>Discard draft</Btn>
-                  <Btn secondary disabled={busy} onClick={() => setModal('edit')}>Edit draft</Btn>
-                  <Btn disabled={busy} onClick={() => run(() => api.agreements.send(a.id), 'Proposal sent for signature.')}>Send for signature</Btn>
-                </>
-              )}
-              {a.can_sign && <Btn onClick={() => setModal('sign')}>Review & sign</Btn>}
-              {canPropose && <Btn secondary={a.can_sign} onClick={() => setModal('change')}>Propose change</Btn>}
-              {a.can_terminate && <Btn danger onClick={() => setModal('terminate')}>End agreement</Btn>}
-            </div>
-          </div>
-
-          <div className="grid items-start gap-5 xl:grid-cols-3">
-            <div className="space-y-5 xl:col-span-2">
-              <Card title="Agreement summary">
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {[
-                    ['Status', agreementStatusLabel(a)],
-                    ['Fee model', agreementFeeText(a)],
-                    ['Cadence', a.cadence ? AGREEMENT_CADENCE_LABEL[a.cadence] : 'Not fixed'],
-                    ['Duration', durationText(a)],
-                    ['Equity / advisory share', agreementEquityText(a)],
-                    ['Agreement type', AGREEMENT_TYPE_LABEL[a.agreement_type] || a.agreement_type],
-                  ].map(([x, y]) => (
-                    <div key={x} className="rounded-lg bg-[#FAF8F4] p-3">
-                      <small className="text-xs text-[#4A5568]">{x}</small>
-                      <b className="mt-1 block text-sm text-[#0F1B2D]">{y}</b>
-                    </div>
-                  ))}
-                </div>
-              </Card>
-
-              <Card title="Fees and payments">
-                {fee ? (
+    <AppShell role="mentor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'Agreements', href: '/mentor/agreements' },
+            { label: startupName },
+          ]}
+          title={phase === 'ready' && a ? `${startupName} · Agreement` : 'Agreement'}
+          subtitle={
+            phase === 'ready' && a
+              ? `${agreementStatusLabel(a)} · ${a.version ? `Version ${a.version}` : 'Not sent yet'}${a.starts_on ? ` · Starts ${formatDate(a.starts_on)}` : ''}`
+              : undefined
+          }
+          actions={
+            phase === 'ready' && a ? (
+              <>
+                <Link href="/mentor/agreements" className="fm-btn fm-btn--ghost">
+                  Agreements
+                </Link>
+                {a.can_edit && (
                   <>
-                    <div className="divide-y divide-[#E5E1D8] text-xs">
-                      {[
-                        ['Session fee', formatMoney(fee.gross_amount, fee.currency)],
-                        ['Platform commission', `− ${formatMoney(fee.commission_amount, fee.currency)}`],
-                        ['TDS', `− ${formatMoney(fee.tds_amount, fee.currency)}`],
-                        ['Net to mentor', formatMoney(fee.net_amount, fee.currency)],
-                      ].map(([x, y]) => (
-                        <div key={x} className="flex justify-between py-3">
-                          <span className="text-[#4A5568]">{x}</span>
-                          <b className="text-[#0F1B2D]">{y}</b>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="mt-3 text-xs text-[#4A5568]">
-                      Per session at the current platform rates · Payment after session completion and release period.
-                    </p>
+                    <Button variant="ghost" disabled={busy} onClick={discard}>
+                      Discard draft
+                    </Button>
+                    <Button variant="ghost" disabled={busy} onClick={() => setModal('edit')}>
+                      Edit draft
+                    </Button>
+                    <Button
+                      variant="primary"
+                      loading={busy}
+                      disabled={busy}
+                      onClick={() => run(() => api.agreements.send(a.id), 'Proposal sent for signature.')}
+                    >
+                      Send for signature
+                    </Button>
                   </>
-                ) : (
-                  <p className="text-xs text-[#4A5568]">Pro bono — sessions under this agreement carry no fee.</p>
                 )}
-              </Card>
-
-              <Card title="Scope & responsibilities">
-                {a.terms ? (
-                  <p className="whitespace-pre-wrap text-xs leading-5 text-[#0F1B2D]">{a.terms}</p>
-                ) : (
-                  <p className="text-xs text-[#4A5568]">No written scope was recorded for this version.</p>
+                {a.can_sign && (
+                  <Button variant="dark" onClick={() => setModal('sign')}>
+                    Review &amp; sign
+                  </Button>
                 )}
-              </Card>
+                {canPropose && (
+                  <Button variant={a.can_sign ? 'ghost' : 'dark'} onClick={() => setModal('change')}>
+                    Propose change
+                  </Button>
+                )}
+                {a.can_terminate && (
+                  <Button
+                    variant="ghost"
+                    onClick={() => setModal('terminate')}
+                    style={{ color: 'var(--fm-amber-ink)', borderColor: 'var(--fm-amber-border)' }}
+                  >
+                    End agreement
+                  </Button>
+                )}
+              </>
+            ) : (
+              <Link href="/mentor/agreements" className="fm-btn fm-btn--ghost">
+                Back to agreements
+              </Link>
+            )
+          }
+        />
 
-              <Card title="Confidentiality & conduct">
-                <p className="text-xs leading-5 text-[#4A5568]">
-                  Confidentiality applies to shared startup documents. Conflicts of interest must be
-                  disclosed. Sign-offs must be based on evidence reviewed and cannot be exchanged for
-                  benefits.
-                </p>
-              </Card>
+        {phase === 'loading' && <MentorAgreementDetailSkeleton />}
 
-              <Card title="Acceptance & version history">
-                <p className="text-xs text-[#0F1B2D]">
-                  Mentor: {a.mentor_signed_at ? `signed ${formatInstant(a.mentor_signed_at)}` : 'not signed'}
-                  {' · '}Startup: {a.startup_signed_at ? `signed ${formatInstant(a.startup_signed_at)}${a.startup_signed_by_name ? ` by ${a.startup_signed_by_name}` : ''}` : 'not signed'}
-                </p>
-                <div className="mt-3 space-y-2">
-                  {(history || []).map((v) => (
-                    <p key={v.id} className={`text-xs ${v.id === a.id ? 'font-semibold text-[#0F1B2D]' : 'text-[#4A5568]'}`}>
-                      {v.id === a.id ? (
-                        <span>{v.version ? `Version ${v.version}` : 'Draft'}</span>
-                      ) : (
-                        <Link href={`/mentor/agreements/${v.id}`} className="hover:underline">{v.version ? `Version ${v.version}` : 'Draft'}</Link>
-                      )}
-                      {' · '}{agreementStatusLabel(v)}
-                      {' · '}Proposed by {v.proposed_by_side === 'mentor' ? 'you' : v.party?.startup_name || 'the startup'}
-                      {v.sent_at ? ` · sent ${formatDate(v.sent_at)}` : ''}
-                      {v.change_reason ? ` · ${v.change_reason}` : ''}
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{error || 'Could not load this agreement.'}</span>
+              </div>
+              <Button variant="sm" onClick={() => setRevision((n) => n + 1)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {phase === 'notfound' && (
+          <Card variant="lg">
+            <EmptyState
+              icon="policies"
+              title="Agreement not found"
+              description="This agreement does not exist or you do not have permission to see it."
+              action={
+                <Link href="/mentor/agreements" className="fm-btn fm-btn--primary">
+                  Back to agreements
+                </Link>
+              }
+            />
+          </Card>
+        )}
+
+        {phase === 'ready' && a && (
+          <>
+            <div className="fm-row">
+              <div style={{ flex: '1.5 1 400px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Agreement summary</h2>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: 12 }}>
+                    {[
+                      ['Status', agreementStatusLabel(a)],
+                      ['Fee model', agreementFeeText(a)],
+                      ['Cadence', a.cadence ? AGREEMENT_CADENCE_LABEL[a.cadence] : 'Not fixed'],
+                      ['Duration', durationText(a)],
+                      ['Equity / advisory share', agreementEquityText(a)],
+                      ['Agreement type', AGREEMENT_TYPE_LABEL[a.agreement_type] || a.agreement_type],
+                    ].map(([x, y]) => (
+                      <div
+                        key={x}
+                        style={{
+                          padding: 12,
+                          borderRadius: 'var(--fm-r-sm)',
+                          background: 'var(--fm-bg)',
+                        }}
+                      >
+                        <div className="fm-muted" style={{ fontSize: 12 }}>{x}</div>
+                        <div style={{ fontWeight: 700, fontSize: 14, marginTop: 4 }}>{y}</div>
+                      </div>
+                    ))}
+                  </div>
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 12 }}>Fees and payments</h2>
+                  {fee ? (
+                    <>
+                      <div style={{ display: 'flex', flexDirection: 'column' }}>
+                        {[
+                          ['Session fee', formatMoney(fee.gross_amount, fee.currency)],
+                          ['Platform commission', `− ${formatMoney(fee.commission_amount, fee.currency)}`],
+                          ['TDS', `− ${formatMoney(fee.tds_amount, fee.currency)}`],
+                          ['Net to mentor', formatMoney(fee.net_amount, fee.currency)],
+                        ].map(([x, y], idx) => (
+                          <div
+                            key={x}
+                            style={{
+                              display: 'flex',
+                              justifyContent: 'space-between',
+                              padding: '10px 0',
+                              borderBottom: idx < 3 ? '1px solid var(--fm-border)' : 'none',
+                              fontSize: 13,
+                            }}
+                          >
+                            <span className="fm-muted">{x}</span>
+                            <strong>{y}</strong>
+                          </div>
+                        ))}
+                      </div>
+                      <p className="fm-muted" style={{ fontSize: 12, margin: '12px 0 0' }}>
+                        Per session at the current platform rates · Payment after session completion and release period.
+                      </p>
+                    </>
+                  ) : (
+                    <p className="fm-muted" style={{ fontSize: 13, margin: 0 }}>
+                      Pro bono — sessions under this agreement carry no fee.
                     </p>
-                  ))}
-                </div>
-              </Card>
+                  )}
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 10 }}>Scope &amp; responsibilities</h2>
+                  {a.terms ? (
+                    <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>
+                      {a.terms}
+                    </p>
+                  ) : (
+                    <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                      No written scope was recorded for this version.
+                    </p>
+                  )}
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 10 }}>Confidentiality &amp; conduct</h2>
+                  <p className="fm-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.6 }}>
+                    Confidentiality applies to shared startup documents. Conflicts of interest must be disclosed. Sign-offs must be based on evidence reviewed and cannot be exchanged for benefits.
+                  </p>
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 10 }}>Acceptance &amp; version history</h2>
+                  <p style={{ margin: 0, fontSize: 13 }}>
+                    Mentor: {a.mentor_signed_at ? `signed ${formatInstant(a.mentor_signed_at)}` : 'not signed'}
+                    {' · '}
+                    Startup:{' '}
+                    {a.startup_signed_at
+                      ? `signed ${formatInstant(a.startup_signed_at)}${a.startup_signed_by_name ? ` by ${a.startup_signed_by_name}` : ''}`
+                      : 'not signed'}
+                  </p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 12 }}>
+                    {(history || []).map((v) => (
+                      <p
+                        key={v.id}
+                        className={v.id === a.id ? undefined : 'fm-muted'}
+                        style={{ margin: 0, fontSize: 12, fontWeight: v.id === a.id ? 700 : 400 }}
+                      >
+                        {v.id === a.id ? (
+                          <span>{v.version ? `Version ${v.version}` : 'Draft'}</span>
+                        ) : (
+                          <Link href={`/mentor/agreements/${v.id}`} className="fm-link">
+                            {v.version ? `Version ${v.version}` : 'Draft'}
+                          </Link>
+                        )}
+                        {' · '}{agreementStatusLabel(v)}
+                        {' · '}Proposed by {v.proposed_by_side === 'mentor' ? 'you' : v.party?.startup_name || 'the startup'}
+                        {v.sent_at ? ` · sent ${formatDate(v.sent_at)}` : ''}
+                        {v.change_reason ? ` · ${v.change_reason}` : ''}
+                      </p>
+                    ))}
+                  </div>
+                </Card>
+              </div>
+
+              {/* Right Sidebar */}
+              <aside style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="hero">
+                  <div className="fm-eyebrow" style={{ color: 'var(--fm-gold)', marginBottom: 10 }}>
+                    Status &amp; next action
+                  </div>
+                  <Badge variant={agreementBadgeVariant(a)}>
+                    {agreementStatusLabel(a)}
+                  </Badge>
+                  <p style={{ margin: '12px 0 14px', fontSize: 13, color: 'rgba(246, 241, 231, 0.88)', lineHeight: 1.5 }}>
+                    {nextActionText(a)}
+                  </p>
+                  <Link href={`/mentor/startups/${a.mentorship_id}`} className="fm-btn fm-btn--light">
+                    <span>Open mentorship workspace</span>
+                    <Icon name="next" size={15} />
+                  </Link>
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ fontSize: 16, marginBottom: 8 }}>Linked records</h2>
+                  <p style={{ margin: 0, fontSize: 13 }}>
+                    {a.linked_records.completed_sessions} completed session{a.linked_records.completed_sessions === 1 ? '' : 's'}
+                    {' · '}
+                    {formatMoney(a.linked_records.billed_amount, a.linked_records.currency)} billed under this version
+                  </p>
+                  <div style={{ marginTop: 12 }}>
+                    <Link href="/mentor/earnings" className="fm-link" style={{ fontSize: 13 }}>
+                      View earnings
+                    </Link>
+                  </div>
+                </Card>
+
+                <Card variant="soft">
+                  <h2 className="fm-section-title" style={{ fontSize: 16, marginBottom: 6 }}>Need help?</h2>
+                  <p className="fm-muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>
+                    Review equity terms with a lawyer. The platform records agreement terms and does not give legal advice.
+                  </p>
+                </Card>
+              </aside>
             </div>
 
-            <aside className="space-y-5">
-              <Card title="Status & next action">
-                <span className={`rounded-full px-2 py-1 text-xs font-semibold ${agreementStatusChip(a)}`}>
-                  {agreementStatusLabel(a)}
-                </span>
-                <p className="mt-3 text-xs text-[#4A5568]">{nextActionText(a)}</p>
-                <Link
-                  href={`/mentor/startups/${a.mentorship_id}`}
-                  className="mt-3 inline-block text-xs font-semibold text-[#9A7A45]"
-                >
-                  Open mentorship workspace <ArrowRight className="inline" size={12} />
-                </Link>
-              </Card>
+            <Banner>
+              The platform records agreement terms and payment activity; it does not provide tax, legal or accounting advice. Confirm obligations with a qualified professional.
+            </Banner>
 
-              <Card title="Linked records">
-                <p className="text-xs text-[#0F1B2D]">
-                  {a.linked_records.completed_sessions} completed session{a.linked_records.completed_sessions === 1 ? '' : 's'}
-                  {' · '}{formatMoney(a.linked_records.billed_amount, a.linked_records.currency)} billed under this version
-                </p>
-                <Link
-                  href="/mentor/earnings"
-                  className="mt-3 inline-block text-xs font-semibold text-[#9A7A45]"
-                >
-                  View earnings <ArrowRight className="inline" size={12} />
-                </Link>
-              </Card>
+            {modal === 'edit' && (
+              <AgreementTermsDialog
+                title="Edit draft"
+                mentorshipId={a.mentorship_id}
+                draft={a}
+                onClose={() => setModal('')}
+                onDone={after}
+              />
+            )}
+            {modal === 'change' && (
+              <AgreementTermsDialog
+                title="Propose agreement change"
+                mentorshipId={a.mentorship_id}
+                basis={a}
+                onClose={() => setModal('')}
+                onDone={after}
+              />
+            )}
+            {modal === 'sign' && (
+              <SignAgreementDialog agreement={a} onClose={() => setModal('')} onDone={after} />
+            )}
+            {modal === 'terminate' && (
+              <TerminateAgreementDialog agreement={a} onClose={() => setModal('')} onDone={after} />
+            )}
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
 
-              <Card title="Need help?">
-                <p className="text-xs text-[#4A5568]">
-                  Review equity terms with a lawyer. The platform records agreement terms and does not give
-                  legal advice.
-                </p>
-              </Card>
-            </aside>
-          </div>
-
-          {disclaimer}
-
-          {modal === 'edit' && (
-            <AgreementTermsDialog title="Edit draft" mentorshipId={a.mentorship_id} draft={a} onClose={() => setModal('')} onDone={after} />
-          )}
-          {modal === 'change' && (
-            <AgreementTermsDialog title="Propose agreement change" mentorshipId={a.mentorship_id} basis={a} onClose={() => setModal('')} onDone={after} />
-          )}
-          {modal === 'sign' && <SignAgreementDialog agreement={a} onClose={() => setModal('')} onDone={after} />}
-          {modal === 'terminate' && <TerminateAgreementDialog agreement={a} onClose={() => setModal('')} onDone={after} />}
-        </>
-      )}
-    </MentorPageShell>
+export default function MentorAgreementDetailPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorAgreementDetailSkeleton />}>
+        <MentorAgreementDetailContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
