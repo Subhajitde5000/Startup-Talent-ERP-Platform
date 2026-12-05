@@ -374,7 +374,7 @@ function ViewerContent() {
           }
         />
 
-        {resource.loading && <DataRoomViewerSkeleton showBanner={false} />}
+        {resource.loading && <DataRoomViewerSkeleton />}
 
         {!resource.loading && resource.error && (
           <Card variant="warn">
