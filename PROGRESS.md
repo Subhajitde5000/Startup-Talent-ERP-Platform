@@ -319,19 +319,19 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 ## Step 10: Community and events (one sub-step at a time; A = backend, B = frontend wired)
 
 ### 10a Spaces and membership
-- [ ] A: spaces, join/follow, moderators, bootstrap command, admin manage
+- [x] A: spaces, join/follow, moderators, bootstrap command, admin manage
 - [ ] B: community-sidebar wired
 
 ### 10b Posts
-- [ ] A: create/edit/delete, anonymous rule decided, post type mapping decided, pin and lock
+- [x] A: create/edit/delete, anonymous rule decided, post type mapping decided, pin and lock
 - [ ] B: compose box, post card and post page wired
 
 ### 10c Comments
-- [ ] A: nested comments, accepted answer, server expert label, counters
+- [x] A: nested comments, accepted answer, server expert label, counters
 - [ ] B: thread drawer and post page comments wired
 
 ### 10d Reactions, bookmarks and views
-- [ ] A: reactions, bookmarks, throttled views
+- [x] A: reactions, bookmarks, throttled views
 - [ ] B: helpful and bookmark buttons wired
 
 ### 10e Feed and discovery
