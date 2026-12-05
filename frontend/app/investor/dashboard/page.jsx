@@ -148,6 +148,7 @@ function InvestorDashboardContent() {
             }}
             style={{ minHeight: 34, padding: '0 14px', fontSize: 12 }}
           >
+            <Icon name="offers" size={14} />
             Request intro
           </Button>
         </div>
@@ -171,7 +172,7 @@ function InvestorDashboardContent() {
           actions={
             <>
               <Badge variant="green">Verified investor</Badge>
-              <Link href="/investor/discover" className="fm-btn fm-btn--dark">
+              <Link href="/investor/discover" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                 <Icon name="search" size={16} />
                 <span>Discover startups</span>
               </Link>
@@ -234,9 +235,9 @@ function InvestorDashboardContent() {
                       </p>
                     </div>
                     <div>
-                      <Link href="/investor/discover" className="fm-btn fm-btn--light">
+                      <Link href="/investor/discover" className="fm-btn fm-btn--light" style={{ color: 'var(--fm-green-deep)' }}>
+                        <Icon name="search" size={15} />
                         <span>Browse discovery</span>
-                        <Icon name="next" size={15} />
                       </Link>
                     </div>
                   </div>
@@ -312,7 +313,8 @@ function InvestorDashboardContent() {
                       title="No matches yet"
                       description="Matched startups will appear here as your search criteria surface new deal flow."
                       action={
-                        <Link href="/investor/discover" className="fm-btn fm-btn--ghost">
+                        <Link href="/investor/discover" className="fm-btn fm-btn--ghost" style={{ color: 'var(--fm-ink)' }}>
+                          <Icon name="search" size={16} />
                           Browse discovery
                         </Link>
                       }
@@ -484,6 +486,7 @@ function InvestorDashboardContent() {
                       {saved.includes(drawer.org_id) ? 'Saved' : 'Save'}
                     </Button>
                     <Button variant="primary" onClick={() => setModal('intro')}>
+                      <Icon name="offers" size={16} />
                       Request intro
                     </Button>
                   </div>

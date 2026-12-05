@@ -216,7 +216,7 @@ function InvestorProfileContent() {
                   <Icon name="integrations" size={16} />
                   <span>Share Profile</span>
                 </Button>
-                <Link href="/investor/profile/edit" className="fm-btn fm-btn--dark">
+                <Link href="/investor/profile/edit" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                   <Icon name="edit" size={16} />
                   <span>Edit Profile</span>
                 </Link>
@@ -282,9 +282,9 @@ function InvestorProfileContent() {
                     <div style={{ fontSize: 13, color: 'rgba(246, 241, 231, 0.88)' }}>
                       Due Diligence SLA: <strong style={{ color: 'var(--fm-gold)' }}>14-Day Term Sheet Turnaround</strong>
                     </div>
-                    <Link href="/investor/dashboard" className="fm-btn fm-btn--light">
+                    <Link href="/investor/dashboard" className="fm-btn fm-btn--light" style={{ color: 'var(--fm-green-deep)' }}>
+                      <Icon name="pipeline" size={15} />
                       <span>Review dealflow pipeline</span>
-                      <Icon name="next" size={15} />
                     </Link>
                   </div>
                 </div>

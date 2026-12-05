@@ -551,9 +551,13 @@ function InvestorDiscoverContent() {
                 <Button variant="ghost" onClick={() => toggleSave(drawer)}>
                   {shortlistedIds.has(drawer.slug) ? 'Saved' : 'Save'}
                 </Button>
-                <Link href={`/investor/startups/${drawer.slug}`} className="fm-btn fm-btn--dark">
+                <Link
+                  href={`/investor/startups/${drawer.slug}`}
+                  className="fm-btn fm-btn--dark"
+                  style={{ color: 'var(--fm-cream)' }}
+                >
                   <span>Request intro</span>
-                  <Icon name="next" size={14} />
+                  <Icon name="offers" size={14} />
                 </Link>
               </div>
             </div>
