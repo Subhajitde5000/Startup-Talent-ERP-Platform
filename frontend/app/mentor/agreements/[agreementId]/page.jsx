@@ -159,6 +159,7 @@ function MentorAgreementDetailContent() {
             phase === 'ready' && a ? (
               <>
                 <Link href="/mentor/agreements" className="fm-btn fm-btn--ghost">
+                  <Icon name="documents" size={16} />
                   Agreements
                 </Link>
                 {a.can_edit && (
@@ -181,11 +182,13 @@ function MentorAgreementDetailContent() {
                 )}
                 {a.can_sign && (
                   <Button variant="dark" onClick={() => setModal('sign')}>
+                    <Icon name="done" size={16} />
                     Review &amp; sign
                   </Button>
                 )}
                 {canPropose && (
                   <Button variant={a.can_sign ? 'ghost' : 'dark'} onClick={() => setModal('change')}>
+                    <Icon name="edit" size={16} />
                     Propose change
                   </Button>
                 )}
@@ -371,9 +374,13 @@ function MentorAgreementDetailContent() {
                   <p style={{ margin: '12px 0 14px', fontSize: 13, color: 'rgba(246, 241, 231, 0.88)', lineHeight: 1.5 }}>
                     {nextActionText(a)}
                   </p>
-                  <Link href={`/mentor/startups/${a.mentorship_id}`} className="fm-btn fm-btn--light">
+                  <Link
+                    href={`/mentor/startups/${a.mentorship_id}`}
+                    className="fm-btn fm-btn--light"
+                    style={{ color: 'var(--fm-green-deep)' }}
+                  >
+                    <Icon name="dashboard" size={15} />
                     <span>Open mentorship workspace</span>
-                    <Icon name="next" size={15} />
                   </Link>
                 </Card>
 
