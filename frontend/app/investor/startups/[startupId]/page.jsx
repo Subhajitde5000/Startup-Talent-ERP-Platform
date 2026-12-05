@@ -10,11 +10,11 @@ import {
   Button,
   Card,
   EmptyState,
-  FilterChips,
   Icon,
   Modal,
   PageHeader,
   ProgressBar,
+  Tabs,
   ToastProvider,
   useToast,
 } from '@/components/ui/index';
@@ -304,17 +304,17 @@ function InvestorStartupProfileContent() {
                 loading={togglingSave}
                 style={{ color: 'var(--fm-green-deep)' }}
               >
-                {!togglingSave && <Icon name={saved ? 'done' : 'shortlist'} size={14} />}
+                {!togglingSave && <Icon name={saved ? 'done' : 'shortlist'} size={16} />}
                 {togglingSave ? 'Saving...' : saved ? 'Saved to shortlist' : 'Save to shortlist'}
               </Button>
               {introPending ? (
                 <Badge variant="soft" aria-live="polite">
-                  <Icon name="done" size={12} />
+                  <Icon name="done" size={16} />
                   Request sent
                 </Badge>
               ) : (
                 <Button variant="primary" onClick={() => setIntroOpen(true)}>
-                  <Icon name="message" size={14} />
+                  <Icon name="message" size={16} />
                   Request intro
                 </Button>
               )}
@@ -334,7 +334,7 @@ function InvestorStartupProfileContent() {
                     <h2 className="fm-display" style={{ margin: 0, fontSize: 22 }}>{startup.name}</h2>
                     {startup.is_verified ? (
                       <Badge variant="green">
-                        <Icon name="trust" size={12} />
+                        <Icon name="trust" size={16} />
                         Verified
                       </Badge>
                     ) : null}
@@ -412,11 +412,11 @@ function InvestorStartupProfileContent() {
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Link href={`/investor/startups/${startupId}/diligence`} className="fm-btn fm-btn--dark fm-btn--sm">
-                  <Icon name="done" size={14} />
+                  <Icon name="done" size={16} />
                   Open diligence
                 </Link>
                 <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--light fm-btn--sm">
-                  <Icon name="documents" size={14} />
+                  <Icon name="documents" size={16} />
                   Data room
                 </Link>
               </div>
@@ -437,7 +437,7 @@ function InvestorStartupProfileContent() {
             </div>
             {readinessScore != null ? (
               <Badge variant="green">
-                <Icon name="readiness" size={12} />
+                <Icon name="readiness" size={16} />
                 Readiness {readinessScore}/100
               </Badge>
             ) : null}
@@ -445,7 +445,11 @@ function InvestorStartupProfileContent() {
         </Card>
 
         {/* Tabs */}
-        <FilterChips options={tabOptions} value={tab} onChange={setTab} />
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+          items={tabOptions.map((opt) => ({ value: opt.value, label: opt.label, content: null }))}
+        />
 
         {/* Main Bento (1.5fr 1fr) */}
         <div className="fm-row" style={{ alignItems: 'flex-start' }}>
@@ -577,7 +581,7 @@ function InvestorStartupProfileContent() {
                 </div>
                 {rounds.length === 0 && !activeRound ? (
                   <EmptyState
-                    icon="trendingUp"
+                    icon="revenue"
                     title="No active round listed"
                     description="This startup has not published fundraising terms yet. Request an intro to connect with the founders."
                   />
@@ -633,7 +637,7 @@ function InvestorStartupProfileContent() {
                 </div>
                 {mentorSignoffs.length === 0 ? (
                   <EmptyState
-                    icon="star"
+                    icon="readiness"
                     title="No mentor endorsements published"
                     description={
                       readinessScore != null
@@ -704,7 +708,7 @@ function InvestorStartupProfileContent() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                   <h3 className="fm-h3" style={{ margin: 0 }}>Public documents</h3>
                   <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--light fm-btn--sm">
-                    <Icon name="documents" size={14} />
+                    <Icon name="documents" size={16} />
                     Open full data room
                   </Link>
                 </div>
@@ -801,7 +805,7 @@ function InvestorStartupProfileContent() {
                 Record internal investment committee notes, scorecard ratings, and diligence findings in your private workspace.
               </p>
               <Link href={`/investor/startups/${startupId}/diligence?tab=Notes`} className="fm-btn fm-btn--light fm-btn--sm">
-                <Icon name="documents" size={14} />
+                <Icon name="documents" size={16} />
                 Open private notes
               </Link>
             </Card>
@@ -880,7 +884,7 @@ function InvestorStartupProfileContent() {
                 loading={submittingIntro}
                 disabled={submittingIntro || !introMessage.trim()}
               >
-                {!submittingIntro && <Icon name="message" size={14} />}
+                {!submittingIntro && <Icon name="message" size={16} />}
                 {submittingIntro ? 'Sending...' : 'Send request'}
               </Button>
             </div>
