@@ -6,6 +6,14 @@ from app.models.appeal import Dispute, ModerationAppeal
 from app.models.application_note import ApplicationNote
 from app.models.audit import AuditEvent, AuditExportRequest, AuditIntegrityCheck
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
+from app.models.community import (
+    CommunityComment,
+    CommunityPost,
+    CommunityPostView,
+    CommunityReaction,
+    CommunitySpace,
+    CommunitySpaceMember,
+)
 from app.models.compliance import ComplianceVendor, DataProcessingRecord, DpiaAssessment
 from app.models.compliance_ops import (
     ComplianceCalendarItem,
@@ -156,4 +164,10 @@ __all__ = [
     "PracticeTranscriptTurn",
     "Verification",
     "VerificationCheck",
+    "CommunitySpace",
+    "CommunitySpaceMember",
+    "CommunityPost",
+    "CommunityComment",
+    "CommunityReaction",
+    "CommunityPostView",
 ]

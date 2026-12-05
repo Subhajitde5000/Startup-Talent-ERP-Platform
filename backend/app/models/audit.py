@@ -172,6 +172,8 @@ class AuditTargetType(enum.StrEnum):
     ai_review = "ai_review"
     # Step 15p
     content_item = "content_item"
+    # Step 10a
+    community_space = "community_space"
 
 
 class AuditAction(enum.StrEnum):
@@ -327,6 +329,10 @@ class AuditAction(enum.StrEnum):
     content_version_added = "content.version.added"
     # Step 15q: an admin marked their own console notifications read.
     admin_notifications_read = "admin.notifications.read"
+    # Step 10a: community spaces (created, edited or archived, staff roles set).
+    community_space_created = "community.space.created"
+    community_space_updated = "community.space.updated"
+    community_space_role_set = "community.space.role_set"
 
 
 class IntegrityStatus(enum.StrEnum):
