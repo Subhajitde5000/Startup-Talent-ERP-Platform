@@ -87,15 +87,16 @@ function RoomViewer({ startupId, grant, onInvalid }) {
 
   return (
     <>
-      <Banner
-        icon="trust"
-        title={`Confidential · ${
-          grant.nda_required
+      <Banner>
+        <strong>
+          Confidential ·{' '}
+          {grant.nda_required
             ? `NDA acknowledged ${date(grant.nda_signed_at)}`
-            : 'No NDA required by this grant'
-        } · Expires ${date(grant.expires_at)}`}
-        description="Retrievals are logged. No watermark or download-prevention guarantee."
-      />
+            : 'No NDA required by this grant'}{' '}
+          · Expires {date(grant.expires_at)}.
+        </strong>{' '}
+        Retrievals are logged. No watermark or download-prevention guarantee.
+      </Banner>
 
       {resource.loading && <DataRoomViewerSkeleton showBanner={false} />}
 
