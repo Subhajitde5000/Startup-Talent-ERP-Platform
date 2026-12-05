@@ -1,13 +1,51 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+
+import { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
-import { InvestorShell, Card, Button, StatusBadge } from '@/components';
-import { LoadingBlock, EmptyBlock, ErrorBlock } from '@/components/async-state';
+import { useParams } from 'next/navigation';
+import {
+  AppShell,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  Tabs,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api } from '@/lib/api/client';
 import { InvestorDisclaimer } from '../../investor-data';
+import InvestorPortfolioCompanyLoading, { PortfolioCompanySkeleton } from './loading';
 
-export default function InvestorPortfolioCompanyPage({ params }) {
-  const startupId = params?.startupId;
+const PORTFOLIO_TABS = [
+  'Overview',
+  'Updates and reports',
+  'Metrics',
+  'Round and cap table',
+  'Documents',
+  'Meetings and notes',
+];
+
+function statusBadgeVariant(status) {
+  if (status === 'active') return 'green';
+  if (status === 'written_off') return 'warn';
+  return 'neutral';
+}
+
+function formatShortDate(value) {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '—';
+  return d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function PortfolioCompanyContent() {
+  const params = useParams();
+  const startupId = String(params?.startupId || '');
+  const { toast } = useToast();
+
   const [holding, setHolding] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -24,7 +62,7 @@ export default function InvestorPortfolioCompanyPage({ params }) {
     try {
       const page = await api.commitments.listHoldings({ limit: 100 });
       const match = page.items.find(
-        (h) => h.startup_slug === startupId || h.startup_org_id === startupId,
+        (h) => h.startup_slug === startupId || h.startup_org_id === startupId
       );
       setHolding(match || null);
     } catch (err) {
@@ -40,238 +78,366 @@ export default function InvestorPortfolioCompanyPage({ params }) {
   }, [load]);
 
   return (
-    <InvestorShell
-      active="Portfolio"
-      module="Deal flow"
-      title={holding ? `${holding.startup_name} · Portfolio view` : 'Portfolio view'}
-      description="Updates, reports and performance data shared by the founding team."
-      backHref="/investor/portfolio"
-      backLabel="← Back to Portfolio"
-      actions={
-        <div className="flex items-center gap-2">
-          <Link
-            href="/investor/portfolio"
-            className="inline-flex min-h-10 items-center rounded-lg border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-          >
-            ← Portfolio
-          </Link>
-          <Button secondary onClick={() => {}}>
-            Request update
-          </Button>
-          <Link
-            href="/investor/messages"
-            className="inline-flex min-h-10 items-center rounded-lg bg-ink px-4 text-xs font-semibold text-white hover:bg-[#1C2B42]"
-          >
-            Message founder
-          </Link>
-        </div>
-      }
-    >
-      {({ notify }) => (
-        <>
-          {loading && <LoadingBlock label="Loading company view…" rows={2} />}
-          {!loading && error && !holding && <ErrorBlock message={error} onRetry={load} />}
-
-          {!loading && !error && !holding && (
-            <EmptyBlock
-              title="No holding for this company"
-              hint="This company is not in your portfolio yet. Add it from the portfolio overview."
-            >
-              <Link
-                href="/investor/portfolio"
-                className="inline-flex min-h-9 items-center rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-              >
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Deal flow', href: '/investor/dashboard' },
+            { label: 'Portfolio', href: '/investor/portfolio' },
+            { label: holding ? holding.startup_name : 'Company' },
+          ]}
+          title={holding ? `${holding.startup_name} · Portfolio view` : 'Portfolio view'}
+          subtitle="Updates, reports and performance data shared by the founding team."
+          actions={
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <Link href="/investor/portfolio" className="fm-btn fm-btn--ghost">
                 Back to portfolio
               </Link>
-            </EmptyBlock>
-          )}
+              <Button
+                variant="ghost"
+                onClick={() =>
+                  toast({
+                    title: 'Update request sent to the founding team.',
+                    variant: 'info',
+                  })
+                }
+              >
+                Request update
+              </Button>
+              <Link
+                href="/investor/messages"
+                className="fm-btn fm-btn--primary"
+                style={{ color: '#fff' }}
+              >
+                <Icon name="message" size={16} />
+                Message founder
+              </Link>
+            </div>
+          }
+        />
 
-          {!loading && holding && (
-            <>
-              <div className="mb-6 rounded-lg bg-[#FAF8F4] p-3 text-xs text-[#4A5568] border border-[#E5E1D8]">
-                Showing data {holding.startup_name} shares with active investors · Last updated{' '}
-                {new Date(holding.updated_at).toLocaleDateString()}.
-              </div>
+        {loading && <PortfolioCompanySkeleton />}
 
-              {/* Sub Navigation Tabs */}
-              <div className="mb-6 flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                {[
-                  'Overview',
-                  'Updates and reports',
-                  'Metrics',
-                  'Round and cap table',
-                  'Documents',
-                  'Meetings and notes',
-                ].map((x) => (
-                  <button
-                    key={x}
-                    type="button"
-                    onClick={() => setPortfolioTab(x)}
-                    className={`min-h-10 shrink-0 rounded-lg px-4 text-xs font-semibold transition ${
-                      portfolioTab === x
-                        ? 'bg-ink text-white'
-                        : 'border border-[#E5E1D8] bg-white text-[#4A5568] hover:bg-[#FAF8F4] hover:text-ink'
-                    }`}
-                  >
-                    {x}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid items-start gap-6 xl:grid-cols-3">
-                <div className="space-y-6 xl:col-span-2">
-                  {portfolioTab === 'Overview' && (
-                    <>
-                      <Card title="Investment snapshot">
-                        <p className="text-sm leading-relaxed text-ink">
-                          {holding.startup_tagline || holding.startup_name}
-                        </p>
-                        <div className="mt-4 grid grid-cols-3 gap-3 text-xs border-t border-[#E5E1D8] pt-3">
-                          <div>
-                            <span className="text-[#4A5568]">Invested</span>
-                            <b className="mt-0.5 block text-ink">
-                              {holding.invested_amount} {holding.currency}
-                            </b>
-                          </div>
-                          <div>
-                            <span className="text-[#4A5568]">Instrument</span>
-                            <b className="mt-0.5 block text-ink">{holding.instrument}</b>
-                          </div>
-                          <div>
-                            <span className="text-[#4A5568]">Ownership</span>
-                            <b className="mt-0.5 block text-ink">
-                              {holding.ownership_pct ? `${holding.ownership_pct}%` : '—'}
-                            </b>
-                          </div>
-                        </div>
-                      </Card>
-
-                      <Card title="Latest founder update">
-                        <EmptyBlock
-                          title="Founder updates arrive later"
-                          hint="Quarterly founder updates are part of the portfolio updates step (a later step)."
-                        />
-                      </Card>
-
-                      <Card title="Key performance metrics">
-                        <EmptyBlock
-                          title="Metrics arrive later"
-                          hint="MRR, runway and team metrics are reported by the startup with the portfolio metrics step (a later step)."
-                        />
-                      </Card>
-                    </>
-                  )}
-
-                  {portfolioTab === 'Updates and reports' && (
-                    <Card title="Quarterly reports archive">
-                      <EmptyBlock
-                        title="Reports arrive later"
-                        hint="Board update packs and reports are managed with the portfolio documents step (a later step)."
-                      />
-                    </Card>
-                  )}
-
-                  {portfolioTab === 'Metrics' && (
-                    <Card title="Monthly Recurring Revenue trend">
-                      <EmptyBlock
-                        title="Metrics trend arrives later"
-                        hint="Traction trends are reported by the startup with the portfolio metrics step (a later step)."
-                      />
-                    </Card>
-                  )}
-
-                  {portfolioTab === 'Round and cap table' && (
-                    <Card title="Capitalization summary">
-                      <p className="text-xs text-ink font-medium">
-                        Your holding: {holding.invested_amount} {holding.currency} in{' '}
-                        {holding.instrument} · {holding.ownership_pct ? `${holding.ownership_pct}%` : '—'}{' '}
-                        estimated ownership
-                      </p>
-                      <div className="mt-4">
-                        <EmptyBlock
-                          title="Cap table arrives later"
-                          hint="Full cap-table breakdown is computed with the commitments/cap-table step (a later step)."
-                        />
-                      </div>
-                    </Card>
-                  )}
-
-                  {portfolioTab === 'Documents' && (
-                    <Card title="Executed investment documents">
-                      <EmptyBlock
-                        title="Documents arrive later"
-                        hint="Executed investment documents are managed with the data-room step (a later step)."
-                      />
-                    </Card>
-                  )}
-
-                  {portfolioTab === 'Meetings and notes' && (
-                    <Card title="Private notes & check-ins">
-                      <EmptyBlock
-                        title="Private notes arrive later"
-                        hint="Partner notes and check-in memos are tracked with the meetings/notes step (a later step)."
-                      />
-                    </Card>
-                  )}
+        {!loading && error && !holding && (
+          <Card variant="warn">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Icon name="warning" size={20} />
+                <div>
+                  <h2 className="fm-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                    Could not load this company view
+                  </h2>
+                  <p className="fm-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                    {error}
+                  </p>
                 </div>
-
-                {/* Sidebar quick facts */}
-                <aside className="space-y-6">
-                  <Card title="Investment snapshot">
-                    <dl className="space-y-2 text-xs">
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Status</dt>
-                        <dd>
-                          <StatusBadge status={holding.status} />
-                        </dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Invested</dt>
-                        <dd className="font-semibold text-ink">
-                          {holding.invested_amount} {holding.currency}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Ownership</dt>
-                        <dd className="font-semibold text-ink">
-                          {holding.ownership_pct ? `${holding.ownership_pct}%` : '—'}
-                        </dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Instrument</dt>
-                        <dd className="font-semibold text-ink">{holding.instrument}</dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Invested on</dt>
-                        <dd className="font-semibold text-ink">
-                          {holding.invested_on
-                            ? new Date(holding.invested_on).toLocaleDateString()
-                            : '—'}
-                        </dd>
-                      </div>
-                      {holding.exit_value && (
-                        <div className="flex justify-between">
-                          <dt className="text-[#4A5568]">Exit value</dt>
-                          <dd className="font-semibold text-ink">{holding.exit_value}</dd>
-                        </div>
-                      )}
-                    </dl>
-                  </Card>
-
-                  <Card title="Upcoming events">
-                    <EmptyBlock
-                      title="No scheduled events"
-                      hint="Upcoming update and pro-rata windows are tracked with the portfolio updates step (a later step)."
-                    />
-                  </Card>
-                </aside>
               </div>
+              <Button variant="primary" onClick={load}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
 
-              <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
-            </>
-          )}
-        </>
-      )}
-    </InvestorShell>
+        {!loading && !error && !holding && (
+          <Card>
+            <EmptyState
+              icon="startupProfile"
+              title="No holding for this company"
+              description="This company is not in your portfolio yet. Add it from the portfolio overview."
+              actionLabel="Back to portfolio"
+              actionHref="/investor/portfolio"
+            />
+          </Card>
+        )}
+
+        {!loading && holding && (
+          <>
+            <Card variant="soft">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 13 }}>
+                <Icon name="info" size={16} />
+                <span>
+                  Showing data {holding.startup_name} shares with active investors · Last updated{' '}
+                  {formatShortDate(holding.updated_at)}.
+                </span>
+              </div>
+            </Card>
+
+            <Tabs
+              value={portfolioTab}
+              onValueChange={setPortfolioTab}
+              items={PORTFOLIO_TABS.map((t) => ({
+                value: t,
+                label: t,
+                content:
+                  t !== portfolioTab ? null : (
+                    <div key={portfolioTab} style={{ animation: 'fmTabIn 150ms var(--fm-ease-out)' }}>
+                      <style>{'@keyframes fmTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }'}</style>
+
+                      <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+                        {/* Left Column */}
+                        <div
+                          style={{
+                            flex: '1.6 1 420px',
+                            minWidth: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 'var(--fm-gap)',
+                          }}
+                        >
+                          {portfolioTab === 'Overview' && (
+                            <>
+                              <Card>
+                                <h2 className="fm-display" style={{ margin: '0 0 8px', fontSize: 18, fontWeight: 700 }}>
+                                  Investment snapshot
+                                </h2>
+                                <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6 }}>
+                                  {holding.startup_tagline || holding.startup_name}
+                                </p>
+                                <div
+                                  style={{
+                                    display: 'grid',
+                                    gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
+                                    gap: 12,
+                                    marginTop: 14,
+                                    paddingTop: 14,
+                                    borderTop: '1px solid var(--fm-border)',
+                                    fontSize: 13,
+                                  }}
+                                >
+                                  <div>
+                                    <span className="fm-muted" style={{ display: 'block' }}>
+                                      Invested
+                                    </span>
+                                    <strong style={{ display: 'block', marginTop: 4 }}>
+                                      {holding.invested_amount} {holding.currency}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span className="fm-muted" style={{ display: 'block' }}>
+                                      Instrument
+                                    </span>
+                                    <strong style={{ display: 'block', marginTop: 4 }}>
+                                      {holding.instrument}
+                                    </strong>
+                                  </div>
+                                  <div>
+                                    <span className="fm-muted" style={{ display: 'block' }}>
+                                      Ownership
+                                    </span>
+                                    <strong style={{ display: 'block', marginTop: 4 }}>
+                                      {holding.ownership_pct ? `${holding.ownership_pct}%` : '—'}
+                                    </strong>
+                                  </div>
+                                </div>
+                              </Card>
+
+                              <Card>
+                                <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                                  Latest founder update
+                                </h2>
+                                <EmptyState
+                                  icon="message"
+                                  title="Founder updates arrive later"
+                                  description="Quarterly founder updates are part of the portfolio updates step (a later step)."
+                                />
+                              </Card>
+
+                              <Card>
+                                <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                                  Key performance metrics
+                                </h2>
+                                <EmptyState
+                                  icon="analytics"
+                                  title="Metrics arrive later"
+                                  description="MRR, runway and team metrics are reported by the startup with the portfolio metrics step (a later step)."
+                                />
+                              </Card>
+                            </>
+                          )}
+
+                          {portfolioTab === 'Updates and reports' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                                Quarterly reports archive
+                              </h2>
+                              <EmptyState
+                                icon="documents"
+                                title="Reports arrive later"
+                                description="Board update packs and reports are managed with the portfolio documents step (a later step)."
+                              />
+                            </Card>
+                          )}
+
+                          {portfolioTab === 'Metrics' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                                Monthly Recurring Revenue trend
+                              </h2>
+                              <EmptyState
+                                icon="revenue"
+                                title="Metrics trend arrives later"
+                                description="Traction trends are reported by the startup with the portfolio metrics step (a later step)."
+                              />
+                            </Card>
+                          )}
+
+                          {portfolioTab === 'Round and cap table' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>
+                                Capitalization summary
+                              </h2>
+                              <p style={{ margin: '0 0 16px', fontSize: 13.5, fontWeight: 500 }}>
+                                Your holding: {holding.invested_amount} {holding.currency} in{' '}
+                                {holding.instrument} ·{' '}
+                                {holding.ownership_pct ? `${holding.ownership_pct}%` : '—'} estimated
+                                ownership
+                              </p>
+                              <EmptyState
+                                icon="analytics"
+                                title="Cap table arrives later"
+                                description="Full cap-table breakdown is computed with the commitments/cap-table step (a later step)."
+                              />
+                            </Card>
+                          )}
+
+                          {portfolioTab === 'Documents' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                                Executed investment documents
+                              </h2>
+                              <EmptyState
+                                icon="documents"
+                                title="Documents arrive later"
+                                description="Executed investment documents are managed with the data-room step (a later step)."
+                              />
+                            </Card>
+                          )}
+
+                          {portfolioTab === 'Meetings and notes' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 12px', fontSize: 18, fontWeight: 700 }}>
+                                Private notes &amp; check-ins
+                              </h2>
+                              <EmptyState
+                                icon="calendar"
+                                title="Private notes arrive later"
+                                description="Partner notes and check-in memos are tracked with the meetings/notes step (a later step)."
+                              />
+                            </Card>
+                          )}
+                        </div>
+
+                        {/* Right Column: Hero + Upcoming Events */}
+                        <div
+                          style={{
+                            flex: '1 1 280px',
+                            minWidth: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 'var(--fm-gap)',
+                          }}
+                        >
+                          <Card variant="hero">
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                              <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                                Holding summary
+                              </span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <h2
+                                  className="fm-display"
+                                  style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--fm-cream)' }}
+                                >
+                                  {holding.invested_amount} {holding.currency}
+                                </h2>
+                                <Badge variant={statusBadgeVariant(holding.status)}>
+                                  {holding.status}
+                                </Badge>
+                              </div>
+                              <dl style={{ margin: 0, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13 }}>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                    paddingBottom: 6,
+                                    borderBottom: '1px solid rgba(246, 241, 231, 0.16)',
+                                  }}
+                                >
+                                  <dt style={{ opacity: 0.78 }}>Ownership</dt>
+                                  <dd style={{ margin: 0, fontWeight: 600 }}>
+                                    {holding.ownership_pct ? `${holding.ownership_pct}%` : '—'}
+                                  </dd>
+                                </div>
+                                <div
+                                  style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    gap: 8,
+                                    paddingBottom: 6,
+                                    borderBottom: '1px solid rgba(246, 241, 231, 0.16)',
+                                  }}
+                                >
+                                  <dt style={{ opacity: 0.78 }}>Instrument</dt>
+                                  <dd style={{ margin: 0, fontWeight: 600 }}>{holding.instrument}</dd>
+                                </div>
+                                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                                  <dt style={{ opacity: 0.78 }}>Invested on</dt>
+                                  <dd style={{ margin: 0, fontWeight: 600 }}>
+                                    {formatShortDate(holding.invested_on)}
+                                  </dd>
+                                </div>
+                                {holding.exit_value && (
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                                    <dt style={{ opacity: 0.78 }}>Exit value</dt>
+                                    <dd style={{ margin: 0, fontWeight: 600 }}>{holding.exit_value}</dd>
+                                  </div>
+                                )}
+                              </dl>
+                            </div>
+                          </Card>
+
+                          <Card>
+                            <h3 className="fm-display" style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700 }}>
+                              Upcoming events
+                            </h3>
+                            <EmptyState
+                              icon="calendar"
+                              title="No scheduled events"
+                              description="Upcoming update and pro-rata windows are tracked with the portfolio updates step (a later step)."
+                            />
+                          </Card>
+                        </div>
+                      </div>
+                    </div>
+                  ),
+              }))}
+            />
+          </>
+        )}
+
+        <InvestorDisclaimer
+          onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+        />
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorPortfolioCompanyPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorPortfolioCompanyLoading />}>
+        <PortfolioCompanyContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
