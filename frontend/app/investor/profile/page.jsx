@@ -1,46 +1,49 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
-  User,
-  CheckCircle2,
-  Briefcase,
-  TrendingUp,
-  PieChart,
-  ShieldCheck,
-  Building2,
-  DollarSign,
-  Share2,
-  Edit3,
-  ExternalLink,
-  Linkedin,
-  Twitter,
-  Globe,
-  MapPin,
-  Clock,
-  Layers,
-  Award,
-  ChevronRight,
-  X,
-  FileText,
-  BadgeCheck,
-  Lock,
-} from 'lucide-react';
-import { InvestorShell } from '@/components';
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Icon,
+  PageHeader,
+  StatCard,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
+import { InvestorProfileSkeleton } from './loading';
 
-export default function InvestorProfilePage() {
-  const [toast, setToast] = useState('');
-  const [activeTab, setActiveTab] = useState('thesis'); // 'thesis' | 'portfolio' | 'criteria' | 'legal'
+const STAGE_LABELS = {
+  idea: 'Pre-Seed',
+  prototype: 'Seed',
+  early_revenue: 'Pre-Series A',
+  growth: 'Series A',
+  mature: 'Series B+',
+};
+
+const TAB_OPTIONS = [
+  { value: 'thesis', label: 'Investment Thesis & Sectors' },
+  { value: 'portfolio', label: 'Verified Portfolio Showcase' },
+  { value: 'criteria', label: 'Dealflow Evaluation Rubric' },
+  { value: 'legal', label: 'SEBI & Compliance Verification' },
+];
+
+function InvestorProfileContent() {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const [activeTab, setActiveTab] = useState('thesis');
   const [orgId, setOrgId] = useState(null);
   const [orgStatus, setOrgStatus] = useState('loading'); // loading | ready | none | error
 
-  const notify = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+  const notify = (msg, variant = 'success') => {
+    toast({ title: msg, variant });
   };
 
   const [profile, setProfile] = useState({
@@ -68,14 +71,6 @@ export default function InvestorProfilePage() {
       website: '',
     },
   });
-
-  const STAGE_LABELS = {
-    idea: 'Pre-Seed',
-    prototype: 'Seed',
-    early_revenue: 'Pre-Series A',
-    growth: 'Series A',
-    mature: 'Series B+',
-  };
 
   const initialsFor = (name, email) => {
     const src = (name || email || 'I').trim();
@@ -186,7 +181,7 @@ export default function InvestorProfilePage() {
       }
     } catch (err) {
       setOrgStatus('error');
-      notify(err instanceof ApiError ? err.message : 'Could not load your organization.');
+      notify(err instanceof ApiError ? err.message : 'Could not load your organization.', 'error');
     }
   };
 
@@ -197,369 +192,348 @@ export default function InvestorProfilePage() {
   }, [user?.id]);
 
   return (
-    <InvestorShell active="Profile" notify={notify} toast={toast}>
-      {orgStatus === 'loading' && (
-        <div className="mb-6 flex items-center gap-3 rounded-xl border border-[#E5E1D8] bg-white p-6 text-sm text-[#4A5568]">
-          <span className="h-4 w-4 animate-spin rounded-full border-2 border-ink/30 border-t-ink" />
-          Loading your organization…
-        </div>
-      )}
-      {orgStatus === 'error' && (
-        <div className="mb-6 rounded-xl border border-red-200 bg-red-50 p-6 text-sm text-red-700">
-          Could not load your organization.{' '}
-          <button type="button" onClick={loadOrg} className="font-semibold underline">Retry</button>
-        </div>
-      )}
-      {orgStatus === 'none' && (
-        <div className="mb-6 max-w-xl rounded-xl border border-[#E5E1D8] bg-white p-6">
-          <h2 className="serif text-xl font-bold">Create your investor organization</h2>
-          <p className="mt-1 text-sm text-[#4A5568]">
-            Your firm profile and deal flow live under one organization.
-          </p>
-          <CreateOrgInline onDone={() => loadOrg()} notify={notify} type_="investor_firm" />
-        </div>
-      )}
-      {orgStatus === 'ready' && (
-      <>
-      <div className="mx-auto max-w-7xl px-4 py-7 sm:px-6">
-        {/* Top Header */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E1D8] pb-4">
-          <div>
-            <div className="flex items-center gap-2 text-xs text-[#5A6E85]">
-              <Link href="/investor/dashboard" className="hover:text-[#0F1B2D]">Workspace</Link>
-              <span>/</span>
-              <span className="font-semibold text-[#0F1B2D]">Investor Profile</span>
-            </div>
-            <h1 className="mt-1 font-serif text-2xl font-bold text-[#0F1B2D]">
-              Investor Profile & Syndicate Thesis
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2.5">
-            <button
-              onClick={() => {
-                if (navigator.clipboard) {
-                  navigator.clipboard.writeText(window.location.href);
-                  notify('Investor profile link copied to clipboard.');
-                }
-              }}
-              className="flex items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4] transition shadow-xs"
-            >
-              <Share2 size={13} className="text-[#5A6E85]" />
-              Share Profile
-            </button>
-            <Link href="/investor/profile/edit">
-              <button
-                type="button"
-                className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C2B42] transition shadow-xs"
-              >
-                <Edit3 size={13} className="text-[#B8955A]" />
-                Edit Profile
-              </button>
-            </Link>
-          </div>
-        </div>
-
-        {/* Hero Card */}
-        <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-          <div className="flex flex-col gap-6 lg:flex-row lg:items-start lg:justify-between">
-            <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-[#0F1B2D] font-serif text-2xl font-bold text-white shadow-md">
-                {profile.avatar}
-              </div>
-
-              <div className="space-y-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="font-serif text-xl font-bold text-[#0F1B2D] sm:text-2xl">
-                    {profile.name || profile.firm || 'Investor Profile'}
-                  </h2>
-                  {profile.verified ? (
-                    <span className="flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-800 border border-emerald-200">
-                      <CheckCircle2 size={13} /> Verified Investor
-                    </span>
-                  ) : (
-                    <span className="flex items-center gap-1 rounded-full bg-[#FAF8F4] px-2.5 py-0.5 text-xs font-semibold text-[#5A6E85] border border-[#E5E1D8]">
-                      <ShieldCheck size={13} /> Unverified
-                    </span>
-                  )}
-                </div>
-
-                <p className="text-sm font-medium text-[#4A5568]">
-                  {[profile.title, profile.firm].filter(Boolean).join(' • ') || profile.email}
-                </p>
-
-                <div className="flex flex-wrap items-center gap-3 text-xs text-[#5A6E85]">
-                  <span className="flex items-center gap-1">
-                    <MapPin size={13} className="text-[#7B8CA3]" />
-                    {profile.location || 'Location not set'}
-                  </span>
-                  {profile.memberSince && (
-                    <>
-                      <span>•</span>
-                      <span>Member since {profile.memberSince}</span>
-                    </>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Check Size Range */}
-            <div className="flex flex-wrap items-center gap-4 border-t border-[#F2EFE9] pt-4 lg:border-t-0 lg:pt-0">
-              <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs">
-                <div className="flex items-center gap-1.5 font-bold text-[#0F1B2D]">
-                  <DollarSign size={14} className="text-[#B8955A]" />
-                  <span>Check Size Range</span>
-                </div>
-                <p className="mt-1 font-serif text-lg font-bold text-[#0F1B2D]">
-                  {profile.ticketSizeRange}
-                </p>
-                <p className="text-[10px] text-[#5A6E85]">Focus: {profile.stageFocus}</p>
-              </div>
-
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-xs">
-                <div className="flex items-center gap-1.5 font-bold text-emerald-900">
-                  <CheckCircle2 size={14} className="text-emerald-700" />
-                  <span>Due Diligence SLA</span>
-                </div>
-                <p className="mt-1 font-medium text-emerald-800">
-                  14-Day Term Sheet Turnaround
-                </p>
-                <Link
-                  href="/investor/dashboard"
-                  className="mt-1.5 inline-flex items-center gap-1 text-[11px] font-bold text-emerald-900 hover:underline"
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Workspace', href: '/investor/dashboard' },
+            { label: 'Investor Profile' },
+          ]}
+          title="Investor Profile & Syndicate Thesis"
+          subtitle="Your firm thesis, check size, target sectors, and verified portfolio."
+          actions={
+            orgStatus === 'ready' ? (
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    if (navigator.clipboard) {
+                      navigator.clipboard.writeText(window.location.href);
+                      notify('Investor profile link copied to clipboard.');
+                    }
+                  }}
                 >
-                  Review dealflow pipeline →
+                  <Icon name="integrations" size={16} />
+                  <span>Share Profile</span>
+                </Button>
+                <Link href="/investor/profile/edit" className="fm-btn fm-btn--dark">
+                  <Icon name="edit" size={16} />
+                  <span>Edit Profile</span>
                 </Link>
+              </>
+            ) : undefined
+          }
+        />
+
+        {orgStatus === 'loading' && <InvestorProfileSkeleton />}
+
+        {orgStatus === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>Could not load your organization.</span>
               </div>
+              <Button variant="sm" onClick={loadOrg}>
+                Retry
+              </Button>
             </div>
-          </div>
-
-          {/* Key Portfolio Metrics */}
-          <div className="mt-6 grid grid-cols-2 gap-3 border-t border-[#F2EFE9] pt-5 sm:grid-cols-4">
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-[#0F1B2D]">{profile.totalInvestments}</p>
-              <p className="text-[11px] text-[#5A6E85]">Total Investments</p>
-            </div>
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-[#0F1B2D]">{profile.capitalDeployed}</p>
-              <p className="text-[11px] text-[#5A6E85]">Capital Deployed</p>
-            </div>
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-emerald-800">{profile.exitsCount}</p>
-              <p className="text-[11px] text-[#5A6E85]">Successful Follow-on Exits</p>
-            </div>
-            <div className="rounded-xl bg-[#FAF8F4] p-3 text-center">
-              <p className="font-serif text-xl font-bold text-[#B8955A]">{profile.averageMoic}</p>
-              <p className="text-[11px] text-[#5A6E85]">Portfolio MOIC</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Tabs */}
-        <div className="mt-6 flex border-b border-[#E5E1D8] text-xs font-semibold">
-          {[
-            { id: 'thesis', label: 'Investment Thesis & Sectors' },
-            { id: 'portfolio', label: 'Verified Portfolio Showcase' },
-            { id: 'criteria', label: 'Dealflow Evaluation Rubric' },
-            { id: 'legal', label: 'SEBI & Compliance Verification' },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`border-b-2 px-4 py-3 transition ${
-                activeTab === tab.id
-                  ? 'border-[#B8955A] text-[#0F1B2D] font-bold'
-                  : 'border-transparent text-[#7B8CA3] hover:text-[#0F1B2D]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Tab 1: Thesis */}
-        {activeTab === 'thesis' && (
-          <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">
-            <div className="space-y-6 lg:col-span-2">
-              <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-                <h3 className="font-serif text-base font-bold text-[#0F1B2D] mb-3 flex items-center gap-2">
-                  <TrendingUp size={16} className="text-[#B8955A]" />
-                  Syndicate Mandate & Thesis
-                </h3>
-                {profile.thesis ? (
-                  <p className="text-xs leading-relaxed text-[#4A5568] whitespace-pre-line">
-                    {profile.thesis}
-                  </p>
-                ) : (
-                  <p className="text-xs text-[#7B8CA3]">
-                    No investment thesis added yet.{' '}
-                    <Link href="/investor/profile/edit" className="font-semibold text-[#0F1B2D] underline">
-                      Add one in Edit Profile
-                    </Link>
-                    .
-                  </p>
-                )}
-              </div>
-
-              <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-                <h3 className="font-serif text-base font-bold text-[#0F1B2D] mb-4 flex items-center gap-2">
-                  <Layers size={16} className="text-[#B8955A]" />
-                  Target Industry Sectors
-                </h3>
-                {profile.sectors.length === 0 ? (
-                  <p className="text-xs text-[#7B8CA3]">
-                    No target sectors set yet.{' '}
-                    <Link href="/investor/profile/edit" className="font-semibold text-[#0F1B2D] underline">
-                      Configure sectors
-                    </Link>
-                    .
-                  </p>
-                ) : (
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    {profile.sectors.map((sec, i) => (
-                      <div key={i} className="flex items-center gap-2 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs font-bold text-[#0F1B2D]">
-                        <CheckCircle2 size={15} className="text-[#B8955A]" />
-                        <span>{sec}</span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
-
-            <div className="space-y-6">
-              <div className="rounded-2xl border border-[#E5E1D8] bg-white p-5 shadow-sm space-y-3 text-xs">
-                <h4 className="font-serif font-bold text-[#0F1B2D]">Contact & Deal Submissions</h4>
-                <p className="text-[#5A6E85]">
-                  Founders should submit complete pitch materials through the platform&apos;s encrypted Deals pipeline.
-                </p>
-                {profile.social.linkedin || profile.social.website || profile.social.twitter ? (
-                  <div className="pt-2 space-y-2">
-                    {profile.social.linkedin && (
-                      <a
-                        href={profile.social.linkedin}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
-                      >
-                        <span className="flex items-center gap-2 text-[#0F1B2D]">
-                          <Linkedin size={15} className="text-[#0077b5]" /> LinkedIn
-                        </span>
-                        <ExternalLink size={12} className="text-[#7B8CA3]" />
-                      </a>
-                    )}
-                    {profile.social.website && (
-                      <a
-                        href={profile.social.website}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
-                      >
-                        <span className="flex items-center gap-2 text-[#0F1B2D]">
-                          <Globe size={15} className="text-[#B8955A]" /> Syndicate Site
-                        </span>
-                        <ExternalLink size={12} className="text-[#7B8CA3]" />
-                      </a>
-                    )}
-                    {profile.social.twitter && (
-                      <a
-                        href={profile.social.twitter}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-2 hover:border-[#0F1B2D] transition"
-                      >
-                        <span className="flex items-center gap-2 text-[#0F1B2D]">
-                          <Twitter size={15} className="text-[#0F1B2D]" /> X / Twitter
-                        </span>
-                        <ExternalLink size={12} className="text-[#7B8CA3]" />
-                      </a>
-                    )}
-                  </div>
-                ) : (
-                  <p className="text-xs text-[#7B8CA3]">No website or social links added yet.</p>
-                )}
-              </div>
-            </div>
-          </div>
+          </Card>
         )}
 
-        {/* Tab 2: Portfolio */}
-        {activeTab === 'portfolio' && (
-          <div className="mt-6 space-y-4">
-            {profile.portfolio.length === 0 ? (
-              <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 text-center text-xs text-[#7B8CA3]">
-                No portfolio holdings recorded yet.{' '}
-                <Link href="/investor/portfolio" className="font-semibold text-[#0F1B2D] underline">
-                  Manage portfolio
-                </Link>
-              </div>
-            ) : (
-              profile.portfolio.map((item, idx) => (
-                <div key={item.id || idx} className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-                  <div className="flex flex-wrap items-center justify-between gap-3">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-serif text-base font-bold text-[#0F1B2D]">{item.name}</h4>
-                        <span className="rounded bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-800 border border-emerald-200">
-                          {item.status}
-                        </span>
+        {orgStatus === 'none' && (
+          <Card variant="lg" style={{ maxWidth: 600 }}>
+            <h2 className="fm-section-title">Create your investor organization</h2>
+            <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 0' }}>
+              Your firm profile and deal flow live under one organization.
+            </p>
+            <CreateOrgInline onDone={() => loadOrg()} notify={notify} type_="investor_firm" />
+          </Card>
+        )}
+
+        {orgStatus === 'ready' && (
+          <>
+            {/* Hero Row (2 : 1): Identity + Check Size Range */}
+            <div className="fm-row">
+              <Card variant="hero" style={{ flex: '2 1 380px', minWidth: 0 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', gap: 18 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 16 }}>
+                    <Avatar name={profile.name || profile.firm || 'Investor'} size={72} />
+                    <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+                        <h2 className="fm-display" style={{ margin: 0, fontSize: 26, fontWeight: 800, color: 'var(--fm-cream)', letterSpacing: '-0.02em' }}>
+                          {profile.name || profile.firm || 'Investor Profile'}
+                        </h2>
+                        <Badge variant={profile.verified ? 'green' : 'warn'}>
+                          {profile.verified ? 'Verified Investor' : 'Unverified'}
+                        </Badge>
                       </div>
-                      <p className="text-xs text-[#5A6E85]">{item.sector} • {item.stage}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-serif font-bold text-sm text-[#0F1B2D]">{item.checkSize}</p>
-                      <p className="text-[10px] text-[#7B8CA3]">Invested: {item.year}</p>
+                      <p style={{ margin: '6px 0 0', fontSize: 14, color: 'rgba(246, 241, 231, 0.88)' }}>
+                        {[profile.title, profile.firm].filter(Boolean).join(' • ') || profile.email}
+                      </p>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 10, fontSize: 12, color: 'rgba(246, 241, 231, 0.78)' }}>
+                        <span>{profile.location || 'Location not set'}</span>
+                        {profile.memberSince && <span>• Member since {profile.memberSince}</span>}
+                      </div>
                     </div>
                   </div>
-                  {item.ownership && (
-                    <div className="mt-3 border-t border-[#F2EFE9] pt-3 text-xs text-[#5A6E85]">
-                      {item.ownership}
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12, borderTop: '1px solid rgba(246, 241, 231, 0.16)', paddingTop: 14 }}>
+                    <div style={{ fontSize: 13, color: 'rgba(246, 241, 231, 0.88)' }}>
+                      Due Diligence SLA: <strong style={{ color: 'var(--fm-gold)' }}>14-Day Term Sheet Turnaround</strong>
                     </div>
-                  )}
+                    <Link href="/investor/dashboard" className="fm-btn fm-btn--light">
+                      <span>Review dealflow pipeline</span>
+                      <Icon name="next" size={15} />
+                    </Link>
+                  </div>
                 </div>
-              ))
+              </Card>
+
+              <Card variant="lg" style={{ flex: '1 1 250px', minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+                <div>
+                  <div className="fm-eyebrow">Check Size Range</div>
+                  <div className="fm-display" style={{ fontSize: 26, fontWeight: 800, marginTop: 8, letterSpacing: '-0.025em' }}>
+                    {profile.ticketSizeRange}
+                  </div>
+                  <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 0' }}>
+                    Focus: {profile.stageFocus}
+                  </p>
+                </div>
+                <Link href="/investor/profile/edit" className="fm-btn fm-btn--ghost" style={{ width: '100%' }}>
+                  <Icon name="edit" size={16} />
+                  <span>Edit investment criteria</span>
+                </Link>
+              </Card>
+            </div>
+
+            {/* KPI Stat Row */}
+            <div className="fm-row">
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Total Investments"
+                  icon="commitments"
+                  value={profile.totalInvestments}
+                  hint="Recorded holdings"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Capital Deployed"
+                  icon="investors"
+                  value={profile.capitalDeployed !== '—' ? profile.capitalDeployed : undefined}
+                  hint="Across portfolio"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Successful Follow-on Exits"
+                  icon="hires"
+                  value={profile.exitsCount}
+                  hint="Exited holdings"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Portfolio MOIC"
+                  icon="revenue"
+                  value={profile.averageMoic !== '—' ? profile.averageMoic : undefined}
+                  hint="Realized multiple"
+                />
+              </div>
+            </div>
+
+            {/* Tab Bar */}
+            <Card>
+              <FilterChips value={activeTab} onChange={setActiveTab} options={TAB_OPTIONS} />
+            </Card>
+
+            {/* Tab 1: Thesis */}
+            {activeTab === 'thesis' && (
+              <div className="fm-row">
+                <div style={{ flex: '1.5 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                  <Card variant="lg">
+                    <h2 className="fm-section-title" style={{ marginBottom: 10 }}>Syndicate Mandate &amp; Thesis</h2>
+                    {profile.thesis ? (
+                      <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                        {profile.thesis}
+                      </p>
+                    ) : (
+                      <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                        No investment thesis added yet.{' '}
+                        <Link href="/investor/profile/edit" className="fm-link">
+                          Add one in Edit Profile
+                        </Link>
+                        .
+                      </p>
+                    )}
+                  </Card>
+
+                  <Card variant="lg">
+                    <h2 className="fm-section-title" style={{ marginBottom: 12 }}>Target Industry Sectors</h2>
+                    {profile.sectors.length === 0 ? (
+                      <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                        No target sectors set yet.{' '}
+                        <Link href="/investor/profile/edit" className="fm-link">
+                          Configure sectors
+                        </Link>
+                        .
+                      </p>
+                    ) : (
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                        {profile.sectors.map((sec, i) => (
+                          <div
+                            key={i}
+                            style={{
+                              padding: 12,
+                              borderRadius: 'var(--fm-r-sm)',
+                              border: '1px solid var(--fm-border)',
+                              background: 'var(--fm-bg)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              fontSize: 13,
+                              fontWeight: 600,
+                            }}
+                          >
+                            <Icon name="done" size={16} />
+                            <span>{sec}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Card>
+                </div>
+
+                <aside style={{ flex: '1 1 250px', minWidth: 0 }}>
+                  <Card variant="lg">
+                    <h2 className="fm-section-title" style={{ fontSize: 16, marginBottom: 8 }}>Contact &amp; Deal Submissions</h2>
+                    <p className="fm-muted" style={{ fontSize: 13, margin: '0 0 14px', lineHeight: 1.5 }}>
+                      Founders should submit complete pitch materials through the platform&apos;s encrypted Deals pipeline.
+                    </p>
+                    {profile.social.linkedin || profile.social.website || profile.social.twitter ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                        {profile.social.linkedin && (
+                          <a
+                            href={profile.social.linkedin}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="fm-btn fm-btn--ghost"
+                            style={{ justifyContent: 'space-between', width: '100%' }}
+                          >
+                            <span>LinkedIn</span>
+                            <Icon name="openElsewhere" size={14} />
+                          </a>
+                        )}
+                        {profile.social.website && (
+                          <a
+                            href={profile.social.website}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="fm-btn fm-btn--ghost"
+                            style={{ justifyContent: 'space-between', width: '100%' }}
+                          >
+                            <span>Syndicate Site</span>
+                            <Icon name="openElsewhere" size={14} />
+                          </a>
+                        )}
+                        {profile.social.twitter && (
+                          <a
+                            href={profile.social.twitter}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="fm-btn fm-btn--ghost"
+                            style={{ justifyContent: 'space-between', width: '100%' }}
+                          >
+                            <span>X / Twitter</span>
+                            <Icon name="openElsewhere" size={14} />
+                          </a>
+                        )}
+                      </div>
+                    ) : (
+                      <p className="fm-muted" style={{ fontSize: 12, margin: 0 }}>
+                        No website or social links added yet.
+                      </p>
+                    )}
+                  </Card>
+                </aside>
+              </div>
             )}
-          </div>
-        )}
 
-        {/* Tab 3: Evaluation Rubric */}
-        {activeTab === 'criteria' && (
-          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-2">
-            <h3 className="font-serif text-base font-bold text-[#0F1B2D] flex items-center gap-2">
-              <Award size={16} className="text-[#B8955A]" />
-              Due Diligence Scoring Rubric
-            </h3>
-            <p className="text-xs text-[#7B8CA3]">
-              Custom evaluation rubrics are configured per startup diligence checklist on the{' '}
-              <Link href="/investor/discover" className="font-semibold text-[#0F1B2D] underline">
-                Discover Startups
-              </Link>{' '}
-              workflow.
-            </p>
-          </div>
-        )}
+            {/* Tab 2: Portfolio */}
+            {activeTab === 'portfolio' && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {profile.portfolio.length === 0 ? (
+                  <Card variant="lg">
+                    <EmptyState
+                      icon="commitments"
+                      title="No portfolio holdings recorded yet"
+                      description="Your verified investments and follow-on exits will appear here."
+                      action={
+                        <Link href="/investor/portfolio" className="fm-btn fm-btn--primary">
+                          Manage portfolio
+                        </Link>
+                      }
+                    />
+                  </Card>
+                ) : (
+                  profile.portfolio.map((item, idx) => (
+                    <Card key={item.id || idx} variant="lg">
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                        <div>
+                          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                            <strong style={{ fontSize: 16 }}>{item.name}</strong>
+                            <Badge variant={item.status === 'exited' ? 'green' : 'neutral'}>{item.status}</Badge>
+                          </div>
+                          <div className="fm-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                            {item.sector} • {item.stage}
+                          </div>
+                        </div>
+                        <div style={{ textAlign: 'right' }}>
+                          <strong style={{ fontSize: 14 }}>{item.checkSize}</strong>
+                          <div className="fm-muted" style={{ fontSize: 11, marginTop: 2 }}>Invested: {item.year}</div>
+                        </div>
+                      </div>
+                      {item.ownership && (
+                        <div className="fm-muted" style={{ marginTop: 12, borderTop: '1px solid var(--fm-border)', paddingTop: 10, fontSize: 12 }}>
+                          {item.ownership}
+                        </div>
+                      )}
+                    </Card>
+                  ))
+                )}
+              </div>
+            )}
 
-        {/* Tab 4: Legal & Compliance */}
-        {activeTab === 'legal' && (
-          <div className="mt-6 rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-2">
-            <h3 className="font-serif text-base font-bold text-[#0F1B2D] flex items-center gap-2">
-              <ShieldCheck size={16} className="text-[#B8955A]" />
-              SEBI & Regulatory Compliance Filings
-            </h3>
-            <p className="text-xs text-[#7B8CA3]">
-              {profile.verified
-                ? 'Organization verification is active.'
-                : 'No regulatory or KYC verification records on file yet.'}
-            </p>
-          </div>
+            {/* Tab 3: Evaluation Rubric */}
+            {activeTab === 'criteria' && (
+              <Card variant="lg">
+                <h2 className="fm-section-title" style={{ marginBottom: 8 }}>Due Diligence Scoring Rubric</h2>
+                <p className="fm-muted" style={{ fontSize: 13, margin: 0 }}>
+                  Custom evaluation rubrics are configured per startup diligence checklist on the{' '}
+                  <Link href="/investor/discover" className="fm-link">
+                    Discover Startups
+                  </Link>{' '}
+                  workflow.
+                </p>
+              </Card>
+            )}
+
+            {/* Tab 4: Legal & Compliance */}
+            {activeTab === 'legal' && (
+              <Card variant="lg">
+                <h2 className="fm-section-title" style={{ marginBottom: 8 }}>SEBI &amp; Regulatory Compliance Filings</h2>
+                <p className="fm-muted" style={{ fontSize: 13, margin: 0 }}>
+                  {profile.verified
+                    ? 'Organization verification is active.'
+                    : 'No regulatory or KYC verification records on file yet.'}
+                </p>
+              </Card>
+            )}
+          </>
         )}
       </div>
-
-      {/* EDIT MODAL */}
-
-      </>
-      )}
-    </InvestorShell>
+    </AppShell>
   );
 }
 
@@ -574,27 +548,45 @@ function CreateOrgInline({ onDone, notify, type_ }) {
       notify('Organization created.');
       onDone();
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not create the organization.');
+      notify(err instanceof ApiError ? err.message : 'Could not create the organization.', 'error');
     } finally {
       setBusy(false);
     }
   };
   return (
-    <div className="mt-4 flex gap-2">
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginTop: 16 }}>
       <input
         value={name}
         onChange={(e) => setName(e.target.value)}
         placeholder="Organization name"
-        className="h-11 flex-1 rounded-lg border border-[#E5E1D8] px-3 text-sm outline-none focus:border-ink"
+        style={{
+          minHeight: 44,
+          flex: '1 1 220px',
+          padding: '0 12px',
+          borderRadius: 'var(--fm-r-sm)',
+          border: '1px solid var(--fm-border)',
+          background: 'var(--fm-surface)',
+          fontSize: 14,
+        }}
       />
-      <button
-        type="button"
-        onClick={create}
+      <Button
+        variant="dark"
+        loading={busy}
         disabled={busy || !name.trim()}
-        className="h-11 rounded-lg bg-[#0F1B2D] px-4 text-sm font-semibold text-white disabled:opacity-60"
+        onClick={create}
       >
         {busy ? 'Creating…' : 'Create organization'}
-      </button>
+      </Button>
     </div>
+  );
+}
+
+export default function InvestorProfilePage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorProfileSkeleton />}>
+        <InvestorProfileContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
