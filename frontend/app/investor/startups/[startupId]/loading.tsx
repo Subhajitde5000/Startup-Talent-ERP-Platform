@@ -18,8 +18,8 @@ export default function InvestorStartupDetailLoading() {
           </div>
         </div>
 
-        <div className="fm-bento" style={{ gridTemplateColumns: '2fr 1fr' }}>
-          <div className="fm-card fm-card--hero" style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+        <div className="fm-row">
+          <div className="fm-card fm-card--hero" style={{ flex: '2 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
               <SkeletonCircle size={56} />
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -33,7 +33,7 @@ export default function InvestorStartupDetailLoading() {
               <Skeleton style={{ width: 140, height: 24, borderRadius: 'var(--fm-r-pill)' }} />
             </div>
           </div>
-          <div className="fm-card fm-card--lg" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <div className="fm-card fm-card--lg" style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
             <Skeleton style={{ width: '55%', height: 16 }} />
             <Skeleton style={{ width: '42%', height: 32 }} />
             <Skeleton style={{ width: '100%', height: 8, borderRadius: 'var(--fm-r-pill)' }} />
@@ -47,13 +47,13 @@ export default function InvestorStartupDetailLoading() {
           ))}
         </div>
 
-        <div className="fm-bento" style={{ gridTemplateColumns: '1.5fr 1fr' }}>
-          <div className="fm-card" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+        <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+          <div className="fm-card" style={{ flex: '1.5 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 14 }}>
             <Skeleton style={{ width: 160, height: 20 }} />
             <SkeletonText lines={4} />
             <Skeleton style={{ width: '100%', height: 140, borderRadius: 'var(--fm-r-md)' }} />
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
             <div className="fm-card" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <Skeleton style={{ width: 140, height: 18 }} />
               <SkeletonText lines={4} />

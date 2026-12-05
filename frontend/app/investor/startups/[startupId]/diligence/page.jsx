@@ -329,7 +329,7 @@ function StartupDiligenceContent() {
           />
           <Card>
             <EmptyState
-              icon="shield"
+              icon="trust"
               title="Unable to load diligence workspace"
               description={loadError}
               action={
@@ -358,7 +358,6 @@ function StartupDiligenceContent() {
           actions={
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <Link href={`/investor/startups/${startupId}`} className="fm-btn fm-btn--light">
-                <Icon name="arrowLeft" size={14} />
                 Startup profile
               </Link>
               <Link href="/investor/pipeline" className="fm-btn fm-btn--light">
@@ -368,7 +367,7 @@ function StartupDiligenceContent() {
                 variant="primary"
                 onClick={() => toast({ title: 'Diligence memo exported.', variant: 'success' })}
               >
-                <Icon name="fileText" size={14} />
+                <Icon name="documents" size={14} />
                 Export memo
               </Button>
             </div>
@@ -376,13 +375,14 @@ function StartupDiligenceContent() {
         />
 
         {/* Hero Row (2:1) */}
-        <div className="fm-bento" style={{ gridTemplateColumns: '2fr 1fr' }}>
+        <div className="fm-row">
+          <div style={{ flex: '2 1 380px', minWidth: 0 }}>
           <Card variant="hero">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}>
                 <div>
                   <span className="fm-eyebrow">Workspace status</span>
-                  <h2 className="fm-h2" style={{ margin: '4px 0 0' }}>
+                  <h2 className="fm-display" style={{ margin: '4px 0 0', fontSize: 22 }}>
                     {clearedCount} of {checklistItems.length} items cleared
                   </h2>
                 </div>
@@ -409,7 +409,9 @@ function StartupDiligenceContent() {
               </div>
             </div>
           </Card>
+          </div>
 
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           <Card variant="lg">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%', justifyContent: 'space-between' }}>
               <div>
@@ -420,11 +422,12 @@ function StartupDiligenceContent() {
                 </p>
               </div>
               <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--dark fm-btn--sm">
-                <Icon name="folder" size={14} />
+                <Icon name="documents" size={14} />
                 Open data room
               </Link>
             </div>
           </Card>
+          </div>
         </div>
 
         <FilterChips options={tabOptions} value={tab} onChange={setTab} />
@@ -432,7 +435,8 @@ function StartupDiligenceContent() {
         <div key={tab} style={{ animation: 'fmTabIn 180ms ease-out' }}>
           <style>{'@keyframes fmTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }'}</style>
         {tab === 'Overview' && (
-          <div className="fm-bento" style={{ gridTemplateColumns: '1fr 1fr' }}>
+          <div className="fm-row">
+            <div style={{ flex: '1 1 300px', minWidth: 0 }}>
             <Card>
               <h3 className="fm-h3" style={{ marginTop: 0 }}>Diligence summary</h3>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13.5 }}>
@@ -458,7 +462,9 @@ function StartupDiligenceContent() {
                 </div>
               </div>
             </Card>
+            </div>
 
+            <div style={{ flex: '1 1 300px', minWidth: 0 }}>
             <Card>
               <h3 className="fm-h3" style={{ marginTop: 0 }}>Latest IC notes</h3>
               <p className="fm-muted" style={{ margin: '0 0 12px', fontSize: 13.5, lineHeight: 1.6 }}>
@@ -468,6 +474,7 @@ function StartupDiligenceContent() {
                 Edit notes
               </Button>
             </Card>
+            </div>
           </div>
         )}
 
@@ -528,7 +535,7 @@ function StartupDiligenceContent() {
               <h3 className="fm-h3" style={{ marginTop: 0 }}>Checklist items ({checklistItems.length})</h3>
               {checklistItems.length === 0 ? (
                 <EmptyState
-                  icon="checkCircle"
+                  icon="done"
                   title="No checklist items yet"
                   description="Add diligence items above to track legal, financial, and technical verification."
                 />
@@ -574,7 +581,7 @@ function StartupDiligenceContent() {
                           onClick={() => removeItem(item)}
                           aria-label={`Remove ${item.title}`}
                         >
-                          <Icon name="xCircle" size={14} />
+                          <Icon name="close" size={14} />
                         </Button>
                       </div>
                     </div>
@@ -599,7 +606,7 @@ function StartupDiligenceContent() {
                   placeholder="Ask about unit economics, customer churn, or IP ownership..."
                 />
                 <Button type="submit" variant="primary" disabled={sendingQuestion || !newQuestion.trim()}>
-                  <Icon name="send" size={14} />
+                  <Icon name="message" size={14} />
                   {sendingQuestion ? 'Logging...' : 'Add question'}
                 </Button>
               </form>
@@ -609,7 +616,7 @@ function StartupDiligenceContent() {
               <h3 className="fm-h3" style={{ marginTop: 0 }}>Questions ({questions.length})</h3>
               {questions.length === 0 ? (
                 <EmptyState
-                  icon="messageSquare"
+                  icon="message"
                   title="No questions logged"
                   description="Track open questions for the founder team here."
                 />
@@ -646,7 +653,7 @@ function StartupDiligenceContent() {
                           onClick={() => removeItem(q)}
                           aria-label={`Remove question: ${q.title}`}
                         >
-                          <Icon name="xCircle" size={14} />
+                          <Icon name="close" size={14} />
                         </Button>
                       </div>
                     </div>
@@ -701,7 +708,7 @@ function StartupDiligenceContent() {
               <h3 className="fm-h3" style={{ marginTop: 0 }}>Findings & risks ({findings.length})</h3>
               {findings.length === 0 ? (
                 <EmptyState
-                  icon="shield"
+                  icon="trust"
                   title="No findings logged yet"
                   description="Capture key strengths, red flags, and diligence risks here."
                 />
@@ -737,7 +744,7 @@ function StartupDiligenceContent() {
                         onClick={() => removeItem(f)}
                         aria-label={`Remove finding: ${f.title}`}
                       >
-                        <Icon name="xCircle" size={14} />
+                        <Icon name="close" size={14} />
                       </Button>
                     </div>
                   ))}
@@ -818,12 +825,12 @@ function StartupDiligenceContent() {
         {tab === 'Documents' && (
           <Card>
             <EmptyState
-              icon="folder"
+              icon="documents"
               title="Review startup data room"
               description="Access NDA-protected financials, cap table, and legal documents inside the dedicated data room."
               action={
                 <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--primary">
-                  <Icon name="folder" size={14} />
+                  <Icon name="documents" size={14} />
                   Open data room
                 </Link>
               }

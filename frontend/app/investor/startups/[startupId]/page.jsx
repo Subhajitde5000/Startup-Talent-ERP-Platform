@@ -248,14 +248,13 @@ function InvestorStartupProfileContent() {
             subtitle="We could not load this startup profile right now."
             actions={
               <Link href="/investor/discover" className="fm-btn fm-btn--light">
-                <Icon name="arrowLeft" size={14} />
                 Back to discover
               </Link>
             }
           />
           <Card>
             <EmptyState
-              icon="compass"
+              icon="stageToolkit"
               title="Profile could not be loaded"
               description={loadError || 'This startup may not be visible or does not exist.'}
               action={
@@ -296,7 +295,6 @@ function InvestorStartupProfileContent() {
           actions={
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
               <Link href="/investor/discover" className="fm-btn fm-btn--light">
-                <Icon name="arrowLeft" size={14} />
                 Discover
               </Link>
               <Button
@@ -304,17 +302,17 @@ function InvestorStartupProfileContent() {
                 onClick={toggleSave}
                 disabled={togglingSave}
               >
-                <Icon name="bookmark" size={14} />
+                <Icon name="shortlist" size={14} />
                 {saved ? 'Saved to shortlist' : 'Save to shortlist'}
               </Button>
               {introPending ? (
                 <Badge variant="green">
-                  <Icon name="checkCircle" size={12} />
+                  <Icon name="done" size={12} />
                   Request sent
                 </Badge>
               ) : (
                 <Button variant="primary" onClick={() => setIntroOpen(true)}>
-                  <Icon name="send" size={14} />
+                  <Icon name="message" size={14} />
                   Request intro
                 </Button>
               )}
@@ -323,17 +321,18 @@ function InvestorStartupProfileContent() {
         />
 
         {/* Hero Row (2:1) */}
-        <div className="fm-bento" style={{ gridTemplateColumns: '2fr 1fr' }}>
+        <div className="fm-row">
+          <div style={{ flex: '2 1 380px', minWidth: 0 }}>
           <Card variant="hero">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
                 <Avatar name={startup.name || 'Startup'} src={startup.logo_url} size={60} />
                 <div style={{ flex: 1, minWidth: 220 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                    <h2 className="fm-h2" style={{ margin: 0 }}>{startup.name}</h2>
+                    <h2 className="fm-display" style={{ margin: 0, fontSize: 22 }}>{startup.name}</h2>
                     {startup.is_verified ? (
                       <Badge variant="green">
-                        <Icon name="shield" size={12} />
+                        <Icon name="trust" size={12} />
                         Verified
                       </Badge>
                     ) : null}
@@ -349,13 +348,13 @@ function InvestorStartupProfileContent() {
               <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
                 {startup.country || startup.city ? (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--fm-muted)' }}>
-                    <Icon name="globe" size={14} />
+                    <Icon name="openElsewhere" size={14} />
                     {[startup.city, startup.country].filter(Boolean).join(', ')}
                   </span>
                 ) : null}
                 {startup.founded_year ? (
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--fm-muted)' }}>
-                    <Icon name="clock" size={14} />
+                    <Icon name="runway" size={14} />
                     Founded {startup.founded_year}
                   </span>
                 ) : null}
@@ -366,14 +365,16 @@ function InvestorStartupProfileContent() {
                     rel="noreferrer"
                     style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--fm-ink)', fontWeight: 500 }}
                   >
-                    <Icon name="globe" size={14} />
+                    <Icon name="openElsewhere" size={14} />
                     Website
                   </a>
                 ) : null}
               </div>
             </div>
           </Card>
+          </div>
 
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           <Card variant="lg">
             <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%', justifyContent: 'space-between' }}>
               <div>
@@ -409,23 +410,24 @@ function InvestorStartupProfileContent() {
 
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Link href={`/investor/startups/${startupId}/diligence`} className="fm-btn fm-btn--dark fm-btn--sm">
-                  <Icon name="checkCircle" size={14} />
+                  <Icon name="done" size={14} />
                   Open diligence
                 </Link>
                 <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--light fm-btn--sm">
-                  <Icon name="folder" size={14} />
+                  <Icon name="documents" size={14} />
                   Data room
                 </Link>
               </div>
             </div>
           </Card>
+          </div>
         </div>
 
         {/* Sharing notice */}
         <Card variant="soft">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <Icon name="lock" size={16} />
+              <Icon name="trust" size={16} />
               <span style={{ fontSize: 13 }}>
                 {startup.sharing_note ||
                   'Public dossier shown below. Sensitive financials, cap table, and full data room require founder-approved access.'}
@@ -433,7 +435,7 @@ function InvestorStartupProfileContent() {
             </div>
             {readinessScore != null ? (
               <Badge variant="green">
-                <Icon name="sparkles" size={12} />
+                <Icon name="readiness" size={12} />
                 Readiness {readinessScore}/100
               </Badge>
             ) : null}
@@ -444,10 +446,12 @@ function InvestorStartupProfileContent() {
         <FilterChips options={tabOptions} value={tab} onChange={setTab} />
 
         {/* Main Bento (1.5fr 1fr) */}
-        <div className="fm-bento" style={{ gridTemplateColumns: '1.5fr 1fr', alignItems: 'start' }}>
+        <div className="fm-row" style={{ alignItems: 'flex-start' }}>
           <div
             key={tab}
             style={{
+              flex: '1.5 1 380px',
+              minWidth: 0,
               display: 'flex',
               flexDirection: 'column',
               gap: 'var(--fm-gap)',
@@ -698,7 +702,7 @@ function InvestorStartupProfileContent() {
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
                   <h3 className="fm-h3" style={{ margin: 0 }}>Public documents</h3>
                   <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--light fm-btn--sm">
-                    <Icon name="folder" size={14} />
+                    <Icon name="documents" size={14} />
                     Open full data room
                   </Link>
                 </div>
@@ -715,7 +719,7 @@ function InvestorStartupProfileContent() {
                 <h3 className="fm-h3" style={{ marginTop: 0 }}>Founder updates</h3>
                 {updates.length === 0 ? (
                   <EmptyState
-                    icon="messageSquare"
+                    icon="message"
                     title="No updates posted yet"
                     description="Periodic founder updates and investor memos will appear here."
                   />
@@ -737,10 +741,10 @@ function InvestorStartupProfileContent() {
           </div>
 
           {/* Right column */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+          <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
             <Card>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
-                <Icon name="sparkles" size={16} />
+                <Icon name="readiness" size={16} />
                 <h3 className="fm-h3" style={{ margin: 0 }}>Thesis fit summary</h3>
               </div>
               {startup.thesis_fit_score != null ? (
@@ -795,7 +799,7 @@ function InvestorStartupProfileContent() {
                 Record internal investment committee notes, scorecard ratings, and diligence findings in your private workspace.
               </p>
               <Link href={`/investor/startups/${startupId}/diligence?tab=Notes`} className="fm-btn fm-btn--light fm-btn--sm">
-                <Icon name="fileText" size={14} />
+                <Icon name="documents" size={14} />
                 Open private notes
               </Link>
             </Card>
@@ -854,7 +858,7 @@ function InvestorStartupProfileContent() {
                 Cancel
               </Button>
               <Button type="submit" variant="primary" disabled={submittingIntro || !introMessage.trim()}>
-                <Icon name="send" size={14} />
+                <Icon name="message" size={14} />
                 {submittingIntro ? 'Sending...' : 'Send request'}
               </Button>
             </div>
