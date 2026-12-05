@@ -1,35 +1,22 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Camera,
-  Upload,
-  User,
-  Building2,
-  MapPin,
-  Mail,
-  DollarSign,
-  Clock,
-  Sparkles,
-  Award,
-  Layers,
-  Linkedin,
-  Github,
-  Globe,
-  Twitter,
-  CheckCircle2,
-  ArrowLeft,
-  Save,
-  Trash2,
-  ShieldCheck,
-  Plus,
-} from 'lucide-react';
-import MentorPageShell from '../../mentor-page-shell';
+  AppShell,
+  Badge,
+  Button,
+  Card,
+  Icon,
+  PageHeader,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
 import { mapMentorProfile } from '../mentor-profile-helpers';
+import { MentorProfileEditSkeleton } from './loading';
 
 const EMPTY_FORM = {
   name: '',
@@ -40,7 +27,7 @@ const EMPTY_FORM = {
   email: '',
   avatarUrl: '',
   avatarInitials: 'M',
-  avatarBg: '#0F1B2D',
+  avatarBg: '#1F3D33',
   hourlyRate: '',
   availabilityStatus: '',
   isAvailable: true,
@@ -53,25 +40,40 @@ const EMPTY_FORM = {
   website: '',
 };
 
-export default function MentorProfileEditPage() {
+const PRESET_COLORS = ['#1F3D33', '#1F5C46', '#1D1B16', '#7A4B00', '#334155', '#4C1D95'];
+
+const INPUT_STYLE = {
+  width: '100%',
+  minHeight: 42,
+  padding: '8px 12px',
+  borderRadius: 'var(--fm-r-sm)',
+  border: '1px solid var(--fm-border)',
+  background: 'var(--fm-surface)',
+  color: 'var(--fm-ink)',
+  fontSize: 13,
+};
+
+function MentorProfileEditContent() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
+  const { toast } = useToast();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState('');
+  const [reload, setReload] = useState(0);
   const fileInputRef = useRef(null);
-  const [toast, setToast] = useState('');
-
-  const notify = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
-  };
 
   const [formData, setFormData] = useState(EMPTY_FORM);
+
+  const notify = (msg, variant = 'success') => {
+    toast({ title: msg, variant });
+  };
 
   useEffect(() => {
     if (!user?.id) return;
     let cancelled = false;
     setLoading(true);
+    setLoadError('');
     (async () => {
       try {
         const mentor = await api.mentorProfile.me();
@@ -100,7 +102,7 @@ export default function MentorProfileEditPage() {
         }));
       } catch (err) {
         if (!cancelled) {
-          notify(err instanceof ApiError ? err.message : 'Could not load your profile.');
+          setLoadError(err instanceof ApiError ? err.message : 'Could not load your profile.');
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -110,13 +112,13 @@ export default function MentorProfileEditPage() {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id]);
+  }, [user?.id, reload]);
 
   const handleImageUpload = (e) => {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        notify('Please select an image smaller than 5MB.');
+        notify('Please select an image smaller than 5MB.', 'error');
         return;
       }
       const reader = new FileReader();
@@ -130,8 +132,6 @@ export default function MentorProfileEditPage() {
       reader.readAsDataURL(file);
     }
   };
-
-  const presetColors = ['#0F1B2D', '#1E3A8A', '#065F46', '#7C2D12', '#4C1D95', '#831843'];
 
   const handleAddDomain = () => {
     if (formData.newDomainInput.trim()) {
@@ -181,412 +181,392 @@ export default function MentorProfileEditPage() {
         router.push('/mentor/profile');
       }, 900);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not save the profile.');
+      notify(err instanceof ApiError ? err.message : 'Could not save the profile.', 'error');
       setSaving(false);
     }
   };
 
   return (
-    <MentorPageShell active="Profile" notify={notify} toast={toast}>
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        {/* Top Header */}
-        <div className="mb-6 flex items-center justify-between border-b border-[#E5E1D8] pb-4">
-          <div>
-            <Link
-              href="/mentor/profile"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A6E85] hover:text-[#0F1B2D] transition mb-1"
-            >
-              <ArrowLeft size={14} /> Back to Mentor Profile
-            </Link>
-            <h1 className="font-serif text-2xl font-bold text-[#0F1B2D]">
-              Edit Mentor Profile & Advisory Terms
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link href="/mentor/profile">
-              <button
-                type="button"
-                className="rounded-lg border border-[#E5E1D8] bg-white px-4 py-2 text-xs font-semibold text-[#5A6E85] hover:bg-[#FAF8F4] transition shadow-xs"
-              >
+    <AppShell role="mentor">
+      <div className="fm-stack" style={{ maxWidth: 920 }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'Mentor Profile', href: '/mentor/profile' },
+            { label: 'Edit' },
+          ]}
+          title="Edit Mentor Profile & Advisory Terms"
+          subtitle="Update your bio, rates, expertise domains, and public links."
+          actions={
+            <>
+              <Link href="/mentor/profile" className="fm-btn fm-btn--ghost">
                 Cancel
-              </button>
-            </Link>
-            <button
-              type="submit"
-              form="mentor-edit-form"
-              disabled={saving || loading}
-              className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-60 transition shadow-xs"
-            >
-              <Save size={14} className="text-[#B8955A]" />
-              {saving ? 'Saving…' : 'Save Profile'}
-            </button>
-          </div>
-        </div>
+              </Link>
+              <Button
+                type="submit"
+                form="mentor-edit-form"
+                variant="dark"
+                loading={saving}
+                disabled={saving || loading}
+              >
+                <Icon name="done" size={16} />
+                <span>{saving ? 'Saving…' : 'Save Profile'}</span>
+              </Button>
+            </>
+          }
+        />
 
-        <form id="mentor-edit-form" onSubmit={handleSave} className="space-y-8">
-          {/* SECTION 1: PROFILE PICTURE (DP) */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Camera size={18} className="text-[#B8955A]" />
-              Mentor Display Picture (DP)
-            </h2>
-            <p className="text-xs text-[#5A6E85] mb-5">
-              Upload a professional photo or customize your monogram avatar. Displayed on startup session bookings, AMAs, and expert answers.
-            </p>
+        {loading && <MentorProfileEditSkeleton />}
 
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-              <div className="relative group">
+        {!loading && loadError && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{loadError}</span>
+              </div>
+              <Button variant="sm" onClick={() => setReload((n) => n + 1)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {!loading && !loadError && (
+          <form id="mentor-edit-form" onSubmit={handleSave} className="fm-stack">
+            {/* Section 1: Display Picture */}
+            <Card variant="lg">
+              <h2 className="fm-section-title">Mentor Display Picture (DP)</h2>
+              <p className="fm-muted" style={{ fontSize: 13, margin: '4px 0 16px' }}>
+                Upload a professional photo or customize your monogram avatar. Displayed on startup session bookings, AMAs, and expert answers.
+              </p>
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20 }}>
                 <div
-                  className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full font-serif text-2xl font-bold text-white shadow-md border-2 border-white ring-2 ring-[#B8955A]/40"
-                  style={{ backgroundColor: formData.avatarBg }}
+                  style={{
+                    width: 88,
+                    height: 88,
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    display: 'grid',
+                    placeItems: 'center',
+                    backgroundColor: formData.avatarBg,
+                    color: '#fff',
+                    fontSize: 26,
+                    fontWeight: 700,
+                    border: '2px solid var(--fm-border)',
+                    flexShrink: 0,
+                  }}
                 >
                   {formData.avatarUrl ? (
                     <img
                       src={formData.avatarUrl}
-                      alt={formData.name}
-                      className="h-full w-full object-cover"
+                      alt={formData.name || 'Mentor'}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (
                     <span>{formData.avatarInitials}</span>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white"
-                  title="Upload new photo"
-                >
-                  <Camera size={22} />
-                </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png, image/jpeg, image/webp"
+                      onChange={handleImageUpload}
+                      style={{ display: 'none' }}
+                    />
+                    <Button type="button" variant="dark" onClick={() => fileInputRef.current?.click()}>
+                      <Icon name="upload" size={16} />
+                      <span>Upload Headshot Photo</span>
+                    </Button>
+                    {formData.avatarUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          setFormData((prev) => ({ ...prev, avatarUrl: '' }));
+                          notify('Photo removed. Reset to monogram.');
+                        }}
+                      >
+                        <Icon name="delete" size={16} />
+                        <span>Remove Photo</span>
+                      </Button>
+                    )}
+                  </div>
+                  <span className="fm-muted" style={{ fontSize: 12 }}>
+                    Square JPG, PNG, or WEBP (Max 5MB).
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="fm-muted" style={{ fontSize: 12, fontWeight: 600 }}>Monogram Palette:</span>
+                    {PRESET_COLORS.map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        aria-label={`Select monogram color ${col}`}
+                        onClick={() => setFormData((prev) => ({ ...prev, avatarBg: col }))}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          backgroundColor: col,
+                          border: formData.avatarBg === col ? '2px solid var(--fm-ink)' : '2px solid var(--fm-surface)',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Section 2: Bio & Identity */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Mentor Profile &amp; Bio</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Mentor Full Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Specialization Title *</span>
+                  <input
+                    type="text"
+                    required
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Affiliation / Ex-Company</span>
+                  <input
+                    type="text"
+                    value={formData.organization}
+                    onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Location</span>
+                  <input
+                    type="text"
+                    value={formData.location}
+                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
               </div>
 
-              <div className="space-y-3 text-center sm:text-left">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600, marginTop: 14 }}>
+                <span className="fm-eyebrow">Executive Advisory Bio &amp; Philosophy *</span>
+                <textarea
+                  rows={4}
+                  required
+                  value={formData.bio}
+                  onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                  style={{ ...INPUT_STYLE, minHeight: 110, lineHeight: 1.5 }}
+                />
+              </label>
+            </Card>
+
+            {/* Section 3: Rates & Availability */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Rates &amp; Advisory Allocation</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Advisory Rate (INR / hour, 0 for Pro-Bono)</span>
                   <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png, image/jpeg, image/webp"
-                    onChange={handleImageUpload}
-                    className="hidden"
+                    type="number"
+                    min={0}
+                    value={formData.hourlyRate}
+                    onChange={(e) => setFormData({ ...formData, hourlyRate: e.target.value })}
+                    style={INPUT_STYLE}
                   />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1.5 rounded-lg border border-[#0F1B2D] bg-[#0F1B2D] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs"
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Accepting New Requests</span>
+                  <select
+                    value={formData.isAvailable ? 'yes' : 'no'}
+                    onChange={(e) => setFormData({ ...formData, isAvailable: e.target.value === 'yes' })}
+                    style={INPUT_STYLE}
                   >
-                    <Upload size={13} className="text-[#B8955A]" />
-                    Upload Headshot Photo
-                  </button>
+                    <option value="yes">Yes — Accepting requests</option>
+                    <option value="no">No — Paused</option>
+                  </select>
+                </label>
 
-                  {formData.avatarUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormData((prev) => ({ ...prev, avatarUrl: '' }));
-                        notify('Photo removed. Reset to monogram.');
-                      }}
-                      className="flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition"
-                    >
-                      <Trash2 size={13} />
-                      Remove Photo
-                    </button>
-                  )}
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Monthly Cadence / Availability</span>
+                  <input
+                    type="text"
+                    value={formData.availabilityStatus}
+                    onChange={(e) => setFormData({ ...formData, availabilityStatus: e.target.value })}
+                    placeholder="e.g. 2–4 hours / month"
+                    style={INPUT_STYLE}
+                  />
+                </label>
+              </div>
+
+              <div
+                style={{
+                  marginTop: 16,
+                  padding: 14,
+                  borderRadius: 'var(--fm-r-sm)',
+                  border: '1px solid var(--fm-border)',
+                  background: 'var(--fm-bg)',
+                  display: 'flex',
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  gap: 12,
+                }}
+              >
+                <div style={{ flex: '1 1 240px' }}>
+                  <div style={{ fontWeight: 700, fontSize: 13 }}>Weekly Availability Slots &amp; Schedule Windows</div>
+                  <div className="fm-muted" style={{ fontSize: 12, marginTop: 2 }}>
+                    Configure recurring days and time windows (e.g. Mon–Fri 10:00–17:00 IST) for startup session bookings.
+                  </div>
                 </div>
-                <p className="text-[11px] text-[#7B8CA3]">Square JPG, PNG, or WEBP (Max 5MB).</p>
+                <Link href="/mentor/profile?tab=availability" className="fm-btn fm-btn--dark">
+                  <span>Manage Availability Slots</span>
+                  <Icon name="next" size={16} />
+                </Link>
+              </div>
+            </Card>
 
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 pt-1">
-                  <span className="text-[11px] font-semibold text-[#5A6E85] mr-1">Monogram Palette:</span>
-                  {presetColors.map((col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, avatarBg: col }))}
-                      className={`h-5 w-5 rounded-full border-2 transition ${
-                        formData.avatarBg === col ? 'border-[#0F1B2D] scale-110' : 'border-white'
-                      }`}
-                      style={{ backgroundColor: col }}
-                    />
+            {/* Section 4: Expertise Domains */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Expertise Domains &amp; Tags</h2>
+              {formData.expertiseDomains.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                  {formData.expertiseDomains.map((dom, i) => (
+                    <Badge key={`${dom}-${i}`} variant="neutral">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <span>{dom}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${dom}`}
+                          onClick={() => handleRemoveDomain(i)}
+                          style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'var(--fm-muted)', display: 'inline-flex' }}
+                        >
+                          <Icon name="close" size={12} />
+                        </button>
+                      </span>
+                    </Badge>
                   ))}
                 </div>
-              </div>
-            </div>
-          </div>
+              )}
 
-          {/* SECTION 2: ADVISORY BIO & RATES */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <User size={18} className="text-[#B8955A]" />
-              Mentor Profile & Bio
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Mentor Full Name *
-                </label>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                 <input
                   type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
+                  placeholder="Add new domain (e.g. LLM Fine-Tuning)"
+                  value={formData.newDomainInput}
+                  onChange={(e) => setFormData({ ...formData, newDomainInput: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddDomain();
+                    }
+                  }}
+                  style={{ ...INPUT_STYLE, maxWidth: 320, flex: '1 1 200px' }}
                 />
+                <Button type="button" variant="ghost" onClick={handleAddDomain}>
+                  <Icon name="add" size={16} />
+                  <span>Add</span>
+                </Button>
               </div>
+            </Card>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Specialization Title *
+            {/* Section 5: Social & Links */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Social &amp; Online Profiles</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">LinkedIn Profile</span>
+                  <input
+                    type="url"
+                    value={formData.linkedin}
+                    onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
                 </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Affiliation / Ex-Company
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">GitHub Profile</span>
+                  <input
+                    type="url"
+                    value={formData.github}
+                    onChange={(e) => setFormData({ ...formData, github: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
                 </label>
-                <input
-                  type="text"
-                  value={formData.organization}
-                  onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Location
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Twitter / X Profile</span>
+                  <input
+                    type="url"
+                    value={formData.twitter}
+                    onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
                 </label>
-                <input
-                  type="text"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
 
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Executive Advisory Bio & Philosophy
-              </label>
-              <textarea
-                rows={4}
-                required
-                value={formData.bio}
-                onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* SECTION 3: RATES & AVAILABILITY */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <DollarSign size={18} className="text-[#B8955A]" />
-              Rates & Advisory Allocation
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Advisory Rate (INR / hour, 0 for Pro-Bono)
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Personal Blog / Website</span>
+                  <input
+                    type="url"
+                    value={formData.website}
+                    onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
                 </label>
-                <input
-                  type="number"
-                  min={0}
-                  value={formData.hourlyRate}
-                  onChange={(e) => setFormData({ ...formData, hourlyRate: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
               </div>
+            </Card>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Accepting New Requests
-                </label>
-                <select
-                  value={formData.isAvailable ? 'yes' : 'no'}
-                  onChange={(e) => setFormData({ ...formData, isAvailable: e.target.value === 'yes' })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                >
-                  <option value="yes">Yes — Accepting requests</option>
-                  <option value="no">No — Paused</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Monthly Cadence / Availability
-                </label>
-                <input
-                  type="text"
-                  value={formData.availabilityStatus}
-                  onChange={(e) => setFormData({ ...formData, availabilityStatus: e.target.value })}
-                  placeholder="e.g. 2–4 hours / month"
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3.5 mt-2">
-              <div>
-                <p className="text-xs font-semibold text-[#0F1B2D]">
-                  Weekly Availability Slots & Schedule Windows
-                </p>
-                <p className="text-[11px] text-[#5A6E85]">
-                  Configure recurring days and time windows (e.g. Mon–Fri 10:00–17:00 IST) for startup session bookings.
-                </p>
-              </div>
-              <Link
-                href="/mentor/profile?tab=availability"
-                className="inline-flex shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0F1B2D] px-4 py-2 text-xs font-semibold text-white hover:bg-[#1C2B42] transition shadow-xs"
-              >
-                Manage Availability Slots →
-              </Link>
-            </div>
-          </div>
-
-          {/* SECTION 4: DOMAIN EXPERTISE */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Layers size={18} className="text-[#B8955A]" />
-              Expertise Domains & Tags
-            </h2>
-
-            <div className="flex flex-wrap gap-2">
-              {formData.expertiseDomains.map((dom, i) => (
-                <span
-                  key={i}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#0F1B2D]"
-                >
-                  <span>{dom}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveDomain(i)}
-                    className="text-[#7B8CA3] hover:text-rose-600"
-                  >
-                    ×
-                  </button>
+            {/* Submit Footer */}
+            <Card>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <span className="fm-muted" style={{ fontSize: 13 }}>
+                  Changes are reflected on the public Mentor Directory and Mentors Circle lounge.
                 </span>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <input
-                type="text"
-                placeholder="Add new domain (e.g. LLM Fine-Tuning)"
-                value={formData.newDomainInput}
-                onChange={(e) => setFormData({ ...formData, newDomainInput: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddDomain();
-                  }
-                }}
-                className="w-64 rounded-lg border border-[#E5E1D8] px-3 py-1.5 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleAddDomain}
-                className="rounded-lg border border-[#0F1B2D] px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition"
-              >
-                + Add
-              </button>
-            </div>
-          </div>
-
-          {/* SECTION 5: SOCIAL & LINKS */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Globe size={18} className="text-[#B8955A]" />
-              Social & Online Profiles
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  LinkedIn Profile
-                </label>
-                <input
-                  type="url"
-                  value={formData.linkedin}
-                  onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Link href="/mentor/profile" className="fm-btn fm-btn--ghost">
+                    Cancel
+                  </Link>
+                  <Button type="submit" variant="dark" loading={saving} disabled={saving || loading}>
+                    <Icon name="done" size={16} />
+                    <span>{saving ? 'Saving…' : 'Save Profile'}</span>
+                  </Button>
+                </div>
               </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  GitHub Profile
-                </label>
-                <input
-                  type="url"
-                  value={formData.github}
-                  onChange={(e) => setFormData({ ...formData, github: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Twitter / X Profile
-                </label>
-                <input
-                  type="url"
-                  value={formData.twitter}
-                  onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Personal Blog / Website
-                </label>
-                <input
-                  type="url"
-                  value={formData.website}
-                  onChange={(e) => setFormData({ ...formData, website: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SUBMIT FOOTER */}
-          <div className="flex items-center justify-between rounded-2xl border border-[#E5E1D8] bg-white p-4 shadow-sm">
-            <span className="text-xs text-[#5A6E85]">
-              Changes are reflected on the public Mentor Directory and Mentors Circle lounge.
-            </span>
-            <div className="flex items-center gap-2">
-              <Link href="/mentor/profile">
-                <button
-                  type="button"
-                  className="rounded-lg border border-[#E5E1D8] px-4 py-2 text-xs font-semibold text-[#5A6E85] hover:bg-[#FAF8F4]"
-                >
-                  Cancel
-                </button>
-              </Link>
-              <button
-                type="submit"
-                disabled={saving || loading}
-                className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-6 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-60 transition shadow-xs"
-              >
-                <Save size={14} className="text-[#B8955A]" />
-                {saving ? 'Saving…' : 'Save Profile'}
-              </button>
-            </div>
-          </div>
-        </form>
+            </Card>
+          </form>
+        )}
       </div>
-    </MentorPageShell>
+    </AppShell>
+  );
+}
+
+export default function MentorProfileEditPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorProfileEditSkeleton />}>
+        <MentorProfileEditContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
