@@ -188,7 +188,7 @@ function MentorProfileEditContent() {
 
   return (
     <AppShell role="mentor">
-      <div className="fm-stack" style={{ maxWidth: 920 }}>
+      <div className="fm-stack" style={{ maxWidth: 920, width: '100%', marginInline: 'auto' }}>
         <PageHeader
           breadcrumbs={[
             { label: 'Mentor workspace', href: '/mentor/dashboard' },
@@ -460,9 +460,9 @@ function MentorProfileEditContent() {
                           type="button"
                           aria-label={`Remove ${dom}`}
                           onClick={() => handleRemoveDomain(i)}
-                          style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'var(--fm-muted)', display: 'inline-flex' }}
+                          style={{ background: 'none', border: 0, padding: 2, cursor: 'pointer', color: 'var(--fm-muted)', display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}
                         >
-                          <Icon name="close" size={12} />
+                          <Icon name="close" size={14} />
                         </button>
                       </span>
                     </Badge>
