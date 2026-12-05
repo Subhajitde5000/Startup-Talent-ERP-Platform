@@ -1,43 +1,46 @@
 'use client';
 
-import React, { useEffect, useState, useRef } from 'react';
+import React, { Suspense, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
-  Camera,
-  Upload,
-  User,
-  Building2,
-  MapPin,
-  Mail,
-  DollarSign,
-  TrendingUp,
-  Layers,
-  Linkedin,
-  Twitter,
-  Globe,
-  CheckCircle2,
-  ArrowLeft,
-  Save,
-  Trash2,
-  ShieldCheck,
-  PieChart,
-} from 'lucide-react';
-import { InvestorShell, Button } from '@/components';
+  AppShell,
+  Badge,
+  Button,
+  Card,
+  Icon,
+  PageHeader,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
+import { InvestorProfileEditSkeleton } from './loading';
 
-export default function InvestorProfileEditPage() {
+const PRESET_COLORS = ['#1F3D33', '#1F5C46', '#1D1B16', '#7A4B00', '#334155', '#4C1D95'];
+
+const INPUT_STYLE = {
+  width: '100%',
+  minHeight: 42,
+  padding: '8px 12px',
+  borderRadius: 'var(--fm-r-sm)',
+  border: '1px solid var(--fm-border)',
+  background: 'var(--fm-surface)',
+  color: 'var(--fm-ink)',
+  fontSize: 13,
+};
+
+function InvestorProfileEditContent() {
   const router = useRouter();
   const { user, refreshUser } = useAuth();
+  const { toast } = useToast();
   const [orgId, setOrgId] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
   const fileInputRef = useRef(null);
-  const [toast, setToast] = useState('');
 
-  const notify = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
+  const notify = (msg, variant = 'success') => {
+    toast({ title: msg, variant });
   };
 
   const [formData, setFormData] = useState({
@@ -49,7 +52,7 @@ export default function InvestorProfileEditPage() {
     email: '',
     avatarUrl: '',
     avatarInitials: '',
-    avatarBg: '#0F1B2D',
+    avatarBg: '#1F3D33',
     ticketSizeRange: '',
     stageFocus: '',
     sectors: [],
@@ -62,16 +65,15 @@ export default function InvestorProfileEditPage() {
     website: '',
   });
 
-  // Step 9d: investment-thesis preferences (ticket range, stage focus, sectors).
   const [prefs, setPrefs] = useState({
     minTicket: '',
     maxTicket: '',
     stageFocus: [],
   });
 
-  // Step 3b: firm -> investor_firm organization; identity/socials -> user.
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
     (async () => {
       try {
         const orgs = await api.organizations.mine();
@@ -99,11 +101,10 @@ export default function InvestorProfileEditPage() {
         }));
       } catch (err) {
         if (!cancelled) {
-          notify(err instanceof ApiError ? err.message : 'Could not load your organization.');
+          notify(err instanceof ApiError ? err.message : 'Could not load your organization.', 'error');
         }
       }
 
-      // Load the investor-thesis preferences (9d) to seed the mandate fields.
       try {
         const pref = await api.investorPreferences.get();
         if (cancelled) return;
@@ -114,10 +115,11 @@ export default function InvestorProfileEditPage() {
         });
         setFormData((prev) => ({ ...prev, sectors: pref.sectors || [] }));
       } catch (err) {
-        // Preferences are optional to seed; the form still works with blanks.
         if (!cancelled && err instanceof ApiError && err.status !== 404) {
-          notify(err.message);
+          notify(err.message, 'error');
         }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
     })();
     return () => {
@@ -130,7 +132,7 @@ export default function InvestorProfileEditPage() {
     const file = e.target.files?.[0];
     if (file) {
       if (file.size > 5 * 1024 * 1024) {
-        notify('Please select an image smaller than 5MB.');
+        notify('Please select an image smaller than 5MB.', 'error');
         return;
       }
       const reader = new FileReader();
@@ -144,8 +146,6 @@ export default function InvestorProfileEditPage() {
       reader.readAsDataURL(file);
     }
   };
-
-  const presetColors = ['#0F1B2D', '#1E3A8A', '#065F46', '#7C2D12', '#4C1D95', '#831843'];
 
   const handleAddSector = () => {
     if (formData.newSectorInput.trim()) {
@@ -199,7 +199,7 @@ export default function InvestorProfileEditPage() {
         router.push('/investor/profile');
       }, 900);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not save the profile.');
+      notify(err instanceof ApiError ? err.message : 'Could not save the profile.', 'error');
       setSaving(false);
     }
   };
@@ -216,410 +216,396 @@ export default function InvestorProfileEditPage() {
       await api.investorPreferences.update(payload);
       notify('Investment preferences saved.');
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not save investment preferences.');
+      notify(err instanceof ApiError ? err.message : 'Could not save investment preferences.', 'error');
     } finally {
       setSaving(false);
     }
   };
 
   return (
-    <InvestorShell active="Profile" notify={notify} toast={toast}>
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        {/* Top Header */}
-        <div className="mb-6 flex items-center justify-between border-b border-[#E5E1D8] pb-4">
-          <div>
-            <Link
-              href="/investor/profile"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A6E85] hover:text-[#0F1B2D] transition mb-1"
-            >
-              <ArrowLeft size={14} /> Back to Investor Profile
-            </Link>
-            <h1 className="font-serif text-2xl font-bold text-[#0F1B2D]">
-              Edit Investor Profile & Syndicate Thesis
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link href="/investor/profile">
-              <button
-                type="button"
-                className="rounded-lg border border-[#E5E1D8] bg-white px-4 py-2 text-xs font-semibold text-[#5A6E85] hover:bg-[#FAF8F4] transition shadow-xs"
-              >
+    <AppShell role="investor">
+      <div style={{ maxWidth: 920, width: '100%', marginInline: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Workspace', href: '/investor/dashboard' },
+            { label: 'Investor Profile', href: '/investor/profile' },
+            { label: 'Edit' },
+          ]}
+          title="Edit Investor Profile & Syndicate Thesis"
+          subtitle="Update your firm thesis, ticket range, target sectors, and public links."
+          actions={
+            <>
+              <Link href="/investor/profile" className="fm-btn fm-btn--ghost">
                 Cancel
-              </button>
-            </Link>
-            <button
-              type="submit"
-              form="investor-edit-form"
-              className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs"
-            >
-              <Save size={14} className="text-[#B8955A]" />
-              Save Profile
-            </button>
-          </div>
-        </div>
+              </Link>
+              <Button
+                type="submit"
+                form="investor-edit-form"
+                variant="dark"
+                loading={saving}
+                disabled={saving || loading}
+              >
+                <Icon name="done" size={16} />
+                <span>{saving ? 'Saving…' : 'Save Profile'}</span>
+              </Button>
+            </>
+          }
+        />
 
-        <form id="investor-edit-form" onSubmit={handleSave} className="space-y-8">
-          {/* SECTION 1: PROFILE PICTURE (DP) */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Camera size={18} className="text-[#B8955A]" />
-              Investor Display Picture (DP)
-            </h2>
-            <p className="text-xs text-[#5A6E85] mb-5">
-              Upload your executive photo or choose an avatar color. Displayed on deal pipeline communications and syndicate discussions.
-            </p>
+        {loading ? (
+          <InvestorProfileEditSkeleton />
+        ) : (
+          <form
+            id="investor-edit-form"
+            onSubmit={handleSave}
+            style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}
+          >
+            {/* Section 1: Display Picture */}
+            <Card variant="lg">
+              <h2 className="fm-section-title">Investor Display Picture (DP)</h2>
+              <p className="fm-muted" style={{ fontSize: 13, margin: '4px 0 16px' }}>
+                Upload your executive photo or choose an avatar color. Displayed on deal pipeline communications and syndicate discussions.
+              </p>
 
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-              <div className="relative group">
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20 }}>
                 <div
-                  className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full font-serif text-2xl font-bold text-white shadow-md border-2 border-white ring-2 ring-[#B8955A]/40"
-                  style={{ backgroundColor: formData.avatarBg }}
+                  style={{
+                    width: 88,
+                    height: 88,
+                    borderRadius: '50%',
+                    overflow: 'hidden',
+                    display: 'grid',
+                    placeItems: 'center',
+                    backgroundColor: formData.avatarBg,
+                    color: '#fff',
+                    fontSize: 26,
+                    fontWeight: 700,
+                    border: '2px solid var(--fm-border)',
+                    flexShrink: 0,
+                  }}
                 >
                   {formData.avatarUrl ? (
                     <img
                       src={formData.avatarUrl}
-                      alt={formData.name}
-                      className="h-full w-full object-cover"
+                      alt={formData.name || 'Investor'}
+                      style={{ width: '100%', height: '100%', objectFit: 'cover' }}
                     />
                   ) : (
                     <span>{formData.avatarInitials}</span>
                   )}
                 </div>
 
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white"
-                  title="Upload photo"
-                >
-                  <Camera size={22} />
-                </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10, flex: '1 1 260px' }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/png, image/jpeg, image/webp"
+                      onChange={handleImageUpload}
+                      style={{ display: 'none' }}
+                    />
+                    <Button type="button" variant="dark" onClick={() => fileInputRef.current?.click()}>
+                      <Icon name="upload" size={16} />
+                      <span>Upload Photo</span>
+                    </Button>
+                    {formData.avatarUrl && (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        onClick={() => {
+                          setFormData((prev) => ({ ...prev, avatarUrl: '' }));
+                          notify('Photo removed.');
+                        }}
+                      >
+                        <Icon name="delete" size={16} />
+                        <span>Remove Photo</span>
+                      </Button>
+                    )}
+                  </div>
+                  <span className="fm-muted" style={{ fontSize: 12 }}>
+                    Square JPG, PNG or WEBP (Max 5MB).
+                  </span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <span className="fm-muted" style={{ fontSize: 12, fontWeight: 600 }}>Monogram Palette:</span>
+                    {PRESET_COLORS.map((col) => (
+                      <button
+                        key={col}
+                        type="button"
+                        aria-label={`Select monogram color ${col}`}
+                        onClick={() => setFormData((prev) => ({ ...prev, avatarBg: col }))}
+                        style={{
+                          width: 22,
+                          height: 22,
+                          borderRadius: '50%',
+                          backgroundColor: col,
+                          border: formData.avatarBg === col ? '2px solid var(--fm-ink)' : '2px solid var(--fm-surface)',
+                          cursor: 'pointer',
+                        }}
+                      />
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </Card>
+
+            {/* Section 2: Identity */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Investor &amp; Syndicate Identity</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Investor Full Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name}
+                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Syndicate Firm / Fund Name *</span>
+                  <input
+                    type="text"
+                    required
+                    value={formData.firm}
+                    onChange={(e) => setFormData({ ...formData, firm: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Role Title</span>
+                  <input
+                    type="text"
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Operating Base / Location</span>
+                  <input
+                    type="text"
+                    value={formData.location}
+                    onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+              </div>
+            </Card>
+
+            {/* Section 3: Mandate & Ticket Sizes */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Investment Mandate &amp; Ticket Sizes</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Min check size (₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100000"
+                    value={prefs.minTicket}
+                    onChange={(e) => setPrefs((prev) => ({ ...prev, minTicket: e.target.value }))}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Max check size (₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="100000"
+                    value={prefs.maxTicket}
+                    onChange={(e) => setPrefs((prev) => ({ ...prev, maxTicket: e.target.value }))}
+                    style={INPUT_STYLE}
+                  />
+                </label>
               </div>
 
-              <div className="space-y-3 text-center sm:text-left">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png, image/jpeg, image/webp"
-                    onChange={handleImageUpload}
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1.5 rounded-lg border border-[#0F1B2D] bg-[#0F1B2D] px-3.5 py-1.5 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs"
-                  >
-                    <Upload size={13} className="text-[#B8955A]" />
-                    Upload Photo
-                  </button>
-
-                  {formData.avatarUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormData((prev) => ({ ...prev, avatarUrl: '' }));
-                        notify('Photo removed.');
+              <div style={{ marginTop: 14 }}>
+                <div className="fm-eyebrow" style={{ marginBottom: 8 }}>Stage focus</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {[
+                    ['idea', 'Idea'],
+                    ['prototype', 'Prototype'],
+                    ['early_revenue', 'Early revenue'],
+                    ['growth', 'Growth'],
+                    ['mature', 'Mature'],
+                  ].map(([value, label]) => (
+                    <label
+                      key={value}
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 8,
+                        padding: '8px 12px',
+                        borderRadius: 'var(--fm-r-sm)',
+                        border: '1px solid var(--fm-border)',
+                        background: 'var(--fm-bg)',
+                        fontSize: 12,
+                        fontWeight: 600,
+                        cursor: 'pointer',
                       }}
-                      className="flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition"
                     >
-                      <Trash2 size={13} />
-                      Remove Photo
-                    </button>
-                  )}
-                </div>
-                <p className="text-[11px] text-[#7B8CA3]">Square JPG, PNG or WEBP (Max 5MB).</p>
-
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 pt-1">
-                  <span className="text-[11px] font-semibold text-[#5A6E85] mr-1">Monogram Palette:</span>
-                  {presetColors.map((col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      onClick={() => setFormData((prev) => ({ ...prev, avatarBg: col }))}
-                      className={`h-5 w-5 rounded-full border-2 transition ${
-                        formData.avatarBg === col ? 'border-[#0F1B2D] scale-110' : 'border-white'
-                      }`}
-                      style={{ backgroundColor: col }}
-                    />
+                      <input
+                        type="checkbox"
+                        checked={prefs.stageFocus.includes(value)}
+                        onChange={(e) =>
+                          setPrefs((prev) => ({
+                            ...prev,
+                            stageFocus: e.target.checked
+                              ? [...prev.stageFocus, value]
+                              : prev.stageFocus.filter((x) => x !== value),
+                          }))
+                        }
+                      />
+                      <span>{label}</span>
+                    </label>
                   ))}
                 </div>
               </div>
-            </div>
-          </div>
 
-          {/* SECTION 2: INVESTOR & FIRM DETAILS */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <User size={18} className="text-[#B8955A]" />
-              Investor & Syndicate Identity
-            </h2>
+              <div style={{ marginTop: 14 }}>
+                <Button type="button" variant="ghost" loading={saving} disabled={saving} onClick={savePreferences}>
+                  <Icon name="done" size={16} />
+                  <span>Save investment preferences</span>
+                </Button>
+              </div>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Investor Full Name *
-                </label>
-                <input
-                  type="text"
+              <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600, marginTop: 16 }}>
+                <span className="fm-eyebrow">Core Investment Thesis &amp; What We Back *</span>
+                <textarea
+                  rows={4}
                   required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
+                  value={formData.thesis}
+                  onChange={(e) => setFormData({ ...formData, thesis: e.target.value })}
+                  style={{ ...INPUT_STYLE, minHeight: 110, lineHeight: 1.5 }}
                 />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Syndicate Firm / Fund Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.firm}
-                  onChange={(e) => setFormData({ ...formData, firm: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Role Title
-                </label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Operating Base / Location
-                </label>
-                <input
-                  type="text"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION 3: CHECK SIZES & THESIS */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <DollarSign size={18} className="text-[#B8955A]" />
-              Investment Mandate & Ticket Sizes
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Min check size (₹)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="100000"
-                  value={prefs.minTicket}
-                  onChange={(e) => setPrefs((prev) => ({ ...prev, minTicket: e.target.value }))}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Max check size (₹)
-                </label>
-                <input
-                  type="number"
-                  min="0"
-                  step="100000"
-                  value={prefs.maxTicket}
-                  onChange={(e) => setPrefs((prev) => ({ ...prev, maxTicket: e.target.value }))}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Stage focus
               </label>
-              <div className="flex flex-wrap gap-2">
-                {[
-                  ['idea', 'Idea'],
-                  ['prototype', 'Prototype'],
-                  ['early_revenue', 'Early revenue'],
-                  ['growth', 'Growth'],
-                  ['mature', 'Mature'],
-                ].map(([value, label]) => (
-                  <label
-                    key={value}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] cursor-pointer"
-                  >
-                    <input
-                      type="checkbox"
-                      checked={prefs.stageFocus.includes(value)}
-                      onChange={(e) =>
-                        setPrefs((prev) => ({
-                          ...prev,
-                          stageFocus: e.target.checked
-                            ? [...prev.stageFocus, value]
-                            : prev.stageFocus.filter((x) => x !== value),
-                        }))
-                      }
-                      className="h-4 w-4 accent-[#0F1B2D]"
-                    />
-                    {label}
-                  </label>
-                ))}
+            </Card>
+
+            {/* Section 4: Target Sectors */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Target Sectors of Interest</h2>
+              {formData.sectors.length > 0 && (
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 14 }}>
+                  {formData.sectors.map((sec, i) => (
+                    <Badge key={`${sec}-${i}`} variant="neutral">
+                      <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <span>{sec}</span>
+                        <button
+                          type="button"
+                          aria-label={`Remove ${sec}`}
+                          onClick={() => handleRemoveSector(i)}
+                          style={{
+                            background: 'none',
+                            border: 0,
+                            padding: 2,
+                            cursor: 'pointer',
+                            color: 'var(--fm-muted)',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                          }}
+                        >
+                          <Icon name="close" size={14} />
+                        </button>
+                      </span>
+                    </Badge>
+                  ))}
+                </div>
+              )}
+
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
+                <input
+                  type="text"
+                  placeholder="Add sector (e.g. ClimateTech / Carbon Accounting)"
+                  value={formData.newSectorInput}
+                  onChange={(e) => setFormData({ ...formData, newSectorInput: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleAddSector();
+                    }
+                  }}
+                  style={{ ...INPUT_STYLE, maxWidth: 340, flex: '1 1 220px' }}
+                />
+                <Button type="button" variant="ghost" onClick={handleAddSector}>
+                  <Icon name="add" size={16} />
+                  <span>Add Sector</span>
+                </Button>
               </div>
-            </div>
+            </Card>
 
-            <Button secondary onClick={savePreferences} disabled={saving}>
-              <Save size={13} className="text-[#B8955A]" />
-              Save investment preferences
-            </Button>
+            {/* Section 5: Online Presence */}
+            <Card variant="lg">
+              <h2 className="fm-section-title" style={{ marginBottom: 14 }}>Online Presence &amp; Deal Submissions</h2>
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">LinkedIn Profile</span>
+                  <input
+                    type="url"
+                    value={formData.linkedin}
+                    onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
 
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Core Investment Thesis & What We Back
-              </label>
-              <textarea
-                rows={4}
-                required
-                value={formData.thesis}
-                onChange={(e) => setFormData({ ...formData, thesis: e.target.value })}
-                className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
-              />
-            </div>
-          </div>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Twitter / X Profile</span>
+                  <input
+                    type="url"
+                    value={formData.twitter}
+                    onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
 
-          {/* SECTION 4: SECTORS */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Layers size={18} className="text-[#B8955A]" />
-              Target Sectors of Interest
-            </h2>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12, fontWeight: 600 }}>
+                  <span className="fm-eyebrow">Syndicate Website / AngelList URL</span>
+                  <input
+                    type="url"
+                    value={formData.website}
+                    onChange={(e) => setFormData({ ...formData, website: e.target.value })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+              </div>
+            </Card>
 
-            <div className="flex flex-wrap gap-2">
-              {formData.sectors.map((sec, i) => (
-                <span
-                  key={i}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-1.5 text-xs font-semibold text-[#0F1B2D]"
-                >
-                  <span>{sec}</span>
-                  <button
-                    type="button"
-                    onClick={() => handleRemoveSector(i)}
-                    className="text-[#7B8CA3] hover:text-rose-600"
-                  >
-                    ×
-                  </button>
+            {/* Submit Footer */}
+            <Card>
+              <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <span className="fm-muted" style={{ fontSize: 13 }}>
+                  Changes are reflected on the accredited investor network and portfolio listings.
                 </span>
-              ))}
-            </div>
-
-            <div className="flex items-center gap-2 pt-2">
-              <input
-                type="text"
-                placeholder="Add sector (e.g. ClimateTech / Carbon Accounting)"
-                value={formData.newSectorInput}
-                onChange={(e) => setFormData({ ...formData, newSectorInput: e.target.value })}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleAddSector();
-                  }
-                }}
-                className="w-64 rounded-lg border border-[#E5E1D8] px-3 py-1.5 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={handleAddSector}
-                className="rounded-lg border border-[#0F1B2D] px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition"
-              >
-                + Add Sector
-              </button>
-            </div>
-          </div>
-
-          {/* SECTION 5: SOCIAL */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Globe size={18} className="text-[#B8955A]" />
-              Online Presence & Deal Submissions
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  LinkedIn Profile
-                </label>
-                <input
-                  type="url"
-                  value={formData.linkedin}
-                  onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Link href="/investor/profile" className="fm-btn fm-btn--ghost">
+                    Cancel
+                  </Link>
+                  <Button type="submit" variant="dark" loading={saving} disabled={saving}>
+                    <Icon name="done" size={16} />
+                    <span>{saving ? 'Saving…' : 'Save Profile'}</span>
+                  </Button>
+                </div>
               </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Twitter / X Profile
-                </label>
-                <input
-                  type="url"
-                  value={formData.twitter}
-                  onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Syndicate Website / AngelList URL
-                </label>
-                <input
-                  type="url"
-                  value={formData.website}
-                  onChange={(e) => setFormData({ ...formData, website: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* FOOTER */}
-          <div className="flex items-center justify-between rounded-2xl border border-[#E5E1D8] bg-white p-4 shadow-sm">
-            <span className="text-xs text-[#5A6E85]">
-              Changes are reflected on the accredited investor network and portfolio listings.
-            </span>
-            <div className="flex items-center gap-2">
-              <Link href="/investor/profile">
-                <button
-                  type="button"
-                  className="rounded-lg border border-[#E5E1D8] px-4 py-2 text-xs font-semibold text-[#5A6E85] hover:bg-[#FAF8F4]"
-                >
-                  Cancel
-                </button>
-              </Link>
-              <button
-                type="submit"
-                className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-6 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs"
-              >
-                <Save size={14} className="text-[#B8955A]" />
-                Save Profile
-              </button>
-            </div>
-          </div>
-        </form>
+            </Card>
+          </form>
+        )}
       </div>
-    </InvestorShell>
+    </AppShell>
+  );
+}
+
+export default function InvestorProfileEditPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorProfileEditSkeleton />}>
+        <InvestorProfileEditContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
