@@ -1,4 +1,4 @@
-# Forma Backend: Detailed Build Plan (v3)
+# Forma Backend: Detailed Build Plan (v2)
 
 Stack: Python, FastAPI, async SQLAlchemy 2.0, Alembic, PostgreSQL.
 Roles: startup member/founder, mentor, investor, job seeker, employer, admin.
@@ -11,7 +11,7 @@ Roles: startup member/founder, mentor, investor, job seeker, employer, admin.
 - If a table is marked **GAP**, it is not in schema.sql. Tell me first, propose the table, then add it by migration.
 - If the frontend and schema.sql disagree, tell me and propose a fix.
 - Every step ends with "Done when". Tick it in PROGRESS.md.
-- Size limit per agent session: about 5 tables, about 12 endpoints and about 3 frontend pages. If a step is bigger, it is split into sub-steps (Step 5 is already split into 5a to 5n). Give the agent one sub-step at a time. Steps 5, 7, 8, 9, 14 and 15 are already split into sub-steps. Steps 10 to 13 are still unsplit: ask for the same split (tables, endpoints, pages per sub-step) before starting any of them.
+- Size limit per agent session: about 5 tables, about 12 endpoints and about 3 frontend pages. If a step is bigger, it is split into sub-steps (Step 5 is already split into 5a to 5n). Give the agent one sub-step at a time, or use the full-step prompt (`PROMPT_RUN_FULL_STEP.md`), which runs a whole step's sub-steps in order with a checkpoint after each. Steps 5 and 7 to 15 are already split into sub-steps. Steps 4 and 6 are not split; split them if the agent's plan is too big: ask for the same split (tables, endpoints, pages per sub-step) before starting any of them.
 
 Standard for every step (from AGENTS.md): thin routers, logic in services, separate Create/Update/Read schemas, object-level permission checks, paginated lists, consistent error format, tests for happy path, validation, authentication failure and authorization failure.
 
@@ -22,8 +22,6 @@ The frontend currently uses only demo data. For every step that has pages, do th
 ## Decisions already made
 
 UUID primary keys. Multi-role users (`user_roles`). Startups, employers and investor firms are all `organizations`. Cloudflare R2 for files. Resend in production, Gmail SMTP or Mailpit locally (`EMAIL_PROVIDER` + one `send_email()`). Own JWT auth. Redis (Upstash) for rate limiting. Messaging by polling first. PostgreSQL full-text search first.
-
-AI layer: LangChain (`init_chat_model`) so the provider can be switched from `.env` (`LLM_PROVIDER`, `LLM_MODEL`). Gemini API for testing now, Claude API later if the results are good. Only the AI service layer (7v) talks to LangChain; routers and other services never import it. Provider keys stay on the server.
 
 Still open: payment provider (Razorpay proposed), background jobs (FastAPI BackgroundTasks first, worker later).
 
@@ -401,7 +399,7 @@ Done when: connections work between allowed pairs and blocks are respected by pr
 
 ---
 
-## STEP 7: Hiring: employer side and job seeker side (split into 7a to 7x)
+## STEP 7: Hiring: employer side and job seeker side (split into 7a to 7u)
 
 Employer and job seeker pages share the same tables, so both sides are built together in the order a real hiring flow runs. **Do not give the agent "Step 7" as one task; give it one sub-step at a time.** Already done in Step 3: employer organization profile and settings, job seeker profile and settings, talent profile and skills, readiness score.
 
@@ -430,9 +428,6 @@ Rules from Step 5 apply to every sub-step here: the sizing rule (about 5 tables,
 | **7s** Startup hiring: interviews and offers | Wire the startup interviews and offers pages to 7f and 7g | none new (uses 7f, 7g) | 2 | /startup/hiring/interviews, /startup/hiring/offers |
 | **7t** Startup hiring: talent search, requests and employer page | Wire talent search (7j), hiring requests (7i) and the startup's public employer page (organization page plus its open jobs) | none new (uses 7i, 7j, Step 3 and 7b) | 3 | /startup/hiring/talent, /startup/hiring/requests/new, /startup/hiring/employer-page |
 | **7u** Job seeker dashboard and Step 7 test pass | Job seeker dashboard from 7a to 7q, then a click-through of every employer, startup hiring and job seeker page above | none | 1 | /jobseeker/dashboard, then all pages from 7a to 7t |
-| **7v** AI layer foundation | LangChain model factory driven by `.env`, Pydantic output schemas, prompt templates, one service layer (`app/ai`, `app/services`), per-user rate limits and usage metering, logging of AI calls without personal data in the logs, a small eval set (10 to 15 samples) to compare Gemini and Claude before switching. Used by 7w, 7x, 7o, 7p, 7q and Step 19 | `ai_usage_events` (propose first: user, feature, model, token counts, created_at) | 1 | none (admin usage view can come with 15o) |
-| **7w** AI resume generation, profile first | Generate a resume from data already on the platform (user, talent profile, skills, experience from Step 3) and ask only for what is missing. One `REQUIRED_FIELDS` config decides what counts as missing; `GET /resumes/requirements` returns only the missing fields and a completeness percentage. Extra answers are saved back to the profile only if the user ticks a box. Optional pasted job description tailors wording. Editable preview and PDF export | none new (writes into the 7n resume tables; additive columns such as `source` and `perspective` by migration) | 5 | /jobseeker/resumes/new (generate flow), /jobseeker/resumes/[resumeId] (preview, export) |
-| **7x** Company-perspective resume (GAP) | The employer or startup view of a candidate: a standard resume in the company's template, aligned to one job posting, with gaps listed separately instead of hidden. Only for candidates who applied to that job (7c) or who consented to share. Propose the model first (for example `perspective`, `job_id` and `application_id` on resumes, and a company resume template table) | propose first | 6 | /employer/jobs/[jobId]/applicants/[applicantId], /startup/hiring/[jobId]/applicants/[applicantId], /employer/templates (resume template part) |
 
 Build the sub-steps in this order. A sub-step marked GAP has no table in `schema.sql`: propose the table in the plan and wait for my answer; do not invent it.
 
@@ -443,10 +438,7 @@ Notes:
 - **7g and 7i**: the UI shows several approvers, but `hiring_requests` and offers have one `approver_id`. Propose a small approval table or settle on one approver, and wait for my answer.
 - **7h**: needs Step 4 for documents. If Step 4 is not built yet, build the checklist part and leave documents for later.
 - **7j**: only job seekers with `is_searchable` and `profile_public` appear. Respect `hide_current_employer`. Rate-limit contact and exports.
-- **7o and 7q**: use rule-based scoring first. The provider decision is made (LangChain, Gemini for testing, Claude later, see 7v). Sending resume text or interview answers to an AI provider still needs cost approval and user consent (DPDP) before it is built, and every call goes through the 7v service layer.
-- **7v**: build it before 7w and before any AI part of 7o, 7p, 7q or Step 19. Pin the LangChain versions. Use structured output (Pydantic) instead of parsing free text. Rate-limit every AI endpoint per user and meter usage so plan limits (Step 14b) can be applied later. User text goes only in the user message, never in the system prompt (prompt-injection rule). Cap input lengths (job description, answers, transcripts). Do not log full prompts that contain personal data.
-- **7w**: the AI may use only facts from the profile and the user's answers; it must never invent employers, degrees or numbers. Show an editable preview before saving. The completeness check must never ask for something already on the profile. Empty optional sections (for example projects) are skipped unless the target job needs them. Saving answers to the profile is opt-in and goes through the same Step 3 profile validation.
-- **7x**: confirm the meaning first. "Company perspective" is assumed to be the employer-side view of a candidate; if it means something else (for example a company profile document), change this sub-step before building. Candidate private data (phone, email, salary expectation) follows the 7d rules. Blind-review mode from 7d must also hide name, photo and school in the company resume. Every endpoint checks membership of the hiring organization (employer or startup) and the candidate's application or consent.
+- **7o and 7q**: use rule-based scoring first. Sending resume text or interview answers to an AI provider needs a decision on provider, cost and user consent (DPDP) before it is built.
 - **Startup hiring (7r to 7t):** the startup role has its own hiring pages (`/startup/hiring/*`, one 1,500-line file `startup/hiring/hiring-app.jsx` with inline demo jobs and candidates). They use the same API as the employer pages, because a startup is an organization. Wire only what those pages show; do not add the extra employer features (scorecards, hires, templates) to the startup UI. In 7a to 7j every hiring endpoint must accept both organization types (employer and startup) and check the caller's membership of that organization.
 - Not part of Step 7: `/employer/billing` (Step 14), `/employer/trust` (15d), messages (Step 11), community (Step 10), profile and settings (done in Step 3).
 
@@ -521,71 +513,200 @@ Notes:
 
 ---
 
-## STEP 10: Community and events
+## STEP 10: Community and events (split into 10a to 10m)
 
-Tables: `community_spaces`, `community_space_members`, `community_posts`, `community_comments`, `community_reactions`, `community_post_views`, `community_amas`, `community_rsvps`, `moderation_scans`, `user_reports`, `events`, `event_registrations`.
+**Do not give the agent "Step 10" as one task; give it one sub-step at a time** (or use the full-step prompt, which runs them in order). The community is one shared space for all six roles. It is a single page shell (`app/community/community-shell.jsx`, about 750 lines) made of small components: `community-sidebar`, `community-feed`, `community-post-card`, `community-right-rail`, `compose-modal`, `thread-drawer`, `report-modal`, `connect-modal`, `community-header`, plus the post page `/community/posts/[postId]`. Every role's community page (`/community`, `/community/[role]`, `/startup/community`, `/mentor/community`, `/investor/community`, `/employer/community`, `/jobseeker/community`, `/admin/community`) renders the same shell. Each sub-step below wires only its own components.
 
-Parts:
-1. Spaces with role-based access (`allowed_roles`) and allowed post types.
-2. Posts: create, edit, delete (soft), anonymous posting where the space allows it.
-3. Comments with nesting, accepted answer, expert label.
-4. Reactions and bookmarks, with counters.
-5. Feed: latest, trending, by space, by tag. Cursor pagination only.
-6. Pre-publication scan (`moderation_scans`) and reporting.
-7. Pin, lock, hide, remove (moderators and admin).
-8. AMAs and RSVPs; events and registrations with capacity.
-9. Rate limits for posting, mute and ban hooks.
+Events are separate pages: `/mentor/events` and `/investor/events` (list and detail). The `/admin/events` page is **not** community events: it shows the audit explorer and belongs to 15b.
 
-Done when: users post, comment, react and report; feeds stay fast with large data.
+Rules from Step 5 apply to every sub-step here: the sizing rule (about 5 tables, 12 endpoints, 3 pages), ownership and membership checks on every row, cross-user and cross-role tests (IDOR), server-controlled fields that clients never write, mass-assignment tests, cursor pagination on feeds, and demo records moved to the dev seed script. Backend first (phase A), then I approve, then frontend wiring (phase B) for that sub-step only.
 
----
+### How the system works (design to confirm in the 10a plan)
 
-## STEP 11: Messaging
+1. **Spaces.** Open topic spaces (for all verified members) and role lounges (only some roles), driven by `allowed_roles` (empty means every role), `allowed_post_types` and `anonymous_allowed`. Spaces are reference data created by an idempotent bootstrap command and managed by admin. A user sees and posts only in spaces their role allows. Users with several roles post as their **active role**, checked against `user_roles`; the demo "persona" switcher in the shell disappears, the persona is the logged-in user.
+2. **Posts and comments.** Plain text with length limits, escaped on display. Soft delete only. Status flow `draft`, `published`, `flagged`, `hidden`, `removed`. Counters (helpful votes, comment count, member count) are updated in the same transaction as the change, never trusted from the client.
+3. **Anonymous posting.** The schema says `author_id` is NULL when a post is anonymous. That would make abuse impossible to follow up. Recommendation: always store the author, set `is_anonymous`, never return the author in any public response, and let only moderation staff look it up through an audited admin action. Confirm in the 10b plan.
+4. **Server-controlled labels.** Expert badges ("Verified Mentor", "Verified Solution"), verified marks and accepted answers are never set by the client. Expert label comes from the author's verified role. Only the post author or a moderator can accept an answer, and only one per post.
+5. **Safety before publishing.** The text is scanned on the server before it is published (the frontend has `analyzePostCompliance`: unsolicited securities pitches, personal data such as phone, PAN, Aadhaar and UPI, upfront fee job scams, commercial spam). Verdict `block` stops publishing, `flag` publishes as flagged for review, `allow` publishes. The client-side check is only a preview; the server is authoritative. Reports go to `user_reports` and the moderation queue (15e).
+6. **Feed that stays fast.** Cursor pagination only (never offset), keyset on `(created_at, id)`, the existing partial indexes, no counting of the whole table, and a load test with at least 100,000 seeded posts. Tabs: For You, Following spaces, Unanswered Q&A, Top this week, and Reported (moderators and admin only). Trending is a documented, simple score (votes and comments within a time window), not an unexplained formula.
+7. **Respect other steps.** No cold messaging or unsolicited connect from community (see the connect modal rules). Notifications for replies, mentions, accepted answers, moderation outcomes, AMA and event reminders go through `notify()` from Step 12. Search comes from Step 13e. Mute, suspension and ban come from the admin user management (15c); a suspended user cannot post, comment or react.
+8. **Abuse limits.** Rate limits per user per minute and per day for posts, comments, reactions and reports, tighter for new accounts; duplicate post detection; link and mention limits; reactions are one per user, kind and target.
 
-> Pages to include when this step is split: the Message buttons on `/startup/team` (card and member drawer), left disabled in sub-step 3d.
+### Sub-steps
 
-Tables: `message_threads`, `message_thread_members`, `messages`, `message_receipts`.
+| Sub-step | Scope | Tables | About endpoints | Frontend (phase B) |
+|---|---|---|---|---|
+| **10a** Spaces and membership | List spaces the caller may see, space detail with rules, join, leave and follow, per-space moderators and hosts, member counts; bootstrap command for the starting spaces and role lounges; admin create, edit, archive | `community_spaces`, `community_space_members` | 9 | `community-sidebar` (topic spaces, role lounges, joined state) |
+| **10b** Posts | Create, edit own (time limit), soft delete, tags, stage badge, anonymous option when the space allows it, pin and lock (moderators). Decide the post type mapping: the compose box has Discussion, Question, Milestone, Poll, Looking For and Resource, but the `post_type` enum is discussion, question, showcase, announcement, poll, ama. Propose a mapping (for example Milestone to showcase) or small additive enum values, and say what you chose | `community_posts` (+ additive enum values, propose first) | 9 | `compose-modal` (everything except poll and scan panel), `community-post-card`, `/community/posts/[postId]` (post body) |
+| **10c** Comments | Nested comments (depth limit), edit and delete own, accepted answer, server-assigned expert label, counters | `community_comments` | 8 | `thread-drawer`, comments on `/community/posts/[postId]` |
+| **10d** Reactions, bookmarks and views | Helpful and other reactions (one per user and target), bookmark and bookmarked list, deduplicated and throttled view counting | `community_reactions`, `community_post_views` | 7 | helpful and bookmark buttons on the post card and post page, bookmarks view |
+| **10e** Feed and discovery | Feed tabs (For You, Following, Unanswered, Top this week), by space, by tag, trending tags, "unanswered questions" card, cursor pagination, performance test with 100k posts | none | 6 | `community-feed`, right rail question and tag cards, `/community`, `/community/[role]` and the six role community pages |
+| **10f** Polls (GAP) | The poll post needs options and votes; there are no tables. Propose `community_poll_options` and `community_poll_votes` (one vote per user, close time, results visible after voting or when closed) | new tables (propose first) | 4 | poll part of `compose-modal`, poll voting on the post card |
+| **10g** Pre-publication scan and reports | Server-side scan with stored result and matched rules, verdict flow, reporting a post or comment with the categories the report dialog offers, report limits, report status back to the reporter | `moderation_scans`, `user_reports` (shared with 15e) | 5 | scan panel in `compose-modal`, `report-modal`, report buttons on card and post page |
+| **10h** Community moderation | Hide, remove with reason, restore, lock, pin; reported-posts view for moderators and admin; mute and ban hooks; every action audit-logged; the case workflow itself is 15e | none new (uses 15e cases and audit) | 8 | moderator menu on card and post page, the Reported tab, `/admin/community` |
+| **10i** AMAs and RSVPs | Schedule an AMA (verified hosts only), list upcoming, RSVP and cancel, attendee counts, reminders through Step 12; the calendar link stays client-side | `community_amas`, `community_rsvps` | 6 | `community-right-rail` (Scheduled AMAs) |
+| **10j** Events core | Hosts create, edit, publish and cancel events (format, access open, invite, paid or members, capacity, time, location or link); upcoming list with filters; event detail respecting access; meeting link shown only to registered users | `events` | 9 | `/mentor/events`, `/investor/events`, `/mentor/events/[eventId]`, `/investor/events/[eventId]` (listing and detail) |
+| **10k** Event registration | Register, cancel, waitlist and automatic promotion, capacity enforced safely under concurrent requests (no overbooking), attended and no-show marking, my registrations, mentor "recommend event to a startup" (a Step 12 notification, not a table). Paid events call the billing flow in Step 14; until then show them as not bookable | `event_registrations` | 8 | register modals, my registrations, recommend modal, cancel |
+| **10l** Connect from community (needs Steps 6 and 11) | Connect or message from a community profile, with the rule that founders and candidates cannot cold-message investors. If Steps 6 and 11 are not built, hide the button and leave this unticked | none (uses 6 and 11) | 2 | `connect-modal` |
+| **10m** Step 10 test pass | Posts, comments, reactions, polls, reports and moderation as every role; role lounge access; anonymous posts never reveal the author; 100k-post feed timing; event capacity race test | none | 0 | all pages above |
 
-Parts:
-1. Create thread (direct, startup-investor, mentor, offer, support, system) with context link.
-2. Send and list messages (cursor pagination), attachments through Step 4.
-3. Read tracking and unread counts.
-4. Who may message whom (roles, blocks).
-5. Polling endpoints first; WebSocket later.
-6. System messages (sender null), mute, leave, report.
-7. Rate limits and spam protection.
+Build in this order. A GAP or "propose first" item has no table in `schema.sql`: propose it in the plan and wait for my answer. If a sub-step needs a step that is not built yet, build the rest and leave that sub-step unticked with the reason.
 
-Done when: two users chat, unread counts are right, outsiders cannot read any thread.
-
----
-
-## STEP 12: Notifications and email
-
-Tables: `notifications`, `notification_preferences`, `notification_deliveries`, `background_jobs`.
-
-Parts:
-1. Event emission from services (application, offer, message, reply, session, deal, verification).
-2. In-app notifications: list, read, read all, unread count (`v_unread_notifications`).
-3. Email delivery through `send_email()` with templates (`message_templates`).
-4. Preferences per category and channel.
-5. Background processing with retries (decide approach with me).
-6. Digests and unsubscribe later.
-
-Done when: key events create notifications and emails without slowing requests.
+Notes:
+- **Security tests (every sub-step):** a user cannot read a lounge or post their role may not see; cannot post as a role they do not hold; cannot set expert labels, accepted flags, counters, pin or lock; cannot edit or delete another person's content; suspended users are blocked; anonymous author data never appears in any response; the meeting link of an event is not returned to unregistered users.
+- **Counters and races:** helpful vote, comment count and event attendee count use database constraints or row locks, with a concurrency test.
+- **Reference data:** spaces, role lounges and the compliance rules are created by the bootstrap command, not by guessing in migrations. Old demo posts go to the dev seed script.
+- **Search:** the full-text index on posts already exists in `schema.sql`; Step 13e uses it. Do not build a second search here.
+- **Admin:** `/admin/community` is the same shell in admin mode, so 10h wires its Reported tab; moderation cases, appeals and policy management are in 15e, 15f and 15g.
+- Not part of Step 10: direct messages (Step 11), live chat rooms, video hosting for events or AMAs (a link only), event ticket payments (Step 14), the admin audit explorer.
 
 ---
 
-## STEP 13: Search and discovery
+## STEP 11: Messaging (split into 11a to 11l)
 
-Parts:
-1. PostgreSQL full-text search with GIN indexes: startups, jobs, mentors, investors, posts.
-2. Unified search plus per-entity filters.
-3. Ranking: relevance, recency, verified status.
-4. Autocomplete for skills and sectors.
-5. Visibility and privacy respected in every result.
-6. Measure speed before considering a search engine.
+**Do not give the agent "Step 11" as one task; give it one sub-step at a time** (or use the full-step prompt, which runs them in order). There is one messaging system for all roles. The pages `/startup/messages`, `/investor/messages`, `/mentor/messages` and `/jobseeker/messages` are the four inboxes; the employer has no inbox page today, only "Message" buttons (see 11j).
 
-Done when: search is fast, relevant, and never returns data the user may not see.
+Rules from Step 5 apply to every sub-step here: the sizing rule (about 5 tables, 12 endpoints, 3 pages), ownership and membership checks on every row, cross-user and cross-organization tests (IDOR), server-controlled fields that clients never write, mass-assignment tests, paginated lists, and demo records moved to the dev seed script. Backend first (phase A), then I approve, then frontend wiring (phase B) for that sub-step only.
+
+### How the system works (design to confirm in the 11a plan)
+
+1. **Threads and messages.** A thread has members (users). Messages belong to a thread. Thread kinds in the schema: `direct`, `startup_investor`, `mentor`, `offer`, `support`, `system`. A thread can carry a **context** (`context_type` and `context_id`: an application, offer, mentorship, deal) so the page can show the right side panel and links.
+2. **No cold messaging.** A user can start a thread only when a relationship exists: an application, an offer, a mentorship or mentorship request, an accepted investor request or data room access, a hire, a support case, or (if Step 6 is built) a connection. The rule matrix lives in one place in code and has tests. This is the main spam and harassment protection.
+3. **User threads or organization threads (decision for the 11a plan).** The startup inbox shows investor conversations for the startup. Recommendation: threads are between users, and each org-side thread also records the `org_id`; owners and admins of that organization can be added as members, normal members cannot read it unless added. Tell me before building.
+4. **Privacy.** Messages are private. Platform admins cannot browse them. Access happens only through a user's report or a legal request, is limited to the reported thread, and is written to the audit log (15b, 15e). Soft delete only; erasure follows the data request flow (15i).
+5. **Plain text only.** Bodies are length-limited plain text, escaped on display, no HTML. Links are allowed but not auto-previewed. File messages use Step 4 files and only files with `scan_status = clean`.
+6. **Unread counts and polling.** Unread per thread = messages after the member's `last_read_at` from other people. Endpoints: thread list with unread counts and `updated_since`, messages with `after` cursor, and a small total-unread count for the badge. Polling first (every few seconds while a thread is open, slower in the background). WebSocket later.
+7. **Safe sending.** Idempotency key on send so a retry never duplicates a message; rate limits per user per minute and per day, stricter for new accounts; duplicate and flood detection; the sender is always the logged-in user (never taken from the request); system messages can only be created by server code.
+8. **Notifications.** A new message creates a `new_message` event in Step 12. The in-app notification is immediate; the email is sent only if the message stays unread for a few minutes, is grouped (not one email per message), and respects mute and preferences.
+
+### Sub-steps
+
+| Sub-step | Scope | Tables | About endpoints | Frontend pages (phase B) |
+|---|---|---|---|---|
+| **11a** Threads and members | Create a thread (kind, subject, context, members), list my threads (filters, cursor pagination), get a thread, mute, leave, per-user archive; the relationship rule matrix from point 2. Propose an additive `archived_at` on `message_thread_members` (the pages have an Archived tab) | `message_threads`, `message_thread_members` | 8 | none yet |
+| **11b** Messages and unread counts | Send (idempotent), list with cursor, edit own message (time limit), delete own (soft, placeholder), mark read, per-thread and total unread, `updated_since` polling | `messages`, `message_receipts` | 8 | none yet |
+| **11c** Blocks, reports and abuse limits | Block and unblock a user (a blocked user cannot start or continue a thread), report a message or thread (goes to the moderation queue, 15e), rate limits, flood and duplicate detection. Blocks are shared with Step 6: if Step 6 is not built, create the minimal block table here and let Step 6 reuse it | `user_blocks` (GAP, propose first), uses reports from 15e | 6 | block and report menu in every inbox |
+| **11d** Context threads and system messages | Open the thread for a given context (offer, application, mentorship, deal) or return the existing one; a helper that other steps call to post a system message ("Offer sent", "Session booked"); card and offer message kinds; the context panel links each inbox shows (startup detail, diligence, meetings, data room, offer) are returned only if the viewer may see them | none | 4 | context panels in the inboxes |
+| **11e** Attachments (needs Step 4) | File messages: attach, validate type and size, only clean files, signed download after a membership check | `files` (Step 4) | 3 | attach button in every inbox |
+| **11f** Startup inbox | Startup to investors (and mentors) conversations; the Message buttons from the team page (3d); "mark investor as passed" calls the pipeline (9e), not messages | none | 0 to 2 | `/startup/messages` (inside `startup/investors/investor-app.jsx`), Message buttons on `/startup/team` |
+| **11g** Investor inbox | Investor to startup conversations with the context panel (startup, diligence, meetings, data room, offer); "recorded" notices | none | 0 to 2 | `/investor/messages`, message entry points on startup, offer and pipeline pages |
+| **11h** Mentor inbox | Tabs (All, Startups, Sessions, Sign-offs, Admin and support, Unread, Archived); the "Insert" menu (task, deliverable, session, readiness item) inserts a card message; "Save as private mentor note" is not a message: propose a small `mentor_notes` table or hide it | `mentor_notes` (GAP, propose first) | 2 to 4 | `/mentor/messages`, Message buttons in mentor pages |
+| **11i** Job seeker inbox | Conversations with employers and founders only after an application, interview or offer exists | none | 0 to 2 | `/jobseeker/messages`, message links on applications, interviews and offers |
+| **11j** Employer messaging | The employer has no inbox page. Wire the Message buttons (applicant, interviews, offers, hire "Messages" tab) to threads. Decide with me: build a full `/employer/messages` inbox (recommended, same page shape as the others) or only the contextual panels | none | 0 to 2 | applicant, offer, interview and hire pages, optional `/employer/messages` |
+| **11k** Conversation search and filters | Search my conversations (participant names, subject, message text, only in threads I belong to), filters (unread, archived, kind). Search text never leaves the user's own threads | none (Postgres full text on `messages`, propose the index) | 2 | search boxes and tabs in all inboxes |
+| **11l** Step 11 test pass | Two users chat for every pair of roles that is allowed; blocked, outsider and cold-message attempts are refused; unread counts are right; report works; no admin can read a thread without a report | none | 0 | all pages above |
+
+Build in this order. A GAP or "propose first" item has no table in `schema.sql`: propose it in the plan and wait for my answer. If a sub-step needs a step that is not built yet (11e needs Step 4, 11f to 11j need the context features of Steps 7 to 9), build the rest and leave that sub-step unticked with the reason.
+
+Notes:
+- **Shared file:** `/startup/messages` is a page inside `investor-app.jsx` (about 1,650 lines, also used by investor and rounds pages). Wire only the messages page in 11f and leave the rest on demo data.
+- **Support:** `kind = support` threads connect a user to an admin ticket (15h). The help center tickets pages (`/help/tickets`) belong to 15h, not here. Admin-side support replies use this system.
+- **Moderation:** a reported message becomes a case in 15e; the case viewer shows only the reported thread, with the access audit-logged.
+- **Notifications:** unread message counts stay separate from the notification bell. Wire the `new_message` event in 12a to 12c when they exist.
+- Not part of Step 11: live typing and presence, voice or video, group channels, scheduled messages, message reactions.
+
+---
+
+## STEP 12: Notifications and email (split into 12a to 12j)
+
+**Do not give the agent "Step 12" as one task; give it one sub-step at a time** (or use the full-step prompt). Goal: every active user of every role (startup, mentor, investor, job seeker, employer and admin) gets (1) a notification inside the portal and (2) a status email to their registered email address, like a standard platform. One system serves all roles, so it is built once, centrally, and every other step only calls it.
+
+**Build 12a, 12b and 12c early** (right after Step 5 and the admin core), not at the end. Steps 7 to 11, 14 and 15 all produce events, and it is cheaper to call `notify()` while writing each feature than to go back and add it later. 12d onwards can wait until the pages exist.
+
+Rules from Step 5 apply to every sub-step here: the sizing rule (about 5 tables, 12 endpoints, 3 pages), mass-assignment tests, paginated lists, and demo records moved to the dev seed script. Backend first (phase A), then I approve, then frontend wiring (phase B).
+
+### How the system works (design to confirm in the 12a plan)
+
+1. **One entry point.** Services never create notification rows or send emails themselves. They call `notify(event_key, recipients, context)` from a central service. The service looks up the event in a code-level **event catalog**, builds the in-app notification, checks the recipient's preferences, and queues the email. This replaces the one-off `status_notification_service` (see 12g).
+2. **Same transaction, then background.** The in-app row and an email job are written in the same database transaction as the business change (if the change rolls back, no notification exists). The email is sent later by a worker, never inside the request (AGENTS.md section 5). This is the outbox pattern: `notifications` (what the user sees) plus `notification_deliveries` and `background_jobs` (what has to be sent).
+3. **Recipients are resolved on the server, never from the client.** Examples: "the assignee", "all active owners and admins of org X", "the investor who made the offer", "all admin staff on the payout approval list". Only active, non-deleted users with a verified email are recipients. Suspended or deactivated users get nothing, and a user who is no longer a member of the organization stops receiving its events.
+4. **Two kinds of message.**
+   - *Optional* (task assigned, new applicant, community reply): the user can switch off the email and/or in-app channel per category.
+   - *Mandatory / transactional* (security alerts, password changed, account suspended, verification result, payment receipts, legal and data request notices): in-app always, email always, no opt-out. The preference screen shows them as locked.
+5. **Email content is a status, not the data.** Emails say what happened and give a link ("Your application to Acme was moved to Interview. View it"). They never contain private details such as salary figures, round amounts, data room contents, message text or personal data of other people. The user logs in to see the detail. Admin emails are even shorter (no names, no amounts).
+6. **Users with several roles.** Every notification carries the `role` it belongs to, so the `/notifications` page tabs (Startup, Mentor, Investor, Employer, Job Seeker, Admin) and the bell in each role's header show the right ones. The email names the role ("As a mentor on Forma...").
+7. **Nothing is lost silently.** Delivery has status (`queued`, `sent`, `delivered`, `bounced`, `failed`), attempts with backoff, and a dead state after the last retry that admins can see (15m).
+8. **Polling first.** The header bell polls a small unread-count endpoint (for example every 60 seconds and on tab focus). Live push (SSE or WebSocket) comes later.
+
+### Event catalog (the list of what notifies whom)
+
+This table is the starting list. The agent turns it into the code-level catalog in 12a and each later step adds its own rows. "Mandatory" = cannot be switched off.
+
+| Role | Events (category) |
+|---|---|
+| All roles | Account and security (new sign-in, password changed, email changed, MFA changes; mandatory), invitation to an organization, someone joined or left my team, new message (Step 11), report or moderation outcome on my content, data request status (mandatory), subscription and payment receipts (mandatory) |
+| Startup | Task assigned, due soon, overdue; task comment or mention; milestone status change; readiness item submitted, signed off or rejected; mentor request accepted or declined; investor access request, offer received, commitment confirmed; new applicant, interview scheduled; verification result (mandatory) |
+| Mentor | New mentorship request; session scheduled, rescheduled, cancelled, reminder; deliverable submitted; agreement sent or signed; review received; earnings recorded and payout status (mandatory); community answer or mention |
+| Investor | Access request approved or declined; new document in a data room I can see; offer status change; commitment status; startup I follow updated its round or traction; diligence request; verification result (mandatory) |
+| Employer | New application; candidate moved stage; interview scheduled or changed; offer accepted or declined; hire completed; job expiring; billing and seat limits (mandatory); verification result (mandatory) |
+| Job seeker | Application status change; interview invitation and reminder; offer received; job alert matches (digest, 7m); profile viewed by employer (if allowed); practice results; message from employer or founder |
+| Admin | Approval needed (verification, payout maker/checker, refund); queue near or past SLA; security events on admin accounts (mandatory); compliance deadlines such as the 72-hour clock (mandatory); system and worker health; escalations. Stricter rules in 12e |
+
+### Sub-steps
+
+| Sub-step | Scope | Tables | About endpoints | Frontend pages (phase B) |
+|---|---|---|---|---|
+| **12a** Event catalog and in-app core | `notify()` service, event catalog, recipient resolution, create notifications, list (cursor pagination, filters by role, category, unread), unread count, mark read, mark all read, archive or delete, clear all. Propose small additive columns: `event_key`, `org_id`, `entity_type`, `entity_id`, `dedupe_key`, `deleted_at`/`archived_at`, `metadata` (the frontend has delete and clear, `notifications` has no soft-delete column) | `notifications` (+ additive columns, propose first), `v_unread_notifications` | 8 | none yet (backend only) |
+| **12b** Email outbox, worker and templates | Background worker that sends queued emails with retries, backoff, dead state; `send_email()` stays the single provider switch (smtp, resend, console, memory); HTML and plain-text templates with one shared layout; template per event; `from` address, reply-to, footer; send only to verified emails; per-user and global rate limit so a bug cannot send thousands of mails | `notification_deliveries`, `background_jobs`, `message_templates` (system templates only) | 3 (admin and internal) | none |
+| **12c** Preferences and unsubscribe | One preference model for all roles: category x channel (in-app, email). Category list comes from the event catalog; mandatory categories locked. Signed one-click unsubscribe link in optional emails (and `List-Unsubscribe` header), resubscribe page. Map the existing keys from Step 3 (`email_alerts`, investor and mentor slugs) into the catalog categories with a migration, do not leave two systems | `notification_preferences` (exists) | 5 | none yet |
+| **12d** Bell and notifications page | Wire the bell dropdown used by all six headers (`notification-dropdown.jsx`) and the full `/notifications` page: role tabs, category pills, unread filter, search, mark read, mark all, delete, clear all, deep links to `action_url`. Remove the `localStorage` store in `lib/notifications-data.js` | none | 2 (polling count, mark) | `/notifications`, bell in startup, mentor, investor, employer, job seeker headers; help-center notifications widget |
+| **12e** Admin notifications, escalation and broadcasts | Admin-only categories (approvals, security, queues and SLAs, compliance, system); severity (critical, medium, low); critical items also email every admin on the relevant list and re-notify if not acknowledged; only admin staff can see them; platform announcements to all active users or one role (fan-out in batches by the worker, admin-only, audited, preview and confirm step) | maybe `notification_broadcasts` (propose first) | 6 | `/admin/notifications` (different data shape today: severity, approvals, queues), admin bell |
+| **12f** Preference screens per role | Wire the notification settings of every role to 12c: investor, mentor, job seeker (email alerts and instant or weekly digest toggles), startup, employer, admin (emergency dispatch rules) | none | 0 to 2 | `/investor/settings`, `/mentor/settings`, `/jobseeker/settings`, `/startup/settings`, `/employer/settings`, `/admin/settings` (notifications section) |
+| **12g** Wire events from steps already built | Replace `status_notification_service` (it emails the whole team on every task or milestone change, which is noisy) with `notify()`: invite sent and accepted, member joined, removed or deactivated (3d), task assigned or commented, milestone changes, readiness submit and sign-off, password and security mails from Step 2 moved to templates. Each later step adds its own events as it is built | none | 0 | none (behaviour change) |
+| **12h** Digests and grouping | Daily or weekly digest email per user (opt-in or default for noisy categories), grouping many similar events into one ("5 new applicants for Designer"), quiet hours optional, job alert digests handed over to 7m | `notification_digests` (propose) or jobs only | 3 | digest options in settings (12f) |
+| **12i** Bounces, complaints and suppression | Provider webhook (Resend) with signature check, idempotent, raw event stored; bounced or complained addresses are suppressed so we stop sending, and the user sees "your email address is not receiving mail" in-app. If `webhook_events` from 14c does not exist yet, create it here and let 14c reuse it | `email_suppressions` (propose), `webhook_events` | 3 | warning banner in settings |
+| **12j** Step 12 test pass | End-to-end for every role: do an action, check the in-app notification, the email in Mailpit, the preference opt-out, the mandatory ones, a bounced address, a suspended user | none | 0 | all pages above |
+
+Build in this order. GAP and "propose first" items have no table in `schema.sql`: propose the change in the plan and wait for my answer.
+
+Notes:
+- **Worker decision (ask me in 12b):** AGENTS.md left the background approach open. Recommendation: a small separate worker process that polls `background_jobs` with `SELECT ... FOR UPDATE SKIP LOCKED` (no new infrastructure, safe with several workers), started by Docker Compose; Redis queues or a managed queue only if volume demands it. FastAPI `BackgroundTasks` alone is not enough because a restart loses queued mail.
+- **Idempotency:** `dedupe_key` (for example `task_assigned:<task>:<user>:<version>`) so a retried request or a double click never produces two notifications or two emails.
+- **Security:** a user reads and changes only their own notifications (IDOR test with two users); the `action_url` must be an internal relative path (no open redirect, no `javascript:` links); template variables are escaped (no HTML injection from user-entered titles); email header injection is prevented in subject and recipient; unsubscribe tokens are signed and scoped to one user and category; bulk sends are rate-limited; PII is masked in logs; no tokens or secrets in emails other than the one-time link the email exists for.
+- **Privacy:** DPDP: optional emails honour opt-out immediately, mandatory emails are limited to security, legal and transactional topics, and data export and erasure (Step 15 data requests) include a user's notifications.
+- **Deliverability (production):** verified sending domain with SPF, DKIM and DMARC, a separate address for transactional mail (`noreply@`), bounce handling (12i). Tell me what must be configured in DNS; do not guess.
+- **Admin accounts:** admin staff are users with the `admin` role and an `admin_members` row (15a). 12e uses that list for escalation. Admin email content is minimal and never includes personal data; admin notifications are never shown to non-admin roles.
+- **Other steps:** Step 11 (messages) creates `new_message` events and its unread counts stay separate from notification counts. Step 10 (community) emits reply, mention and moderation events. Step 14 emits payment and plan events. Step 15 emits the admin events. Add the events to each of those steps when they are split.
+- Not part of Step 12: live push or WebSocket delivery, SMS and mobile push (the enum has `push` and `sms`; leave them disabled), the job alert matching logic itself (7m), the marketing newsletter.
+
+---
+
+## STEP 13: Search and discovery (split into 13a to 13h)
+
+**Do not give the agent "Step 13" as one task; give it one sub-step at a time** (or use the full-step prompt). Today the frontend has two kinds of search: a search box on almost every list page, and a global search box in each role's header (and the community header). The list-page boxes belong to their own feature (each list endpoint accepts a `q` filter, built in Steps 5 to 11). Step 13 owns the shared search engine, ranking, autocomplete and the global search.
+
+Rules from Step 5 apply to every sub-step here: the sizing rule (about 5 tables, 12 endpoints, 3 pages), ownership and membership checks on every row, cross-user and cross-organization tests (IDOR), server-controlled fields that clients never write, mass-assignment tests, paginated lists, and demo records moved to the dev seed script. Backend first (phase A), then I approve, then frontend wiring (phase B) for that sub-step only.
+
+### How the system works (design to confirm in the 13a plan)
+
+1. **PostgreSQL first.** Full-text search with a generated `tsvector` column plus a GIN index per searchable table (startups, jobs, mentors, investors, talent, community posts), and trigram indexes (`pg_trgm`) for typo-tolerant name search and autocomplete. No external search engine until measurements show a need. Tests that use SQLite must be marked: search tests run on PostgreSQL only.
+2. **Visibility is checked at query time, not index time.** The index only finds candidates; every query joins the same visibility rules the detail pages use (profile visibility, `is_searchable`, `profile_public`, published and open status, not suspended, not deleted, not blocked). If a user turns visibility off, the next search already hides them. A search result must never reveal a field the detail page would hide, including in the snippet.
+3. **One filter pattern.** Each entity has a whitelisted set of filters and sorts (sector, stage, city, remote, salary range, skills, verified). Unknown filters are rejected, not ignored.
+4. **Ranking.** Relevance first, then verified status, then recency, with simple documented weights. Ranking never uses private data (for example a startup's readiness score) unless the viewer may see it.
+5. **Autocomplete.** Skills (exists from Step 3), sectors, cities, tags, and names of people and organizations the viewer may see, with a short minimum length, debounce, rate limit and a small result cap.
+6. **Abuse and cost control.** Query length limit, rate limits per user and per IP for anonymous public search, pagination cap (no deep paging), query timeout, and no wildcard-only queries.
+7. **Measure.** Record p50 and p95 latency and result counts per search type, and check query plans (`EXPLAIN`) before accepting any sub-step.
+
+### Sub-steps
+
+| Sub-step | Scope | Tables | About endpoints | Frontend pages (phase B) |
+|---|---|---|---|---|
+| **13a** Search foundation | Extension and migration for `pg_trgm`, `tsvector` columns and GIN indexes on startups, mentors, talent profiles and organizations; the shared visibility helper; query parsing (safe, no raw `to_tsquery` from user input); filter and sort whitelist framework; autocomplete for sectors, cities and tags (skills already exist) | none new (additive columns and indexes) | 5 | none yet |
+| **13b** Startup and investor search | Ranked search for startups (investor, mentor and job seeker views) and for investors and mentors-as-investors directory; replaces the simple filters from 5h and 9b with the shared engine | none | 4 | `/investor/discover`, `/startup/investors/discover`, `/mentor/discover`, `/jobseeker/startups` |
+| **13c** Job and talent search | Ranked job search (job seeker) and talent search (employer and startup hiring) on top of 7b and 7j; skills match, salary, remote, freshness; talent only if `is_searchable` | none (indexes on jobs) | 4 | `/jobseeker/jobs`, `/employer/talent`, `/startup/hiring/talent` |
+| **13d** Mentor and people search | Mentor directory search with expertise, sector, language, fee and availability filters (8a); user and organization mention autocomplete for team, messages and tasks; people the viewer may see only | none | 4 | `/startup/mentors/find`, mention and member pickers |
+| **13e** Community search (needs Step 10) | Search posts, questions and tags with the existing `community_posts` full-text index; respects space visibility and moderation state | none | 3 | community header search and results |
+| **13f** Global search in the headers | One endpoint `GET /search?q=` that returns grouped results (top few per type) for the entity types the caller's role may search: startup header (people, tasks, jobs, investors, mentors), investor header (startups, deals, documents), mentor header (startups, sessions, deliverables), employer header (candidates, jobs), job seeker header (roles, startups, practice topics). Recent searches per user. Results show only what the caller may see | `recent_searches` (GAP, optional, propose first) | 4 | search box in startup, investor, mentor, employer, job seeker headers |
+| **13g** Admin global search | Staff-only search across users, organizations, cases, tickets, payments and audit entries with masked personal data; every search of personal data is audit-logged; admin per-page search boxes stay in their own Step 15 pages | none | 3 | `/admin` header search |
+| **13h** Search test pass and performance | Seed enough rows to measure, p95 targets, `EXPLAIN` checks, visibility tests for every entity (private, mentors-only, suspended, deleted, blocked), abuse limits, relevance spot checks with sample queries | none | 0 | all pages above |
+
+Build in this order. 13e needs Step 10 and 13c needs 7b and 7j; if a needed step is not built, build the rest and leave that sub-step unticked with the reason.
+
+Notes:
+- **Security tests (every sub-step):** a private or suspended startup never appears; a non-searchable talent profile never appears; an outsider cannot find a closed job or draft; snippets and counts do not leak hidden fields; the total count of a filtered result does not reveal hidden records.
+- **Per-page search boxes** (for example "Search tasks, labels, people", "Search deliverables") are filters on those lists and belong to the sub-step that builds the list. Do not rebuild them here.
+- **Index maintenance:** generated columns keep the index current automatically; if a trigger or job is needed, say so in the plan. Soft-deleted rows must drop out immediately.
+- Not part of Step 13: an external search engine, semantic or AI search, search analytics dashboards, saved searches (7m and 9d own them).
 
 ---
 
@@ -701,55 +822,19 @@ Parts:
 
 ---
 
-## STEP 19: Meeting summary and minutes (split into 19a to 19f)
-
-After a meeting, one click produces a summary and formal minutes. It works on every kind of meeting the platform already has: mentoring sessions (8d), investor meetings (9f) and interviews (7f). **Give the agent one sub-step at a time.** Needs 7v (AI layer) first.
-
-Rules from Step 5 apply to every sub-step here: the sizing rule (about 5 tables, 12 endpoints, 3 pages), ownership checks on every row, cross-organization reference tests, server-controlled fields that clients never write, mass-assignment tests, paginated lists, and demo records moved to the dev seed script. Backend phase A first, then I approve, then frontend phase B for that sub-step only.
-
-Design:
-- One generic model for all meeting types: each row points to its meeting with `source_type` (`mentoring_session`, `investor_meeting`, `interview`) and `source_id`. The service checks that the caller is an attendee or a permitted member of the right organization for that source type. Do not build three copies.
-- Output (`MeetingMinutes`, structured): summary, agenda topics, discussion points, decisions, action items (task, owner, due date), open questions, attendees, date and duration.
-- Long transcripts: split into chunks, summarize each, then merge, so nothing is cut off. Input length is capped.
-- One current minutes per meeting; regenerating creates a new version and keeps the old one.
-- The transcript is data, not instructions (prompt-injection rule from 7v).
-
-| Sub-step | Scope | Tables | About endpoints | Frontend pages (phase B) |
-|---|---|---|---|---|
-| **19a** Transcript and notes | Attach a transcript or notes to a meeting (paste or text file), edit, delete; who may add and read; recording-consent flag per meeting | `meeting_transcripts` (source_type, source_id, source, text, created_by) | 6 | transcript and notes panel on the meeting pages below |
-| **19b** One-click generation | "Generate summary and minutes" button: validates attendee and transcript, calls the 7v chain with chunking, saves a draft with status, handles failure and retry, regenerate as a new version | `meeting_minutes` (source_type, source_id, version, content JSON, status, generated_by, edited_by) | 5 | button and draft view on the meeting pages below |
-| **19c** Edit, approve, share, export | Edit the draft, mark approved, share with attendees (notification in Step 12), PDF export; action items listed with owner and due date | `meeting_minutes_shares` (or reuse notifications; decide in the plan) | 6 | minutes view, share and export on the meeting pages below |
-| **19d** Audio or video to transcript (needs Step 4) | Upload a recording, speech-to-text (Whisper, Deepgram or Gemini audio; decide the provider and cost first), result saved as a transcript; consent record required before processing | `meeting_recordings` (propose first) | 5 | upload and status on the meeting pages below |
-| **19e** Action items to tasks | A button turns one action item into a task (5c) only when the owner is an active member of the startup; never automatic | none new (uses 5c) | 2 | action item list on the minutes view |
-| **19f** Step 19 test pass | Click through as a mentor, founder, team member, investor, employer, interviewer, candidate and an outsider | none | 0 | all pages below |
-
-Meeting pages that get the button and panels: /mentor/sessions/[sessionId], /startup/sessions/[sessionId] (8d), /investor/meetings, /startup/meetings (9f), /employer/interviews, /startup/hiring/interviews (7f).
-
-Notes:
-- **Order:** 19a to 19c can start with mentoring sessions as soon as 7v exists, because 8d is already built. Investor meetings wait for 9f, interviews wait for 7f; add each source type when its meeting model exists. 19d waits for Step 4.
-- **Do not overwrite manual notes:** 8d sessions already have their own summary and action items. The AI draft lives in `meeting_minutes` and is copied into the session only when the user clicks to accept it.
-- **Who can see minutes:** only attendees and permitted roles of that meeting. Interview minutes are visible to the employer-side interviewers only; sharing with the candidate is a separate, explicit action. Interview feedback and scorecards (7e, 7f) are never put into minutes automatically.
-- **Consent (DPDP):** show a notice in the meeting UI before any recording or transcription; store who consented and when; no processing without it. Sending transcripts to an external AI provider needs the same consent and a retention rule (decide how long transcripts are kept).
-- **Accuracy:** owners and due dates only if they were actually said in the meeting, otherwise left empty. The UI labels minutes as AI-generated drafts until approved.
-- **Abuse and cost:** per-user and per-organization rate limits, input size cap, and usage metering through 7v. A meeting can have only one generation running at a time.
-- **Tests:** outsider and non-attendee rejected for every endpoint, cross-organization source ids rejected, regenerate keeps the old version, a failed generation leaves no half-saved minutes, mass-assignment cannot set `status`, `generated_by` or `version`.
-
----
-
 ## Order summary and recommended build order
 
-Step numbers: 0 Paper review, 1 Foundation, 2 Auth, 3 Profiles and organizations, 4 Files, 5 Startup workspace (5a to 5n), 6 Connections, 7 Hiring (7a to 7x), 8 Mentors (8a to 8k), 9 Investors and data room (9a to 9n), 10 Community and events, 11 Messaging, 12 Notifications, 13 Search, 14 Billing (14a to 14i), 15 Admin console (15a to 15r), 16 Frontend final sweep, 17 Hardening, 18 Deployment, 19 Meeting summary and minutes (19a to 19f).
+Step numbers: 0 Paper review, 1 Foundation, 2 Auth, 3 Profiles and organizations, 4 Files, 5 Startup workspace (5a to 5n), 6 Connections, 7 Hiring (7a to 7u), 8 Mentors (8a to 8k), 9 Investors and data room (9a to 9n), 10 Community and events (10a to 10m), 11 Messaging (11a to 11l), 12 Notifications and email (12a to 12j), 13 Search (13a to 13h), 14 Billing (14a to 14i), 15 Admin console (15a to 15r), 16 Frontend final sweep, 17 Hardening, 18 Deployment.
 
 Recommended build order, because of dependencies:
 1. Steps 0 to 3 (3d team management still open) and Step 5 (5a to 5n, in progress).
 2. **Admin core: 15a, 15b, 15c.** Admin accounts, the audit log, and user and organization management. Many later steps need an admin (readiness sign-off, verification, suspension), and every admin action must be audited from the start.
+2b. **Notifications core: 12a, 12b, 12c.** Build these right after the admin core, so every later step can call `notify()` while it is written. 12d to 12j come after the pages exist.
 3. **Step 4 (files).** Needed by 7h (hire documents), 9g (data room) and uploads such as logos and decks.
 4. **Step 7** (employer and job seeker hiring), then **Step 8** (mentors), then **Step 9** (investors). Within each, follow the sub-step order. 8f needs 5f; 9g needs Step 4.
-5. Step 6 (connections) only if the frontend needs it, then Steps 10, 11, 12, 13 (split them first).
+5. Step 6 (connections) only if the frontend needs it, then Step 10, Step 11, 12d to 12j, and Step 13.
 6. **Step 14** (billing), with the payment provider decided before 14c.
 7. The rest of the admin console: 15d to 15r, once the data they manage exists.
 8. Steps 16, 17, 18.
-
-AI features: build **7v** (AI layer) early, any time after Step 3, because 7w, 7x, 7o to 7q and Step 19 all use it. **7w** comes after 7n and 7v. **7x** comes after 7c, 7d and 7w. **Step 19a to 19c** can start with mentoring sessions as soon as 7v exists (8d is built); add investor meetings after 9f and interviews after 7f; 19d needs Step 4.
 
 Pause for a real frontend click-through at the end of each step (the "test pass" sub-step). Use the same two prompts for every sub-step: "Do <sub-step> backend phase only", then "Do <sub-step> frontend wiring".
