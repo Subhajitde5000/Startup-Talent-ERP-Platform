@@ -298,11 +298,12 @@ function InvestorStartupProfileContent() {
                 Discover
               </Link>
               <Button
-                variant={saved ? 'dark' : 'light'}
+                variant="light"
                 onClick={toggleSave}
                 disabled={togglingSave}
+                style={{ color: 'var(--fm-green-deep)' }}
               >
-                <Icon name="shortlist" size={14} />
+                <Icon name={saved ? 'done' : 'shortlist'} size={14} />
                 {saved ? 'Saved to shortlist' : 'Save to shortlist'}
               </Button>
               {introPending ? (
