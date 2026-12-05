@@ -188,7 +188,7 @@ function MentorProfileEditContent() {
 
   return (
     <AppShell role="mentor">
-      <div className="fm-stack" style={{ maxWidth: 920, width: '100%', marginInline: 'auto' }}>
+      <div style={{ maxWidth: 920, width: '100%', marginInline: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
         <PageHeader
           breadcrumbs={[
             { label: 'Mentor workspace', href: '/mentor/dashboard' },
@@ -233,7 +233,7 @@ function MentorProfileEditContent() {
         )}
 
         {!loading && !loadError && (
-          <form id="mentor-edit-form" onSubmit={handleSave} className="fm-stack">
+          <form id="mentor-edit-form" onSubmit={handleSave} style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
             {/* Section 1: Display Picture */}
             <Card variant="lg">
               <h2 className="fm-section-title">Mentor Display Picture (DP)</h2>

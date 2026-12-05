@@ -2,12 +2,12 @@ import { AppShell, Card, Skeleton, SkeletonCircle, SkeletonStat, SkeletonText } 
 
 export function MentorRequestsSkeleton() {
   return (
-    <div aria-busy="true" className="fm-stack">
+    <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
       <span className="fm-sr-only" role="status">
         Loading startup requests…
       </span>
 
-      <div className="fm-page-head">
+      <div className="fm-page-header">
         <div>
           <Skeleton width={160} height={14} />
           <div style={{ marginTop: 10 }}>

@@ -90,7 +90,7 @@ function MentorDashboardContent() {
 
   return (
     <AppShell role="mentor">
-      <div className="fm-stack">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
         <PageHeader
           breadcrumbs={[
             { label: 'Mentor workspace' },
@@ -127,7 +127,7 @@ function MentorDashboardContent() {
               </div>
               <button
                 type="button"
-                className="fm-btn fm-btn--sm-outline"
+                className="fm-btn fm-btn--sm"
                 onClick={() => setRevision((n) => n + 1)}
               >
                 Retry
@@ -217,7 +217,7 @@ function MentorDashboardContent() {
                       </Link>
                       <Link
                         href="/mentor/sessions"
-                        className="fm-btn fm-btn--sm-outline"
+                        className="fm-btn fm-btn--sm"
                         style={{ color: 'var(--fm-cream)', borderColor: 'rgba(246,241,231,0.35)', background: 'transparent' }}
                       >
                         <span>Manage Sessions</span>
@@ -235,20 +235,20 @@ function MentorDashboardContent() {
                       Details
                     </Link>
                   </div>
-                  <div className="fm-list">
-                    <div className="fm-list-row" style={{ padding: '10px 0', fontSize: 13 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--fm-border)', fontSize: 13 }}>
                       <span className="fm-muted">Pending payout</span>
                       <strong>
                         {formatMoney(data.earnings?.pending_amount, data.earnings?.currency) || '₹0'}
                       </strong>
                     </div>
-                    <div className="fm-list-row" style={{ padding: '10px 0', fontSize: 13 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', borderBottom: '1px solid var(--fm-border)', fontSize: 13 }}>
                       <span className="fm-muted">Paid out</span>
                       <strong style={{ color: 'var(--fm-green)' }}>
                         {formatMoney(data.earnings?.paid_amount, data.earnings?.currency) || '₹0'}
                       </strong>
                     </div>
-                    <div className="fm-list-row" style={{ padding: '10px 0', fontSize: 13 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 0', fontSize: 13 }}>
                       <span className="fm-muted">Total lifetime</span>
                       <strong className="fm-display" style={{ fontSize: 16 }}>
                         {formatMoney(data.earnings?.lifetime_amount, data.earnings?.currency) || '₹0'}
@@ -269,37 +269,41 @@ function MentorDashboardContent() {
 
             {/* KPI Stat Row */}
             <div className="fm-row">
-              <StatCard
-                label="Active Startups"
-                icon="team"
-                value={data.impact?.active_startups ?? 0}
-                actionLabel={`View all (${data.impact?.startups_mentored ?? 0} mentored)`}
-                actionHref="/mentor/startups"
-                style={{ flex: '1 1 200px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Sessions Delivered"
-                icon="calendar"
-                value={data.impact?.sessions_delivered ?? 0}
-                actionLabel={`Upcoming: ${sessions?.total ?? 0}`}
-                actionHref="/mentor/sessions"
-                style={{ flex: '1 1 200px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Sign-offs & Audits"
-                icon="deliverables"
-                value={data.impact?.current_signoffs ?? 0}
-                hint="Verified readiness milestones"
-                style={{ flex: '1 1 200px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Pending Earnings"
-                icon="commitments"
-                value={formatMoney(data.earnings?.pending_amount, data.earnings?.currency) || '₹0'}
-                actionLabel={`Paid: ${formatMoney(data.earnings?.paid_amount, data.earnings?.currency) || '₹0'}`}
-                actionHref="/mentor/earnings"
-                style={{ flex: '1 1 200px', minWidth: 0 }}
-              />
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Active Startups"
+                  icon="team"
+                  value={data.impact?.active_startups ?? 0}
+                  actionLabel={`View all (${data.impact?.startups_mentored ?? 0} mentored)`}
+                  actionHref="/mentor/startups"
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Sessions Delivered"
+                  icon="calendar"
+                  value={data.impact?.sessions_delivered ?? 0}
+                  actionLabel={`Upcoming: ${sessions?.total ?? 0}`}
+                  actionHref="/mentor/sessions"
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Sign-offs & Audits"
+                  icon="deliverables"
+                  value={data.impact?.current_signoffs ?? 0}
+                  hint="Verified readiness milestones"
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Pending Earnings"
+                  icon="commitments"
+                  value={formatMoney(data.earnings?.pending_amount, data.earnings?.currency) || '₹0'}
+                  actionLabel={`Paid: ${formatMoney(data.earnings?.paid_amount, data.earnings?.currency) || '₹0'}`}
+                  actionHref="/mentor/earnings"
+                />
+              </div>
             </div>
 
             {/* Needs Attention / Pending Requests Queue */}
@@ -341,7 +345,7 @@ function MentorDashboardContent() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--fm-border)', paddingTop: 10 }}>
                         <Badge variant="warn">Pending response</Badge>
-                        <Link href={`/mentor/startups/${req.id}`} className="fm-btn fm-btn--sm-outline">
+                        <Link href={`/mentor/startups/${req.id}`} className="fm-btn fm-btn--sm">
                           <span>Review</span>
                           <Icon name="next" size={14} />
                         </Link>
@@ -376,7 +380,7 @@ function MentorDashboardContent() {
                       </div>
                     </div>
                   </div>
-                  <Link href="/mentor/discover" className="fm-btn fm-btn--sm-outline" style={{ color: 'var(--fm-green)' }}>
+                  <Link href="/mentor/discover" className="fm-btn fm-btn--sm" style={{ color: 'var(--fm-green)' }}>
                     <span>Browse startups</span>
                     <Icon name="search" size={14} />
                   </Link>
@@ -413,12 +417,19 @@ function MentorDashboardContent() {
                       }
                     />
                   ) : (
-                    <div className="fm-list">
-                      {sessions.items.slice(0, 5).map((s) => (
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {sessions.items.slice(0, 5).map((s, idx) => (
                         <div
                           key={s.id}
-                          className="fm-list-row"
-                          style={{ padding: '12px 0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}
+                          style={{
+                            padding: '12px 0',
+                            borderBottom: idx < Math.min(sessions.items.length, 5) - 1 ? '1px solid var(--fm-border)' : 'none',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 12,
+                          }}
                         >
                           <div style={{ minWidth: 0, flex: '1 1 220px' }}>
                             <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
@@ -458,7 +469,7 @@ function MentorDashboardContent() {
                                 <span>Join Call</span>
                               </a>
                             )}
-                            <Link href={`/mentor/sessions/${s.id}`} className="fm-btn fm-btn--sm-outline">
+                            <Link href={`/mentor/sessions/${s.id}`} className="fm-btn fm-btn--sm">
                               <span>Details</span>
                               <Icon name="next" size={14} />
                             </Link>

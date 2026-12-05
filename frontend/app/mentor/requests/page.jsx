@@ -273,7 +273,7 @@ function MentorRequestsContent() {
 
   return (
     <AppShell role="mentor">
-      <div className="fm-stack">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
         <PageHeader
           breadcrumbs={[
             { label: 'Mentor workspace', href: '/mentor/dashboard' },
@@ -309,28 +309,31 @@ function MentorRequestsContent() {
           <>
             {/* KPI Stat Row */}
             <div className="fm-row">
-              <StatCard
-                label="Incoming requests"
-                icon="requests"
-                value={counts.incoming}
-                hint={counts.incoming ? 'Awaiting your decision' : 'No pending requests'}
-                style={{ flex: '1 1 200px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Active mentorships"
-                icon="team"
-                value={counts.active}
-                actionLabel="View startups"
-                actionHref="/mentor/startups"
-                style={{ flex: '1 1 200px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Past decisions"
-                icon="deliverables"
-                value={counts.past}
-                hint="Completed, declined, or cancelled"
-                style={{ flex: '1 1 200px', minWidth: 0 }}
-              />
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Incoming requests"
+                  icon="requests"
+                  value={counts.incoming}
+                  hint={counts.incoming ? 'Awaiting your decision' : 'No pending requests'}
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Active mentorships"
+                  icon="team"
+                  value={counts.active}
+                  actionLabel="View startups"
+                  actionHref="/mentor/startups"
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Past decisions"
+                  icon="deliverables"
+                  value={counts.past}
+                  hint="Completed, declined, or cancelled"
+                />
+              </div>
             </div>
 
             {/* Filter & Search Bar */}

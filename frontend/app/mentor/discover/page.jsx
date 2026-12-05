@@ -79,7 +79,7 @@ function MentorDiscoverContent() {
 
   return (
     <AppShell role="mentor">
-      <div className="fm-stack">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
         <PageHeader
           breadcrumbs={[
             { label: 'Mentor workspace', href: '/mentor/dashboard' },

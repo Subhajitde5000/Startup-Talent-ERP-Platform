@@ -113,7 +113,7 @@ function MentorProfileContent() {
 
   return (
     <AppShell role="mentor">
-      <div className="fm-stack">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
         <PageHeader
           breadcrumbs={[
             { label: 'Mentor workspace', href: '/mentor/dashboard' },
@@ -252,34 +252,38 @@ function MentorProfileContent() {
 
             {/* KPI Stat Row */}
             <div className="fm-row">
-              <StatCard
-                label="Startups Advised"
-                icon="team"
-                value={impact?.startups_mentored ?? 0}
-                hint="Total mentored"
-                style={{ flex: '1 1 180px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Strategy Sessions"
-                icon="calendar"
-                value={impact?.sessions_delivered ?? profile.sessionsCompleted}
-                hint="Completed sessions"
-                style={{ flex: '1 1 180px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Active Startups"
-                icon="readiness"
-                value={impact?.active_startups ?? 0}
-                hint="Current engagements"
-                style={{ flex: '1 1 180px', minWidth: 0 }}
-              />
-              <StatCard
-                label="Founder Rating"
-                icon="hires"
-                value={profile.rating != null ? Number(profile.rating).toFixed(2) : undefined}
-                hint={`${reviewsData.total} Founder Review${reviewsData.total === 1 ? '' : 's'}`}
-                style={{ flex: '1 1 180px', minWidth: 0 }}
-              />
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Startups Advised"
+                  icon="team"
+                  value={impact?.startups_mentored ?? 0}
+                  hint="Total mentored"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Strategy Sessions"
+                  icon="calendar"
+                  value={impact?.sessions_delivered ?? profile.sessionsCompleted}
+                  hint="Completed sessions"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Active Startups"
+                  icon="readiness"
+                  value={impact?.active_startups ?? 0}
+                  hint="Current engagements"
+                />
+              </div>
+              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+                <StatCard
+                  label="Founder Rating"
+                  icon="hires"
+                  value={profile.rating != null ? Number(profile.rating).toFixed(2) : undefined}
+                  hint={`${reviewsData.total} Founder Review${reviewsData.total === 1 ? '' : 's'}`}
+                />
+              </div>
             </div>
 
             {/* Tab Navigation */}
@@ -441,7 +445,7 @@ function MentorProfileContent() {
 
             {/* Tab 4: Advised Startups & Reviews */}
             {activeTab === 'startups' && (
-              <div className="fm-stack">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
                 <Card variant="lg">
                   <h2 className="fm-section-title" style={{ marginBottom: 14 }}>
                     Startups Advised ({advisedStartups.length})
@@ -488,9 +492,15 @@ function MentorProfileContent() {
                     Founder Reviews ({reviewsData.total})
                   </h2>
                   {reviewsData.items.length > 0 ? (
-                    <div className="fm-list">
-                      {reviewsData.items.map((rev) => (
-                        <div key={rev.id} className="fm-list-row" style={{ padding: '14px 0', display: 'block' }}>
+                    <div style={{ display: 'flex', flexDirection: 'column' }}>
+                      {reviewsData.items.map((rev, idx) => (
+                        <div
+                          key={rev.id}
+                          style={{
+                            padding: '14px 0',
+                            borderBottom: idx < reviewsData.items.length - 1 ? '1px solid var(--fm-border)' : 'none',
+                          }}
+                        >
                           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
                             <div>
                               <strong style={{ fontSize: 14 }}>
@@ -527,28 +537,28 @@ function MentorProfileContent() {
                 <h2 className="fm-section-title" style={{ marginBottom: 14 }}>
                   Background &amp; Verification Details
                 </h2>
-                <div className="fm-list">
-                  <div className="fm-list-row" style={{ padding: '12px 0', fontSize: 13 }}>
+                <div style={{ display: 'flex', flexDirection: 'column' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--fm-border)', fontSize: 13 }}>
                     <span className="fm-muted">Organization / Prior Role</span>
                     <strong>{profile.organization || 'Not specified'}</strong>
                   </div>
-                  <div className="fm-list-row" style={{ padding: '12px 0', fontSize: 13 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--fm-border)', fontSize: 13 }}>
                     <span className="fm-muted">Operating Experience</span>
                     <strong>
                       {profile.yearsExperience != null ? `${profile.yearsExperience}+ years` : 'Not specified'}
                     </strong>
                   </div>
-                  <div className="fm-list-row" style={{ padding: '12px 0', fontSize: 13 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--fm-border)', fontSize: 13 }}>
                     <span className="fm-muted">Location</span>
                     <strong>{profile.location || 'Not specified'}</strong>
                   </div>
                   {profile.education && (
-                    <div className="fm-list-row" style={{ padding: '12px 0', fontSize: 13 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', borderBottom: '1px solid var(--fm-border)', fontSize: 13 }}>
                       <span className="fm-muted">Education</span>
                       <strong>{profile.education}</strong>
                     </div>
                   )}
-                  <div className="fm-list-row" style={{ padding: '12px 0', fontSize: 13 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 0', fontSize: 13 }}>
                     <span className="fm-muted">Verification Status</span>
                     <Badge variant={profile.verified ? 'green' : 'warn'}>
                       {profile.verified ? 'Verified Mentor' : 'Pending / Unverified'}

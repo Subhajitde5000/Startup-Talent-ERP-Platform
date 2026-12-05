@@ -2,12 +2,12 @@ import { AppShell, Card, Skeleton, SkeletonCircle, SkeletonText } from '@/compon
 
 export function MentorProfileEditSkeleton() {
   return (
-    <div aria-busy="true" className="fm-stack" style={{ maxWidth: 920, width: '100%', marginInline: 'auto' }}>
+    <div aria-busy="true" style={{ maxWidth: 920, width: '100%', marginInline: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
       <span className="fm-sr-only" role="status">
         Loading profile editor…
       </span>
 
-      <div className="fm-page-head">
+      <div className="fm-page-header">
         <div>
           <Skeleton width={180} height={14} />
           <div style={{ marginTop: 10 }}>

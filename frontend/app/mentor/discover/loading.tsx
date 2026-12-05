@@ -2,12 +2,12 @@ import { AppShell, Card, Skeleton, SkeletonCircle, SkeletonText } from '@/compon
 
 export function MentorDiscoverSkeleton() {
   return (
-    <div aria-busy="true" className="fm-stack">
+    <div aria-busy="true" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
       <span className="fm-sr-only" role="status">
         Loading discoverable startups…
       </span>
 
-      <div className="fm-page-head">
+      <div className="fm-page-header">
         <div>
           <Skeleton width={170} height={14} />
           <div style={{ marginTop: 10 }}>
