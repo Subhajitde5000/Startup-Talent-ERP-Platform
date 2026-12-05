@@ -301,13 +301,14 @@ function InvestorStartupProfileContent() {
                 variant="light"
                 onClick={toggleSave}
                 disabled={togglingSave}
+                loading={togglingSave}
                 style={{ color: 'var(--fm-green-deep)' }}
               >
-                <Icon name={saved ? 'done' : 'shortlist'} size={14} />
-                {saved ? 'Saved to shortlist' : 'Save to shortlist'}
+                {!togglingSave && <Icon name={saved ? 'done' : 'shortlist'} size={14} />}
+                {togglingSave ? 'Saving...' : saved ? 'Saved to shortlist' : 'Save to shortlist'}
               </Button>
               {introPending ? (
-                <Badge variant="green">
+                <Badge variant="soft" aria-live="polite">
                   <Icon name="done" size={12} />
                   Request sent
                 </Badge>
@@ -815,9 +816,24 @@ function InvestorStartupProfileContent() {
           open={introOpen}
           onOpenChange={setIntroOpen}
           title="Request an introduction"
-          subtitle={`Send a warm introduction request to ${startup.name}.`}
+          description={`Send a warm introduction request to ${startup.name}.`}
         >
           <form onSubmit={handleSendIntro} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: 12,
+                borderRadius: 'var(--fm-r-sm)',
+                background: 'var(--fm-green-soft)',
+                color: 'var(--fm-green-deep)',
+                fontSize: 13,
+              }}
+            >
+              <Icon name="info" size={16} />
+              <span>Share why you are interested and what you would like to discuss with the founders.</span>
+            </div>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
               Request type
               <select
@@ -858,8 +874,13 @@ function InvestorStartupProfileContent() {
               <Button type="button" variant="light" onClick={() => setIntroOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" variant="primary" disabled={submittingIntro || !introMessage.trim()}>
-                <Icon name="message" size={14} />
+              <Button
+                type="submit"
+                variant="primary"
+                loading={submittingIntro}
+                disabled={submittingIntro || !introMessage.trim()}
+              >
+                {!submittingIntro && <Icon name="message" size={14} />}
                 {submittingIntro ? 'Sending...' : 'Send request'}
               </Button>
             </div>
