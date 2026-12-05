@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { api, ApiError } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
@@ -189,69 +189,188 @@ function normalise(values) {
   return values.map((v) => 8 + ((v - lo) / (hi - lo)) * 84);
 }
 
-function LineChart({ points = [], unit = '', compare = false }) {
+function formatChartNum(metricKey, value, currency) {
+  if (!Number.isFinite(value)) return '—';
+  const meta = METRIC_META[metricKey];
+  if (meta?.money) return formatMoney(value, currency);
+  const body = Number.isInteger(value) ? value.toLocaleString('en-IN') : String(Number(value.toFixed(1)));
+  return `${body}${meta?.suffix || ''}`;
+}
+
+function LineChart({ points = [], metricKey = 'mrr', unit = '', compare = false, loading = false }) {
+  const [hoverIdx, setHoverIdx] = useState(null);
+  const gradId = useMemo(() => `fm-area-${metricKey}-${Math.random().toString(36).slice(2, 7)}`, [metricKey]);
   const width = 660;
-  const height = 200;
-  const pad = 28;
+  const height = 210;
+  const padL = 56;
+  const padR = 20;
+  const padT = 18;
+  const padB = 28;
   const series = [...points].reverse();
   const nums = series.map((p) => Number(p.value));
   const scaled = normalise(nums);
-  const step = series.length > 1 ? (width - pad * 2) / (series.length - 1) : 0;
-  const x = (i) => (series.length > 1 ? pad + i * step : width / 2);
-  const y = (v) => height - pad - (v * (height - pad * 2)) / 100;
+  const step = series.length > 1 ? (width - padL - padR) / (series.length - 1) : 0;
+  const x = (i) => (series.length > 1 ? padL + i * step : (padL + width - padR) / 2);
+  const y = (v) => height - padB - (v * (height - padT - padB)) / 100;
   const path = scaled.map((v, i) => `${i ? 'L' : 'M'} ${x(i)} ${y(v)}`).join(' ');
-  const path2 = scaled.map((v, i) => `${i ? 'L' : 'M'} ${x(i)} ${y(Math.max(8, v - 13))}`).join(' ');
+  const areaPath =
+    series.length > 1
+      ? `${path} L ${x(series.length - 1)} ${height - padB} L ${x(0)} ${height - padB} Z`
+      : '';
+
+  const lo = nums.length ? Math.min(...nums) : 0;
+  const hi = nums.length ? Math.max(...nums) : 0;
+  const avg = nums.length ? nums.reduce((a, b) => a + b, 0) / nums.length : 0;
+  const avgScaled = hi === lo ? 50 : 8 + ((avg - lo) / (hi - lo)) * 84;
+  const currency = series[series.length - 1]?.currency || null;
+
+  const activeIdx = hoverIdx !== null && series[hoverIdx] ? hoverIdx : series.length - 1;
+  const activePoint = series[activeIdx];
+  const prevPoint = activeIdx > 0 ? series[activeIdx - 1] : null;
+  const activeDeltaPct =
+    activePoint && prevPoint && Number(prevPoint.value) !== 0
+      ? ((Number(activePoint.value) - Number(prevPoint.value)) / Math.abs(Number(prevPoint.value))) * 100
+      : null;
+
+  const firstVal = nums[0];
+  const lastVal = nums[nums.length - 1];
+  const periodChangePct =
+    nums.length > 1 && firstVal !== 0 ? ((lastVal - firstVal) / Math.abs(firstVal)) * 100 : null;
+
   const ariaLabel = series.length
     ? `Line chart of ${series.length} reported period${series.length === 1 ? '' : 's'}, from ${periodLabel(
         series[0].period_end
       )} to ${periodLabel(series[series.length - 1].period_end)}`
     : 'No chart data';
 
+  if (loading) return <Skeleton width="100%" height={220} />;
+
   return (
     <div style={{ width: '100%', overflow: 'hidden' }}>
-      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={ariaLabel} style={{ width: '100%', height: 185 }}>
+      {series.length > 0 && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '8px 10px',
+            marginBottom: 8,
+            borderRadius: 'var(--fm-r-sm)',
+            background: 'var(--fm-bg)',
+            fontSize: 12,
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+            <span className="fm-muted">{periodLabel(activePoint.period_end)}:</span>
+            <strong>{formatChartNum(metricKey, Number(activePoint.value), activePoint.currency || currency)}</strong>
+            {unit && <span className="fm-muted">{unit}</span>}
+            {activeDeltaPct !== null && (
+              <Badge variant={activeDeltaPct >= 0 ? 'green' : 'warn'}>
+                {activeDeltaPct >= 0 ? '+' : ''}
+                {activeDeltaPct.toFixed(1)}% MoM
+              </Badge>
+            )}
+          </div>
+          <div className="fm-muted" style={{ display: 'flex', gap: 12, fontSize: 11 }}>
+            <span>Min {formatChartNum(metricKey, lo, currency)}</span>
+            <span>Avg {formatChartNum(metricKey, avg, currency)}</span>
+            <span>Max {formatChartNum(metricKey, hi, currency)}</span>
+          </div>
+        </div>
+      )}
+
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={ariaLabel}
+        style={{ width: '100%', height: 190 }}
+        onMouseLeave={() => setHoverIdx(null)}
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" x2="0" y1="0" y2="1">
+            <stop offset="0%" stopColor="var(--fm-green-deep)" stopOpacity="0.22" />
+            <stop offset="100%" stopColor="var(--fm-green-deep)" stopOpacity="0.01" />
+          </linearGradient>
+        </defs>
         <title>Reported trend</title>
-        {[0, 1, 2, 3].map((i) => (
-          <line
-            key={i}
-            x1={pad}
-            x2={width - pad}
-            y1={pad + (i * (height - pad * 2)) / 3}
-            y2={pad + (i * (height - pad * 2)) / 3}
-            stroke="var(--fm-border)"
-            strokeDasharray="3 4"
-          />
-        ))}
+        {[
+          { pct: 0, label: formatChartNum(metricKey, lo, currency) },
+          { pct: 50, label: formatChartNum(metricKey, (lo + hi) / 2, currency) },
+          { pct: 100, label: formatChartNum(metricKey, hi, currency) },
+        ].map((tick, i) => {
+          const yPos = y(tick.pct);
+          return (
+            <g key={i}>
+              <line
+                x1={padL}
+                x2={width - padR}
+                y1={yPos}
+                y2={yPos}
+                stroke="var(--fm-border)"
+                strokeDasharray="3 4"
+              />
+              {series.length > 0 && (
+                <text x={padL - 8} y={yPos + 3} textAnchor="end" fontSize="10" fill="var(--fm-muted)">
+                  {tick.label}
+                </text>
+              )}
+            </g>
+          );
+        })}
         {compare && series.length > 1 && (
-          <path d={path2} fill="none" stroke="var(--fm-faint)" strokeWidth="2" strokeDasharray="5 5" />
+          <line
+            x1={padL}
+            x2={width - padR}
+            y1={y(avgScaled)}
+            y2={y(avgScaled)}
+            stroke="var(--fm-gold)"
+            strokeWidth="1.5"
+            strokeDasharray="5 4"
+          />
         )}
+        {series.length > 1 && <path d={areaPath} fill={`url(#${gradId})`} />}
         {series.length > 1 && (
           <path
             d={path}
             fill="none"
             stroke="var(--fm-green-deep)"
-            strokeWidth="3"
+            strokeWidth="2.8"
             strokeLinecap="round"
             strokeLinejoin="round"
           />
         )}
-        {scaled.map((v, i) => (
-          <circle
-            key={i}
-            cx={x(i)}
-            cy={y(v)}
-            r={i === scaled.length - 1 ? 5 : 2.5}
-            fill={i === scaled.length - 1 ? 'var(--fm-gold)' : 'var(--fm-green-deep)'}
-          />
-        ))}
+        {scaled.map((v, i) => {
+          const isActive = i === activeIdx;
+          return (
+            <g
+              key={i}
+              style={{ cursor: 'pointer' }}
+              onMouseEnter={() => setHoverIdx(i)}
+              onFocus={() => setHoverIdx(i)}
+            >
+              <circle cx={x(i)} cy={y(v)} r={12} fill="transparent" />
+              <circle
+                cx={x(i)}
+                cy={y(v)}
+                r={isActive ? 5.5 : 3}
+                fill={isActive ? 'var(--fm-gold)' : 'var(--fm-green-deep)'}
+                stroke={isActive ? 'var(--fm-surface)' : 'none'}
+                strokeWidth="2"
+              />
+            </g>
+          );
+        })}
         {series.map((p, i) => (
           <text
             key={`${p.period_end}-${i}`}
             x={x(i)}
-            y={height - 5}
+            y={height - 6}
             textAnchor="middle"
             fontSize="10"
-            fill="var(--fm-muted)"
+            fontWeight={i === activeIdx ? 700 : 400}
+            fill={i === activeIdx ? 'var(--fm-ink)' : 'var(--fm-muted)'}
           >
             {shortMonth(p.period_end)}
           </text>
@@ -263,26 +382,42 @@ function LineChart({ points = [], unit = '', compare = false }) {
         )}
       </svg>
       {series.length > 0 && (
-        <p className="fm-muted" style={{ fontSize: 11, margin: '4px 0 0' }}>
-          {formatMetricValue({ metric_key: 'mrr', value: series[series.length - 1].value, currency: null }).replace(/^₹/, '')}
-          {unit ? ` ${unit}` : ''} in {periodLabel(series[series.length - 1].period_end)}
-        </p>
+        <div className="fm-muted" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, fontSize: 11, marginTop: 4 }}>
+          <span>
+            {series.length} period{series.length === 1 ? '' : 's'}
+            {compare && series.length > 1 ? ' · Dashed line = period average' : ''}
+          </span>
+          {periodChangePct !== null && (
+            <span>
+              Overall change: {periodChangePct >= 0 ? '+' : ''}
+              {periodChangePct.toFixed(1)}%
+            </span>
+          )}
+        </div>
       )}
     </div>
   );
 }
 
 function Bars({ revenue, burn, loading = false }) {
+  const [hoverMonth, setHoverMonth] = useState(null);
   const rev = revenue || [];
   const brn = burn || [];
   const months = [...new Set([...rev, ...brn].map((p) => p.period_end))].sort();
   const revBy = Object.fromEntries(rev.map((p) => [p.period_end, Number(p.value)]));
   const brnBy = Object.fromEntries(brn.map((p) => [p.period_end, Number(p.value)]));
+  const currency = rev[0]?.currency || brn[0]?.currency || 'INR';
   const all = months.flatMap((m) => [revBy[m], brnBy[m]]).filter((v) => Number.isFinite(v));
   const peak = all.length ? Math.max(...all.map(Math.abs)) : 0;
   const pct = (v) => (Number.isFinite(v) && peak > 0 ? Math.max(4, (Math.abs(v) / peak) * 100) : 0);
 
-  if (loading) return <Skeleton width="100%" height={185} />;
+  const activeMonth = hoverMonth && months.includes(hoverMonth) ? hoverMonth : months[months.length - 1];
+  const activeRev = activeMonth ? revBy[activeMonth] : undefined;
+  const activeBrn = activeMonth ? brnBy[activeMonth] : undefined;
+  const activeNet =
+    Number.isFinite(activeRev) && Number.isFinite(activeBrn) ? activeRev - activeBrn : null;
+
+  if (loading) return <Skeleton width="100%" height={200} />;
   if (months.length === 0) {
     return (
       <div
@@ -304,48 +439,155 @@ function Bars({ revenue, burn, loading = false }) {
     );
   }
   return (
-    <div
-      style={{
-        height: 185,
-        display: 'flex',
-        alignItems: 'flex-end',
-        justifyContent: 'space-around',
-        gap: 10,
-        borderBottom: '1px solid var(--fm-border)',
-        padding: '12px 8px 0',
-      }}
-    >
-      {months.map((m) => (
-        <div key={m} style={{ flex: 1, height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'flex-end', gap: 6 }}>
-          <div style={{ height: 145, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 4 }}>
-            {Number.isFinite(revBy[m]) && (
-              <div
-                title={`Revenue ${revBy[m]}`}
-                style={{
-                  width: 18,
-                  maxWidth: '38%',
-                  borderRadius: '6px 6px 0 0',
-                  background: 'var(--fm-green-deep)',
-                  height: `${pct(revBy[m])}%`,
-                }}
-              />
-            )}
-            {Number.isFinite(brnBy[m]) && (
-              <div
-                title={`Burn ${brnBy[m]}`}
-                style={{
-                  width: 18,
-                  maxWidth: '38%',
-                  borderRadius: '6px 6px 0 0',
-                  background: 'var(--fm-faint)',
-                  height: `${pct(brnBy[m])}%`,
-                }}
-              />
+    <div>
+      {activeMonth && (
+        <div
+          style={{
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+            padding: '8px 10px',
+            marginBottom: 8,
+            borderRadius: 'var(--fm-r-sm)',
+            background: 'var(--fm-bg)',
+            fontSize: 12,
+          }}
+        >
+          <span className="fm-muted">{periodLabel(activeMonth)}</span>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12 }}>
+            <span>
+              Rev: <strong>{Number.isFinite(activeRev) ? formatMoney(activeRev, currency) : '—'}</strong>
+            </span>
+            <span>
+              Burn: <strong>{Number.isFinite(activeBrn) ? formatMoney(activeBrn, currency) : '—'}</strong>
+            </span>
+            {activeNet !== null && (
+              <Badge variant={activeNet >= 0 ? 'green' : 'warn'}>
+                {activeNet >= 0 ? `Surplus ${formatMoney(activeNet, currency)}` : `Net burn ${formatMoney(Math.abs(activeNet), currency)}`}
+              </Badge>
             )}
           </div>
-          <span className="fm-muted" style={{ fontSize: 11 }}>{shortMonth(m)}</span>
         </div>
-      ))}
+      )}
+      <div
+        style={{
+          height: 175,
+          display: 'flex',
+          alignItems: 'flex-end',
+          justifyContent: 'space-around',
+          gap: 10,
+          borderBottom: '1px solid var(--fm-border)',
+          padding: '12px 8px 0',
+        }}
+        onMouseLeave={() => setHoverMonth(null)}
+      >
+        {months.map((m) => {
+          const isActive = m === activeMonth;
+          return (
+            <div
+              key={m}
+              onMouseEnter={() => setHoverMonth(m)}
+              style={{
+                flex: 1,
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 6,
+                cursor: 'pointer',
+              }}
+            >
+              <div style={{ height: 135, width: '100%', display: 'flex', alignItems: 'flex-end', justifyContent: 'center', gap: 4 }}>
+                {Number.isFinite(revBy[m]) && (
+                  <div
+                    title={`Revenue ${formatMoney(revBy[m], currency)}`}
+                    style={{
+                      width: 18,
+                      maxWidth: '40%',
+                      borderRadius: '6px 6px 0 0',
+                      background: 'var(--fm-green-deep)',
+                      opacity: isActive ? 1 : 0.78,
+                      height: `${pct(revBy[m])}%`,
+                      transition: 'opacity 120ms ease',
+                    }}
+                  />
+                )}
+                {Number.isFinite(brnBy[m]) && (
+                  <div
+                    title={`Burn ${formatMoney(brnBy[m], currency)}`}
+                    style={{
+                      width: 18,
+                      maxWidth: '40%',
+                      borderRadius: '6px 6px 0 0',
+                      background: 'var(--fm-gold)',
+                      opacity: isActive ? 1 : 0.78,
+                      height: `${pct(brnBy[m])}%`,
+                      transition: 'opacity 120ms ease',
+                    }}
+                  />
+                )}
+              </div>
+              <span
+                className="fm-muted"
+                style={{
+                  fontSize: 11,
+                  fontWeight: isActive ? 700 : 400,
+                  color: isActive ? 'var(--fm-ink)' : undefined,
+                }}
+              >
+                {shortMonth(m)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function MarketScaleChart({ entries = [] }) {
+  const byMetric = Object.fromEntries(entries.map((e) => [e.metric, e]));
+  const tam = Number(byMetric.tam?.value || 0);
+  const sam = Number(byMetric.sam?.value || 0);
+  const som = Number(byMetric.som?.value || 0);
+  if (!tam && !sam && !som) return null;
+
+  const samPct = tam > 0 && sam > 0 ? Math.min(100, (sam / tam) * 100) : null;
+  const somPct = sam > 0 && som > 0 ? Math.min(100, (som / sam) * 100) : null;
+
+  return (
+    <div
+      style={{
+        display: 'flex',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        gap: 16,
+        padding: 12,
+        marginBottom: 14,
+        borderRadius: 'var(--fm-r-sm)',
+        background: 'var(--fm-bg)',
+      }}
+    >
+      <svg width="110" height="110" viewBox="0 0 110 110" role="img" aria-label="TAM SAM SOM concentric scale">
+        <circle cx="55" cy="55" r="50" fill="var(--fm-green-deep)" fillOpacity="0.14" stroke="var(--fm-green-deep)" strokeWidth="1.5" />
+        <circle cx="55" cy="64" r="34" fill="var(--fm-green-deep)" fillOpacity="0.28" stroke="var(--fm-green-deep)" strokeWidth="1.5" />
+        <circle cx="55" cy="74" r="18" fill="var(--fm-gold)" fillOpacity="0.85" />
+        <text x="55" y="22" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--fm-ink)">TAM</text>
+        <text x="55" y="45" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--fm-ink)">SAM</text>
+        <text x="55" y="77" textAnchor="middle" fontSize="9" fontWeight="700" fill="var(--fm-ink)">SOM</text>
+      </svg>
+      <div style={{ flex: 1, minWidth: 160, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 12 }}>
+        <div style={{ fontWeight: 600 }}>Addressable funnel ratios</div>
+        <div className="fm-muted">
+          SAM / TAM: <strong style={{ color: 'var(--fm-ink)' }}>{samPct !== null ? `${samPct.toFixed(1)}%` : '—'}</strong>
+        </div>
+        <div className="fm-muted">
+          SOM / SAM: <strong style={{ color: 'var(--fm-ink)' }}>{somPct !== null ? `${somPct.toFixed(1)}%` : '—'}</strong>
+        </div>
+      </div>
     </div>
   );
 }
@@ -373,6 +615,7 @@ function AnalyticsContent() {
   const { toast } = useToast();
 
   const [tab, setTab] = useState('Overview');
+  const [chartMetric, setChartMetric] = useState('mrr');
   const [range, setRange] = useState('Last 30 days');
   const [compare, setCompare] = useState('Previous period');
   const [drawer, setDrawer] = useState('');
@@ -1128,6 +1371,57 @@ function AnalyticsContent() {
             <div style={{ flex: '1.5 1 520px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
               {tab === 'Overview' && (
                 <>
+                  <Card variant="lg">
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginBottom: 12 }}>
+                      <div>
+                        <h2 className="fm-section-title">Metric trend analysis</h2>
+                        <p className="fm-muted" style={{ fontSize: 12, margin: '4px 0 0' }}>
+                          Hover points to inspect month-over-month movement for any reported metric.
+                        </p>
+                      </div>
+                      <Button variant="sm" onClick={() => setDrawer(METRIC_META[chartMetric].label)}>
+                        View table
+                      </Button>
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 12 }}>
+                      {[
+                        ['mrr', 'MRR'],
+                        ['burn', 'Burn'],
+                        ['customers', 'Customers'],
+                        ['active_users', 'Active users'],
+                        ['growth_mom', 'MoM growth'],
+                        ['headcount', 'Headcount'],
+                      ].map(([key, label]) => {
+                        const active = chartMetric === key;
+                        return (
+                          <button
+                            key={key}
+                            type="button"
+                            onClick={() => setChartMetric(key)}
+                            style={{
+                              padding: '5px 12px',
+                              borderRadius: 999,
+                              border: active ? '1px solid var(--fm-green-deep)' : '1px solid var(--fm-border)',
+                              background: active ? 'var(--fm-green-deep)' : 'var(--fm-surface)',
+                              color: active ? '#fff' : 'var(--fm-ink)',
+                              fontSize: 12,
+                              fontWeight: 600,
+                              cursor: 'pointer',
+                            }}
+                          >
+                            {label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                    <LineChart
+                      points={history[chartMetric] || []}
+                      metricKey={chartMetric}
+                      compare={compare !== 'Target'}
+                      loading={historyLoading}
+                    />
+                  </Card>
+
                   <div className="fm-row">
                     <Card variant="lg" style={{ flex: '1 1 280px', minWidth: 0 }}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
@@ -1138,8 +1432,14 @@ function AnalyticsContent() {
                       </div>
                       <Bars revenue={history.mrr || []} burn={history.burn || []} loading={historyLoading} />
                       <div className="fm-muted" style={{ display: 'flex', gap: 16, fontSize: 11, marginTop: 10 }}>
-                        <span>● Revenue (MRR)</span>
-                        <span>● Burn</span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--fm-green-deep)' }} />
+                          Revenue (MRR)
+                        </span>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                          <span style={{ width: 8, height: 8, borderRadius: '50%', background: 'var(--fm-gold)' }} />
+                          Burn
+                        </span>
                       </div>
                       <p className="fm-muted" style={{ fontSize: 11, margin: '8px 0 0' }}>
                         Only months reported by your team. Nothing is estimated.
@@ -1217,6 +1517,30 @@ function AnalyticsContent() {
                       })}
                     </div>
                   </Card>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: 16 }}>
+                    {[
+                      ['customers', 'Customers curve'],
+                      ['active_users', 'Active users curve'],
+                      ['growth_mom', 'MoM growth curve'],
+                      ['headcount', 'Team headcount curve'],
+                    ].map(([key, title]) => (
+                      <Card key={key} variant="lg">
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
+                          <h3 className="fm-section-title" style={{ fontSize: 15 }}>{title}</h3>
+                          <Button variant="sm" onClick={() => setDrawer(METRIC_META[key].label)}>
+                            Table
+                          </Button>
+                        </div>
+                        <LineChart
+                          points={history[key] || []}
+                          metricKey={key}
+                          compare={compare !== 'Target'}
+                          loading={historyLoading}
+                        />
+                      </Card>
+                    ))}
+                  </div>
 
                   <div className="fm-row">
                     <Card variant="lg" style={{ flex: '1 1 240px', minWidth: 0 }}>
@@ -1323,7 +1647,7 @@ function AnalyticsContent() {
                           ? `${formatBizValue('customers', bizKpis.customers)} customers reported for ${periodLabel(bizKpis.customers.period_end)}.`
                           : 'No customer count reported yet.'}
                       </p>
-                      <LineChart points={history.customers || []} />
+                      <LineChart points={history.customers || []} metricKey="customers" />
                       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 8, marginTop: 12, textAlign: 'center' }}>
                         {[
                           ['Churn rate', bizKpis.churn_rate, 'churn_rate'],
@@ -1467,24 +1791,27 @@ function AnalyticsContent() {
                           No market size entered for {scenario.toLowerCase()}. {canEdit ? 'Add TAM, SAM and SOM to see the ladder.' : ''}
                         </EmptyNote>
                       ) : (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                          {marketSizes.map((entryItem) => {
-                            const top = Math.max(...marketSizes.map((e) => Number(e.value)));
-                            const width = top > 0 ? Math.round((Number(entryItem.value) / top) * 100) : 0;
-                            return (
-                              <div key={entryItem.id}>
-                                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
-                                  <strong>{MARKET_METRIC_LABEL[entryItem.metric]}</strong>
-                                  <span>{formatMarketValue(entryItem)}</span>
+                        <>
+                          <MarketScaleChart entries={marketSizes} />
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                            {marketSizes.map((entryItem) => {
+                              const top = Math.max(...marketSizes.map((e) => Number(e.value)));
+                              const width = top > 0 ? Math.round((Number(entryItem.value) / top) * 100) : 0;
+                              return (
+                                <div key={entryItem.id}>
+                                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 4 }}>
+                                    <strong>{MARKET_METRIC_LABEL[entryItem.metric]}</strong>
+                                    <span>{formatMarketValue(entryItem)}</span>
+                                  </div>
+                                  <ProgressBar value={width} label={MARKET_METRIC_LABEL[entryItem.metric]} />
+                                  <div className="fm-muted" style={{ fontSize: 11, marginTop: 4 }}>
+                                    {entryItem.estimate_year} estimate · {CONFIDENCE_LABEL[entryItem.confidence]} · {SOURCE_TYPE_LABEL[entryItem.source_type]}
+                                  </div>
                                 </div>
-                                <ProgressBar value={width} label={MARKET_METRIC_LABEL[entryItem.metric]} />
-                                <div className="fm-muted" style={{ fontSize: 11, marginTop: 4 }}>
-                                  {entryItem.estimate_year} estimate · {CONFIDENCE_LABEL[entryItem.confidence]} · {SOURCE_TYPE_LABEL[entryItem.source_type]}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </div>
+                              );
+                            })}
+                          </div>
+                        </>
                       )}
 
                       <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
@@ -1678,7 +2005,7 @@ function AnalyticsContent() {
               <Card>
                 <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>Trend detail</div>
                 {drawerKey && (history[drawerKey] || []).length > 0 ? (
-                  <LineChart points={history[drawerKey]} compare={compare !== 'Target'} />
+                  <LineChart points={history[drawerKey]} metricKey={drawerKey} compare={compare !== 'Target'} />
                 ) : (
                   <EmptyNote>
                     {drawerKey
