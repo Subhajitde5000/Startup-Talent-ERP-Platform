@@ -440,9 +440,9 @@ function MentorProfileEditContent() {
                     Configure recurring days and time windows (e.g. Mon–Fri 10:00–17:00 IST) for startup session bookings.
                   </div>
                 </div>
-                <Link href="/mentor/profile?tab=availability" className="fm-btn fm-btn--dark">
+                <Link href="/mentor/profile?tab=availability" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                   <span>Manage Availability Slots</span>
-                  <Icon name="next" size={16} />
+                  <Icon name="calendar" size={16} />
                 </Link>
               </div>
             </Card>

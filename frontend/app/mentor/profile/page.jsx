@@ -135,7 +135,7 @@ function MentorProfileContent() {
                 <Icon name="integrations" size={16} />
                 <span>Share Profile</span>
               </Button>
-              <Link href="/mentor/profile/edit" className="fm-btn fm-btn--dark">
+              <Link href="/mentor/profile/edit" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
                 <Icon name="edit" size={16} />
                 <span>Edit Profile</span>
               </Link>
