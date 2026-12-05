@@ -1,36 +1,32 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-  Check,
-  CheckCircle2,
-  Clock,
-  Target,
-  ArrowRight,
-  ShieldCheck,
-} from 'lucide-react';
-import MentorPageShell from '../../../mentor-page-shell';
-import { Card } from '../../../mentor-data';
+  AppShell,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  ProgressBar,
+  ProgressRing,
+  ToastProvider,
+} from '@/components/ui/index';
 import { api, ApiError } from '@/lib/api/client';
-import { LoadingBlock, ErrorBlock } from '@/components/async-state';
+import { StartupReadinessSkeleton } from './loading';
 
-export default function StartupReadinessPage() {
+function StartupReadinessContent() {
   const params = useParams();
   const mentorshipId = params?.mentorshipId;
 
-  const [toast, setToast] = useState('');
   const [mentorship, setMentorship] = useState(null);
   const [readiness, setReadiness] = useState(null);
   const [phase, setPhase] = useState('loading'); // loading|ready|error|notfound
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-
-  const notify = (s) => {
-    setToast(s);
-    setTimeout(() => setToast(''), 2700);
-  };
 
   useEffect(() => {
     if (!mentorshipId) {
@@ -68,187 +64,206 @@ export default function StartupReadinessPage() {
       }
     })();
 
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [mentorshipId, reload]);
 
   const startup = mentorship?.startup;
   const startupName = startup?.display_name || 'Startup';
   const signedCount = readiness?.summary?.criteria_signed_off || 0;
   const totalCount = readiness?.summary?.criteria_total || 6;
-  const scorePct = readiness?.summary?.readiness_pct || Math.round((signedCount / totalCount) * 100);
+  const scorePct =
+    readiness?.summary?.readiness_pct ?? Math.round((signedCount / totalCount) * 100);
 
   return (
-    <MentorPageShell
-      active="My startups"
-      backHref={mentorshipId ? `/mentor/startups/${mentorshipId}` : '/mentor/startups'}
-      backLabel={`← ${startupName} Workspace`}
-      toast={toast}
-      notify={notify}
-    >
-      {phase === 'loading' && (
-        <LoadingBlock label="Loading readiness review..." rows={3} />
-      )}
-
-      {phase === 'notfound' && (
-        <Card title="Readiness board not found">
-          <p className="text-xs text-[#4A5568]">
-            This mentorship engagement does not exist or you do not have permission to view it.
-          </p>
-          <Link href="/mentor/startups" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A7A45]">
-            <ArrowRight className="rotate-180" size={13} /> Back to my startups
-          </Link>
-        </Card>
-      )}
-
-      {phase === 'error' && (
-        <ErrorBlock message={error || 'Could not load readiness board.'} onRetry={() => setReload(n => n + 1)} />
-      )}
-
-      {phase === 'ready' && mentorship && (
-        <>
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-sm text-[#4A5568]">
-                Mentor workspace <span className="mx-2 text-[#B8955A]">·</span> Sessions & sign-off
-              </p>
-              <h1 className="serif mt-1 text-[30px] font-semibold text-[#0F1B2D]">
-                Readiness sign-off
-              </h1>
-              <p className="mt-1 text-sm text-[#4A5568]">
-                Review evidence and track milestone decisions for {startupName}.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              <Link
-                href={`/mentor/startups/${mentorship.id}`}
-                className="inline-flex min-h-10 items-center rounded-lg border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-              >
+    <AppShell role="mentor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'My startups', href: '/mentor/startups' },
+            { label: startupName, href: mentorshipId ? `/mentor/startups/${mentorshipId}` : '/mentor/startups' },
+            { label: 'Readiness sign-off' },
+          ]}
+          title="Readiness sign-off"
+          subtitle={`Review evidence and track milestone decisions for ${startupName}.`}
+          actions={
+            mentorship ? (
+              <Link href={`/mentor/startups/${mentorship.id}`} className="fm-btn fm-btn--ghost">
                 Workspace
               </Link>
-            </div>
-          </div>
+            ) : undefined
+          }
+        />
 
-          <div className="mb-5 grid gap-5 lg:grid-cols-3">
-            <Card title="Readiness score">
-              <div className="flex items-center gap-4">
-                <div
-                  className="grid h-24 w-24 place-items-center rounded-full"
-                  style={{
-                    background: `conic-gradient(#B8955A 0deg ${Math.round((scorePct / 100) * 360)}deg,#E5E1D8 ${Math.round((scorePct / 100) * 360)}deg 360deg)`,
-                  }}
-                >
-                  <div className="grid h-[72px] w-[72px] place-items-center rounded-full bg-white">
-                    <b className="serif text-3xl text-[#0F1B2D]">{scorePct}</b>
+        {phase === 'loading' && <StartupReadinessSkeleton />}
+
+        {phase === 'notfound' && (
+          <Card variant="lg">
+            <EmptyState
+              icon="readiness"
+              title="Readiness board not found"
+              description="This mentorship engagement does not exist or you do not have permission to view it."
+              action={
+                <Link href="/mentor/startups" className="fm-btn fm-btn--primary">
+                  Back to my startups
+                </Link>
+              }
+            />
+          </Card>
+        )}
+
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{error || 'Could not load readiness board.'}</span>
+              </div>
+              <Button variant="sm" onClick={() => setReload((n) => n + 1)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {phase === 'ready' && mentorship && (
+          <>
+            {/* Hero Row (1 : 2): Readiness Score + Sign-off Progress */}
+            <div className="fm-row">
+              <Card variant="hero" style={{ flex: '1 1 280px', minWidth: 0 }}>
+                <div className="fm-eyebrow" style={{ color: 'var(--fm-gold)', marginBottom: 12 }}>
+                  Readiness score
+                </div>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+                  <ProgressRing value={scorePct} size={108} strokeWidth={10} />
+                  <div>
+                    <div style={{ fontSize: 12, color: 'rgba(246, 241, 231, 0.78)' }}>out of 100</div>
+                    <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--fm-cream)', marginTop: 4 }}>
+                      {signedCount} of {totalCount} signed off
+                    </div>
+                    <div style={{ marginTop: 10 }}>
+                      <Badge variant={readiness?.summary?.is_ready ? 'green' : 'warn'}>
+                        {readiness?.summary?.is_ready ? 'Investment Ready' : 'Badge not yet earned'}
+                      </Badge>
+                    </div>
                   </div>
                 </div>
-                <div>
-                  <p className="text-xs text-[#4A5568]">out of 100</p>
-                  <p className="mt-2 text-xs font-semibold text-[#0F1B2D]">
-                    {signedCount} of {totalCount} signed off
-                  </p>
-                  {readiness?.summary?.is_ready ? (
-                    <span className="mt-2 inline-flex items-center gap-1 rounded-full bg-[#E7F3EC] px-2.5 py-1 text-xs font-semibold text-[#286749]">
-                      <ShieldCheck size={12} /> Investment Ready
-                    </span>
-                  ) : (
-                    <span className="mt-2 inline-block rounded-full bg-[#FFF3D6] px-2 py-1 text-xs font-medium text-[#8A5700]">
-                      Badge not yet earned
-                    </span>
-                  )}
-                </div>
-              </div>
-            </Card>
+              </Card>
 
-            <div className="lg:col-span-2">
-              <Card title="Sign-off progress">
-                <div className="mb-2 flex justify-between text-xs font-medium">
-                  <span className="text-[#0F1B2D]">{signedCount} of {totalCount} items signed off</span>
-                  <b className="text-[#0F1B2D]">{scorePct}%</b>
+              <Card variant="lg" style={{ flex: '2 1 360px', minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+                <div>
+                  <h2 className="fm-section-title">Sign-off progress</h2>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', fontSize: 13, marginTop: 14, marginBottom: 8 }}>
+                    <span>{signedCount} of {totalCount} items signed off</span>
+                    <strong>{scorePct}%</strong>
+                  </div>
+                  <ProgressBar value={scorePct} label="Sign-off progress" />
                 </div>
-                <div className="h-2 rounded-full bg-[#E5E1D8]">
-                  <div
-                    className="h-full rounded-full bg-[#B8955A] transition-all"
-                    style={{ width: `${scorePct}%` }}
-                  />
-                </div>
-                <p className="mt-4 text-xs text-[#4A5568]">
-                  Sign off criteria as your mentee completes deliverables and provides reviewed evidence. Decisions update the startup's investment readiness status.
+                <p className="fm-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+                  Sign off criteria as your mentee completes deliverables and provides reviewed evidence. Decisions update the startup&apos;s investment readiness status.
                 </p>
               </Card>
             </div>
-          </div>
 
-          <div className="grid items-start gap-5 xl:grid-cols-3">
-            <div className="space-y-3 xl:col-span-2">
-              {readiness?.items && readiness.items.length > 0 ? (
-                readiness.items.map((item) => {
-                  const isSigned = item.status === 'signed_off';
-                  return (
-                    <article key={item.id} className="rounded-xl border border-[#E5E1D8] bg-white p-4 sm:p-5">
-                      <div className="flex flex-wrap items-start gap-3">
-                        <span
-                          className={`grid h-8 w-8 place-items-center rounded-full ${
-                            isSigned
-                              ? 'bg-[#E7F3EC] text-[#286749]'
-                              : item.status === 'submitted'
-                              ? 'bg-[#FFF3D6] text-[#8A5700]'
-                              : 'bg-[#F3F4F6] text-[#4A5568]'
-                          }`}
-                        >
-                          {isSigned ? (
-                            <Check size={16} />
-                          ) : item.status === 'submitted' ? (
-                            <Clock size={15} />
-                          ) : (
-                            <Target size={15} />
-                          )}
-                        </span>
-                        <div className="min-w-[180px] flex-1">
-                          <h2 className="text-sm font-semibold text-[#0F1B2D]">{item.title}</h2>
-                          <p className="mt-1 text-xs leading-5 text-[#4A5568]">
-                            {item.description || 'Verified evidence demonstrating startup readiness.'}
-                          </p>
-                          <div className="mt-2 flex flex-wrap items-center gap-3 text-xs text-[#4A5568]">
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                isSigned
-                                  ? 'bg-[#E7F3EC] text-[#286749]'
-                                  : item.status === 'submitted'
-                                  ? 'bg-[#FFF3D6] text-[#8A5700]'
-                                  : 'bg-[#F3F4F6]'
-                              }`}
-                            >
-                              {item.status.replace('_', ' ')}
-                            </span>
+            {/* Content Row (1.5 : 1) */}
+            <div className="fm-row">
+              <div style={{ flex: '1.5 1 400px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 12 }}>
+                {readiness?.items && readiness.items.length > 0 ? (
+                  readiness.items.map((item) => {
+                    const isSigned = item.status === 'signed_off';
+                    const isSubmitted = item.status === 'submitted';
+                    return (
+                      <Card key={item.id || item.criterion_id}>
+                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 12 }}>
+                          <span
+                            style={{
+                              width: 34,
+                              height: 34,
+                              borderRadius: '50%',
+                              display: 'grid',
+                              placeItems: 'center',
+                              flexShrink: 0,
+                              background: isSigned
+                                ? 'var(--fm-green-soft)'
+                                : isSubmitted
+                                  ? 'var(--fm-amber-bg)'
+                                  : 'var(--fm-bg)',
+                              color: isSigned
+                                ? 'var(--fm-green)'
+                                : isSubmitted
+                                  ? 'var(--fm-amber-ink)'
+                                  : 'var(--fm-muted)',
+                            }}
+                            aria-hidden="true"
+                          >
+                            <Icon name={isSigned ? 'done' : isSubmitted ? 'runway' : 'stageToolkit'} size={16} />
+                          </span>
+
+                          <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                              <h3 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: 'var(--fm-ink)' }}>
+                                {item.title}
+                              </h3>
+                              <Badge variant={isSigned ? 'green' : isSubmitted ? 'warn' : 'neutral'}>
+                                {item.status.replace('_', ' ')}
+                              </Badge>
+                            </div>
+                            <p className="fm-muted" style={{ margin: '6px 0 0', fontSize: 13, lineHeight: 1.5 }}>
+                              {item.description || 'Verified evidence demonstrating startup readiness.'}
+                            </p>
                           </div>
                         </div>
-                      </div>
-                    </article>
-                  );
-                })
-              ) : (
-                <div className="rounded-xl border border-[#E5E1D8] bg-white p-8 text-center text-xs text-[#4A5568]">
-                  No readiness criteria configured yet for {startupName}.
-                </div>
-              )}
-            </div>
+                      </Card>
+                    );
+                  })
+                ) : (
+                  <Card variant="lg">
+                    <EmptyState
+                      icon="readiness"
+                      title="No readiness criteria configured yet"
+                      description={`Readiness criteria for ${startupName} will appear here once configured.`}
+                      action={
+                        <Link href={`/mentor/startups/${mentorship.id}`} className="fm-btn fm-btn--primary">
+                          Open full workspace
+                        </Link>
+                      }
+                    />
+                  </Card>
+                )}
+              </div>
 
-            <aside className="space-y-5">
-              <Card title="Startup details">
-                <b className="text-sm text-[#0F1B2D]">{startupName}</b>
-                <p className="mt-1 text-xs text-[#4A5568]">
-                  {startup?.stage ? (startup.stage) : 'Stage not specified'}
-                </p>
-                <div className="mt-3 border-t border-[#E5E1D8] pt-3 text-xs text-[#4A5568]">
-                  <Link href={`/mentor/startups/${mentorship.id}`} className="font-semibold text-[#9A7A45]">
-                    Open full workspace →
-                  </Link>
-                </div>
-              </Card>
-            </aside>
-          </div>
-        </>
-      )}
-    </MentorPageShell>
+              <aside style={{ flex: '1 1 250px', minWidth: 0 }}>
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ fontSize: 16 }}>Startup details</h2>
+                  <div style={{ marginTop: 10 }}>
+                    <strong style={{ fontSize: 15 }}>{startupName}</strong>
+                    <div className="fm-muted" style={{ fontSize: 13, marginTop: 4 }}>
+                      {startup?.stage ? startup.stage : 'Stage not specified'}
+                    </div>
+                  </div>
+                  <div style={{ marginTop: 14, borderTop: '1px solid var(--fm-border)', paddingTop: 12 }}>
+                    <Link href={`/mentor/startups/${mentorship.id}`} className="fm-link" style={{ fontSize: 13 }}>
+                      Open full workspace
+                    </Link>
+                  </div>
+                </Card>
+              </aside>
+            </div>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function StartupReadinessPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<StartupReadinessSkeleton />}>
+        <StartupReadinessContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
