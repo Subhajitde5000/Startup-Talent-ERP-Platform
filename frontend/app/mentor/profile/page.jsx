@@ -34,7 +34,7 @@ const TAB_OPTIONS = [
 
 function MentorProfileContent() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const [activeTab, setActiveTab] = useState('overview');
   const [loadStatus, setLoadStatus] = useState('loading');
   const [loadError, setLoadError] = useState('');
@@ -139,6 +139,10 @@ function MentorProfileContent() {
                 <Icon name="edit" size={16} />
                 <span>Edit Profile</span>
               </Link>
+              <Button variant="ghost" onClick={logout} style={{ color: '#B42318' }}>
+                <Icon name="logout" size={16} />
+                <span>Sign out</span>
+              </Button>
             </>
           }
         />
