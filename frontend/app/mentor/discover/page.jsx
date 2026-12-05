@@ -1,27 +1,33 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { useRouter } from 'next/navigation';
-import { Search, X } from 'lucide-react';
-import MentorPageShell from '../mentor-page-shell';
-import { Btn } from '../mentor-data';
+import { Suspense, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  AppShell,
+  Avatar,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Icon,
+  PageHeader,
+  SearchPill,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api, ApiError } from '@/lib/api/client';
-import { EmptyBlock, ErrorBlock, LoadingBlock, fieldErrorsFrom, FieldError } from '@/components/async-state';
 import { STAGE_LABEL } from '@/lib/mentorship-labels';
+import { MentorDiscoverSkeleton } from './loading';
 
 /**
  * `/mentor/discover` reuses Step 5h's `GET /startups` (the signed-in
  * discovery read), which already returns the startups that opted in to
- * mentor discovery. Building a mentorships-specific list would have meant a
- * second source of truth for the same thing.
- *
- * "Invite to mentorship" has no endpoint: 8b only lets a STARTUP request a
- * MENTOR. The button therefore opens the read-only profile and says so,
- * rather than pretending to send an invitation.
+ * mentor discovery.
  */
-export default function MentorDiscoverPage() {
-  const router = useRouter();
-  const [toast, setToast] = useState('');
+function MentorDiscoverContent() {
+  const { toast } = useToast();
   const [search, setSearch] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [stage, setStage] = useState('');
@@ -30,12 +36,6 @@ export default function MentorDiscoverPage() {
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
 
-  const notify = useCallback((x) => {
-    setToast(x);
-    setTimeout(() => setToast(''), 2600);
-  }, []);
-
-  // Debounce the free-text box so typing does not fire a request per key.
   useEffect(() => {
     const id = setTimeout(() => setSearchTerm(search.trim()), 300);
     return () => clearTimeout(id);
@@ -67,160 +67,196 @@ export default function MentorDiscoverPage() {
     };
   }, [searchTerm, stage, reload]);
 
-  const stagesPresent = useMemo(
-    () => Array.from(new Set(items.map((s) => s.stage))).filter(Boolean),
-    [items],
+  const stageOptions = useMemo(
+    () => [
+      { value: '', label: 'All stages' },
+      ...Object.entries(STAGE_LABEL).map(([key, label]) => ({ value: key, label })),
+    ],
+    [],
   );
 
+  const hasFilters = Boolean(searchTerm || stage);
+
   return (
-    <MentorPageShell active="Discover startups" toast={toast} notify={notify}>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-[#4A5568]">
-            Mentor workspace <span className="mx-2 text-[#B8955A]">·</span> Forma
-          </p>
-          <h1 className="serif mt-1 text-[30px] font-semibold text-[#0F1B2D]">
-            Discover startups
-          </h1>
-          <p className="mt-1 text-sm text-[#4A5568]">
-            Explore startups that chose to be discoverable by mentors.
-          </p>
-        </div>
-        <Btn
-          secondary
-          onClick={() => router.push('/mentor/profile/edit')}
-        >
-          Edit mentor preferences
-        </Btn>
-      </div>
+    <AppShell role="mentor">
+      <div className="fm-stack">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'Discover startups' },
+          ]}
+          title="Discover startups"
+          subtitle="Explore startups that chose to be discoverable by mentors."
+          actions={
+            <Link href="/mentor/profile/edit" className="fm-btn fm-btn--ghost">
+              <Icon name="filter" size={16} />
+              <span>Edit mentor preferences</span>
+            </Link>
+          }
+        />
 
-      <div className="mb-4 rounded-lg border border-[#E7D4B0] bg-[#FFF8E8] p-3 text-xs text-[#806236]">
-        Only startups that opted in to mentor discovery appear here. We don’t filter on personal
-        characteristics of founders.
-      </div>
+        <Banner>
+          Only startups that opted in to mentor discovery appear here. We don’t filter on personal characteristics of founders.
+        </Banner>
 
-      <div className="grid items-start gap-5 lg:grid-cols-4">
-        <aside className="rounded-xl border border-[#E5E1D8] bg-white p-5">
-          <h2 className="font-semibold text-[#0F1B2D]">Filters</h2>
-          <fieldset className="mt-4">
-            <legend className="text-xs font-semibold text-[#0F1B2D]">Stage</legend>
-            {Object.entries(STAGE_LABEL).map(([key, label]) => (
-              <label
-                key={key}
-                className="mt-2 flex items-center gap-2 text-xs text-[#4A5568]"
-              >
-                <input
-                  type="radio"
-                  name="stage"
-                  checked={stage === key}
-                  onChange={() => setStage(key)}
-                  className="accent-[#0F1B2D]"
-                />
-                {label}
-              </label>
-            ))}
-            {stage && (
-              <button
-                type="button"
-                onClick={() => setStage('')}
-                className="mt-2 text-xs font-semibold text-[#9A7A45]"
-              >
-                Clear stage
-              </button>
-            )}
-          </fieldset>
-          <p className="mt-4 text-xs text-[#4A5568]">
-            {phase === 'ready'
-              ? `${items.length} startup${items.length === 1 ? '' : 's'} in this view`
-              : ' '}
-          </p>
-        </aside>
+        {/* Search & Stage Filter Bar */}
+        <Card>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ minWidth: 220, flex: '1 1 260px', maxWidth: 380 }}>
+              <SearchPill
+                value={search}
+                onChange={setSearch}
+                placeholder="Search startups"
+              />
+            </div>
 
-        <div className="space-y-3 lg:col-span-3">
-          <div className="relative">
-            <Search size={15} className="absolute left-3 top-3 text-[#A0A7B4]" />
-            <input
-              aria-label="Search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search startups"
-              className="h-10 w-full rounded-lg border border-[#E5E1D8] bg-white pl-9 text-sm focus:border-[#0F1B2D] focus:outline-none"
-            />
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
+              <FilterChips
+                value={stage}
+                onChange={setStage}
+                options={stageOptions}
+              />
+              {phase === 'ready' && (
+                <span className="fm-muted" style={{ fontSize: 12 }}>
+                  {items.length} startup{items.length === 1 ? '' : 's'}
+                </span>
+              )}
+            </div>
           </div>
+        </Card>
 
-          {phase === 'loading' ? (
-            <LoadingBlock label="Loading startups…" rows={3} />
-          ) : phase === 'error' ? (
-            <ErrorBlock message={loadError} onRetry={() => setReload((n) => n + 1)} />
-          ) : items.length === 0 ? (
-            <EmptyBlock
-              title={
-                searchTerm || stage ? 'No startups match these filters' : 'No startups to show'
-              }
-              hint={
-                searchTerm || stage
+        {phase === 'loading' && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16 }}>
+            {[0, 1, 2, 3, 4, 5].map((i) => (
+              <Card key={i} style={{ minHeight: 190 }}>
+                <div className="fm-skeleton" style={{ width: '65%', height: 18 }} />
+                <div className="fm-skeleton" style={{ width: '90%', height: 14, marginTop: 12 }} />
+                <div className="fm-skeleton" style={{ width: '75%', height: 14, marginTop: 8 }} />
+                <div className="fm-skeleton" style={{ width: 130, height: 36, borderRadius: 999, marginTop: 20 }} />
+              </Card>
+            ))}
+          </div>
+        )}
+
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{loadError}</span>
+              </div>
+              <Button variant="sm" onClick={() => setReload((n) => n + 1)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {phase === 'ready' && items.length === 0 && (
+          <Card variant="lg">
+            <EmptyState
+              icon={hasFilters ? 'search' : 'stageToolkit'}
+              title={hasFilters ? 'No startups match these filters' : 'No startups to show'}
+              description={
+                hasFilters
                   ? 'Clear the search or stage filter to see all discoverable startups.'
                   : 'Startups that opt in to mentor discovery will appear here.'
               }
+              action={
+                hasFilters ? (
+                  <Button
+                    variant="ghost"
+                    onClick={() => {
+                      setSearch('');
+                      setStage('');
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                ) : (
+                  <Link href="/mentor/profile/edit" className="fm-btn fm-btn--primary">
+                    Edit mentor preferences
+                  </Link>
+                )
+              }
             />
-          ) : (
-            items.map((s) => (
-              <article
+          </Card>
+        )}
+
+        {phase === 'ready' && items.length > 0 && (
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(290px, 1fr))', gap: 16 }}>
+            {items.map((s) => (
+              <Card
                 key={s.slug}
-                className="rounded-xl border border-[#E5E1D8] bg-white p-5"
+                style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}
               >
-                <div className="flex items-start gap-3">
-                  <span className="grid h-12 w-12 place-items-center rounded-xl bg-[#F3EBDD] font-serif text-lg font-semibold text-[#806236]">
-                    {(s.name || '?').slice(0, 1).toUpperCase()}
-                  </span>
-                  <div className="flex-1">
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/mentor/discover/${s.slug}`)}
-                      className="text-left font-semibold text-[#0F1B2D] hover:underline"
-                    >
-                      {s.name}
-                    </button>
-                    <p className="mt-1 text-xs text-[#4A5568]">
-                      {s.tagline || 'No tagline added yet.'}
-                    </p>
-                    <p className="mt-2 text-xs text-[#4A5568]">
-                      {[STAGE_LABEL[s.stage] || s.stage, s.sector, s.city]
-                        .filter(Boolean)
-                        .join(' · ') || 'No profile details yet'}
-                    </p>
+                <div>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
+                    <Avatar name={s.name || 'Startup'} size={46} />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <Link
+                        href={`/mentor/discover/${s.slug}`}
+                        style={{ fontWeight: 700, fontSize: 16, color: 'var(--fm-ink)', textDecoration: 'none' }}
+                      >
+                        {s.name}
+                      </Link>
+                      <p className="fm-muted" style={{ margin: '4px 0 0', fontSize: 12, lineHeight: 1.4 }}>
+                        {s.tagline || 'No tagline added yet.'}
+                      </p>
+                    </div>
                   </div>
-                </div>
-                <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-[#F0EBE1] pt-3">
-                  <p className="line-clamp-2 max-w-xl text-xs text-[#4A5568]">
+
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+                    {s.stage && (
+                      <Badge variant="green">{STAGE_LABEL[s.stage] || s.stage}</Badge>
+                    )}
+                    {s.sector && <Badge variant="neutral">{s.sector}</Badge>}
+                    {s.city && <Badge variant="neutral">{s.city}</Badge>}
+                  </div>
+
+                  <p className="fm-muted" style={{ margin: '10px 0 0', fontSize: 13, lineHeight: 1.5 }}>
                     {s.summary || 'No summary shared.'}
                   </p>
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        notify(
-                          'Only startups can start a mentorship request. Your profile is visible to them here.',
-                        )
-                      }
-                      className="rounded-lg border border-[#E5E1D8] px-3 py-1.5 text-xs font-semibold text-[#4A5568] hover:bg-[#FAF8F4]"
-                    >
-                      How requests work
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => router.push(`/mentor/discover/${s.slug}`)}
-                      className="rounded-lg bg-[#0F1B2D] px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-[#1E2D42]"
-                    >
-                      View startup profile →
-                    </button>
-                  </div>
                 </div>
-              </article>
-            ))
-          )}
-        </div>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, borderTop: '1px solid var(--fm-border)', paddingTop: 12 }}>
+                  <Button
+                    variant="sm"
+                    onClick={() =>
+                      toast({
+                        title: 'How requests work',
+                        description:
+                          'Only startups can start a mentorship request. Your profile is visible to them here.',
+                        variant: 'info',
+                      })
+                    }
+                  >
+                    How requests work
+                  </Button>
+                  <Link
+                    href={`/mentor/discover/${s.slug}`}
+                    className="fm-btn fm-btn--dark"
+                    style={{ minHeight: 36, padding: '0 14px', fontSize: 12 }}
+                  >
+                    <span>View startup profile</span>
+                    <Icon name="next" size={14} />
+                  </Link>
+                </div>
+              </Card>
+            ))}
+          </div>
+        )}
       </div>
-    </MentorPageShell>
+    </AppShell>
+  );
+}
+
+export default function MentorDiscoverPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorDiscoverSkeleton />}>
+        <MentorDiscoverContent />
+      </Suspense>
+    </ToastProvider>
   );
 }

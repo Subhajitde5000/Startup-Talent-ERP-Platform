@@ -1,48 +1,38 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import {
-  ArrowLeft,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  ExternalLink,
-  Globe,
-  MapPin,
-  ShieldCheck,
-  Sparkles,
-  Target,
-  TrendingUp,
-  Users,
-  Compass,
-} from 'lucide-react';
-import MentorPageShell from '../../mentor-page-shell';
-import { Btn, Card } from '../../mentor-data';
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  PageHeader,
+  ProgressRing,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api, ApiError } from '@/lib/api/client';
-import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
 import {
   STAGE_LABEL,
-  MENTORSHIP_STATUS_CHIP,
   MENTORSHIP_STATUS_LABEL,
 } from '@/lib/mentorship-labels';
+import { MentorDiscoverDetailSkeleton } from './loading';
 
-export default function MentorDiscoverStartupDetailPage() {
+function MentorDiscoverStartupDetailContent() {
   const params = useParams();
   const router = useRouter();
+  const { toast } = useToast();
   const startupId = params?.startupId;
 
-  const [toast, setToast] = useState('');
   const [startup, setStartup] = useState(null);
   const [phase, setPhase] = useState('loading'); // 'loading' | 'ready' | 'notfound' | 'error'
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-
-  const notify = (x) => {
-    setToast(x);
-    setTimeout(() => setToast(''), 2600);
-  };
 
   useEffect(() => {
     if (!startupId) {
@@ -79,383 +69,386 @@ export default function MentorDiscoverStartupDetailPage() {
     };
   }, [startupId, reload]);
 
+  const websiteHref = startup?.website
+    ? startup.website.startsWith('http')
+      ? startup.website
+      : `https://${startup.website}`
+    : '';
+
   return (
-    <MentorPageShell active="Discover startups" toast={toast} notify={notify}>
-      <div className="mb-6">
-        <div className="flex items-center gap-2 text-xs text-[#4A5568]">
-          <Link
-            href="/mentor/discover"
-            className="inline-flex items-center gap-1 font-medium text-[#0F1B2D] hover:underline"
-          >
-            <ArrowLeft size={13} />
-            Back to discover
-          </Link>
-          <span className="text-[#B8955A]">·</span>
-          <span>Startup Profile</span>
-        </div>
-      </div>
-
-      {phase === 'loading' && (
-        <LoadingBlock label="Loading startup profile…" rows={5} />
-      )}
-
-      {phase === 'notfound' && (
-        <EmptyBlock
-          title="Startup not found"
-          hint="This startup may not exist or has not enabled mentor discovery visibility."
-          action={
-            <Btn onClick={() => router.push('/mentor/discover')}>
-              Return to directory
-            </Btn>
+    <AppShell role="mentor">
+      <div className="fm-stack">
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'Discover startups', href: '/mentor/discover' },
+            { label: startup?.name || 'Startup Profile' },
+          ]}
+          title={startup?.name || 'Startup Profile'}
+          subtitle={startup?.tagline || 'Discoverable startup profile and advisory context.'}
+          actions={
+            <>
+              <Link href="/mentor/discover" className="fm-btn fm-btn--ghost">
+                Back to discover
+              </Link>
+              {startup?.existing_mentorship_id && (
+                <Link
+                  href={`/mentor/startups/${startup.existing_mentorship_id}`}
+                  className="fm-btn fm-btn--dark"
+                >
+                  <span>Open Mentorship Workspace</span>
+                  <Icon name="next" size={16} />
+                </Link>
+              )}
+            </>
           }
         />
-      )}
 
-      {phase === 'error' && (
-        <ErrorBlock
-          message={error || 'Failed to load startup details.'}
-          onRetry={() => setReload((n) => n + 1)}
-        />
-      )}
+        {phase === 'loading' && <MentorDiscoverDetailSkeleton />}
 
-      {phase === 'ready' && startup && (
-        <div className="space-y-6">
-          {/* Header Card */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 md:p-8 shadow-sm">
-            <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
-              <div className="flex items-start gap-4">
-                <div className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-[#F3EBDD] font-serif text-2xl font-bold text-[#806236] shadow-inner">
-                  {(startup.name || '?').slice(0, 1).toUpperCase()}
-                </div>
-                <div>
-                  <div className="flex flex-wrap items-center gap-2">
-                    <h1 className="serif text-2xl font-bold text-[#0F1B2D] md:text-3xl">
-                      {startup.name}
-                    </h1>
-                    {startup.mentor_verified && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-[#EBF6EE] px-2.5 py-0.5 text-xs font-semibold text-[#1B6E32]">
-                        <ShieldCheck size={13} />
-                        Mentor Verified
-                      </span>
-                    )}
-                    {startup.stage && (
-                      <span className="rounded-full bg-[#F4F1EA] px-2.5 py-0.5 text-xs font-medium text-[#4A5568]">
-                        {STAGE_LABEL[startup.stage] || startup.stage}
-                      </span>
-                    )}
+        {phase === 'notfound' && (
+          <Card variant="lg">
+            <EmptyState
+              icon="stageToolkit"
+              title="Startup not found"
+              description="This startup may not exist or has not enabled mentor discovery visibility."
+              action={
+                <Button variant="primary" onClick={() => router.push('/mentor/discover')}>
+                  Return to directory
+                </Button>
+              }
+            />
+          </Card>
+        )}
+
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{error || 'Failed to load startup details.'}</span>
+              </div>
+              <Button variant="sm" onClick={() => setReload((n) => n + 1)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {phase === 'ready' && startup && (
+          <>
+            {/* Hero Row (2:1): Startup Identity + Engagement / Matching Card */}
+            <div className="fm-row">
+              <Card variant="hero" style={{ flex: '2 1 380px', minWidth: 0 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', height: '100%', gap: 18 }}>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: 16 }}>
+                    <Avatar name={startup.name || 'Startup'} size={64} />
+                    <div style={{ flex: '1 1 220px', minWidth: 0 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                        <h2 className="fm-display" style={{ margin: 0, fontSize: 28, fontWeight: 800, color: 'var(--fm-cream)', letterSpacing: '-0.025em' }}>
+                          {startup.name}
+                        </h2>
+                        {startup.mentor_verified && (
+                          <Badge variant="green">Mentor Verified</Badge>
+                        )}
+                        {startup.stage && (
+                          <Badge variant="warn">{STAGE_LABEL[startup.stage] || startup.stage}</Badge>
+                        )}
+                      </div>
+                      {startup.tagline && (
+                        <p style={{ margin: '8px 0 0', fontSize: 14, color: 'rgba(246, 241, 231, 0.88)', lineHeight: 1.5 }}>
+                          {startup.tagline}
+                        </p>
+                      )}
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 14, marginTop: 12, fontSize: 12, color: 'rgba(246, 241, 231, 0.78)' }}>
+                        {startup.sector && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <Icon name="startupProfile" size={13} />
+                            <span>{startup.sector}</span>
+                          </span>
+                        )}
+                        {(startup.city || startup.country) && (
+                          <span>
+                            {[startup.city, startup.region, startup.country].filter(Boolean).join(', ')}
+                          </span>
+                        )}
+                        {startup.founded_year && (
+                          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                            <Icon name="calendar" size={13} />
+                            <span>Founded {startup.founded_year}</span>
+                          </span>
+                        )}
+                      </div>
+                    </div>
                   </div>
 
-                  {startup.tagline && (
-                    <p className="mt-2 text-base text-[#4A5568] max-w-2xl">
-                      {startup.tagline}
+                  {websiteHref && (
+                    <div style={{ borderTop: '1px solid rgba(246, 241, 231, 0.16)', paddingTop: 12 }}>
+                      <a
+                        href={websiteHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="fm-btn fm-btn--light"
+                      >
+                        <span>Visit website</span>
+                        <Icon name="openElsewhere" size={14} />
+                      </a>
+                    </div>
+                  )}
+                </div>
+              </Card>
+
+              <Card variant="lg" style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 14 }}>
+                {startup.existing_mentorship_id ? (
+                  <>
+                    <div>
+                      <div className="fm-eyebrow">Active engagement</div>
+                      <div style={{ marginTop: 10 }}>
+                        <Badge variant="green">
+                          Engagement: {MENTORSHIP_STATUS_LABEL[startup.existing_mentorship_status] || startup.existing_mentorship_status}
+                        </Badge>
+                      </div>
+                      <p className="fm-muted" style={{ fontSize: 13, margin: '10px 0 0', lineHeight: 1.5 }}>
+                        You already have a mentorship workspace with {startup.name}.
+                      </p>
+                    </div>
+                    <Link
+                      href={`/mentor/startups/${startup.existing_mentorship_id}`}
+                      className="fm-btn fm-btn--primary"
+                      style={{ width: '100%' }}
+                    >
+                      <span>Open Mentorship Workspace</span>
+                      <Icon name="next" size={16} />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <div>
+                      <div className="fm-eyebrow">Interested in mentoring?</div>
+                      <p className="fm-muted" style={{ fontSize: 13, margin: '8px 0 0', lineHeight: 1.5 }}>
+                        Startups initiate mentorship requests directly. When this startup sends a request to you, it will appear in your Requests tab.
+                      </p>
+                    </div>
+                    <Button
+                      variant="ghost"
+                      onClick={() =>
+                        toast({
+                          title: 'How matching works',
+                          description:
+                            'Startups review mentor profiles and initiate requests. Keep your profile and preferences up to date!',
+                          variant: 'info',
+                        })
+                      }
+                    >
+                      <Icon name="info" size={16} />
+                      <span>Learn how matching works</span>
+                    </Button>
+                  </>
+                )}
+              </Card>
+            </div>
+
+            {/* Content Row (1.5 : 1) */}
+            <div className="fm-row">
+              <div style={{ flex: '1.5 1 380px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="lg">
+                  <h2 className="fm-section-title">About &amp; Overview</h2>
+                  {startup.summary ? (
+                    <p style={{ margin: '10px 0 0', fontSize: 14, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                      {startup.summary}
+                    </p>
+                  ) : (
+                    <p className="fm-muted" style={{ margin: '10px 0 0', fontSize: 13 }}>
+                      No executive summary provided.
                     </p>
                   )}
+                </Card>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-4 text-xs text-[#6B7280]">
-                    {startup.sector && (
-                      <span className="inline-flex items-center gap-1">
-                        <Building2 size={13} className="text-[#A0A7B4]" />
-                        {startup.sector}
-                      </span>
+                <div className="fm-row">
+                  <Card variant="lg" style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <div className="fm-eyebrow" style={{ marginBottom: 8 }}>The Problem</div>
+                    {startup.problem ? (
+                      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                        {startup.problem}
+                      </p>
+                    ) : (
+                      <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                        Problem statement not shared publicly.
+                      </p>
                     )}
-                    {(startup.city || startup.country) && (
-                      <span className="inline-flex items-center gap-1">
-                        <MapPin size={13} className="text-[#A0A7B4]" />
-                        {[startup.city, startup.region, startup.country]
-                          .filter(Boolean)
-                          .join(', ')}
-                      </span>
+                  </Card>
+
+                  <Card variant="lg" style={{ flex: '1 1 220px', minWidth: 0 }}>
+                    <div className="fm-eyebrow" style={{ marginBottom: 8 }}>The Solution</div>
+                    {startup.solution ? (
+                      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                        {startup.solution}
+                      </p>
+                    ) : (
+                      <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                        Solution details not shared publicly.
+                      </p>
                     )}
-                    {startup.founded_year && (
-                      <span className="inline-flex items-center gap-1">
-                        <Calendar size={13} className="text-[#A0A7B4]" />
-                        Founded {startup.founded_year}
-                      </span>
+                  </Card>
+                </div>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 12 }}>Business Model &amp; Market</h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div>
+                      <div className="fm-eyebrow" style={{ marginBottom: 4 }}>Business &amp; Revenue Model</div>
+                      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+                        {startup.business_model || <span className="fm-muted">Not shared.</span>}
+                      </p>
+                    </div>
+                    <div style={{ borderTop: '1px solid var(--fm-border)', paddingTop: 12 }}>
+                      <div className="fm-eyebrow" style={{ marginBottom: 4 }}>Target Market &amp; Customer</div>
+                      <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+                        {startup.market || <span className="fm-muted">Not shared.</span>}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 8 }}>Traction &amp; Milestones</h2>
+                  {startup.traction_summary ? (
+                    <p style={{ margin: 0, fontSize: 14, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
+                      {startup.traction_summary}
+                    </p>
+                  ) : (
+                    <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                      Traction details have not been made visible.
+                    </p>
+                  )}
+                </Card>
+              </div>
+
+              {/* Right Sidebar */}
+              <aside style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ fontSize: 16, marginBottom: 12 }}>Readiness &amp; Audit</h2>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                    {startup.readiness_score !== null && startup.readiness_score !== undefined ? (
+                      <ProgressRing value={Number(startup.readiness_score)} size={88} strokeWidth={10} />
+                    ) : (
+                      <div
+                        style={{
+                          width: 72,
+                          height: 72,
+                          borderRadius: 'var(--fm-r-md)',
+                          background: 'var(--fm-bg)',
+                          border: '1px solid var(--fm-border)',
+                          display: 'grid',
+                          placeItems: 'center',
+                          fontSize: 22,
+                          fontWeight: 800,
+                          color: 'var(--fm-faint)',
+                          flexShrink: 0,
+                        }}
+                      >
+                        —
+                      </div>
                     )}
-                    {startup.website && (
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 13 }}>Investor &amp; Operational Readiness</div>
+                      <p className="fm-muted" style={{ fontSize: 12, margin: '4px 0 0', lineHeight: 1.4 }}>
+                        {startup.readiness_score !== null && startup.readiness_score !== undefined
+                          ? 'Computed from verified milestones and institutional audits.'
+                          : 'Readiness score is private or pending assessment.'}
+                      </p>
+                    </div>
+                  </div>
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ fontSize: 16, marginBottom: 10 }}>Collaboration Goals</h2>
+                  {startup.ecosystem_goals && startup.ecosystem_goals.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                      {startup.ecosystem_goals.map((g, idx) => (
+                        <Badge key={idx} variant="neutral">{g}</Badge>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="fm-muted" style={{ fontSize: 13, margin: 0 }}>
+                      No specific collaboration goals listed.
+                    </p>
+                  )}
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ fontSize: 16, marginBottom: 10 }}>Materials &amp; Demos</h2>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {startup.demo_url && (
                       <a
                         href={
-                          startup.website.startsWith('http')
-                            ? startup.website
-                            : `https://${startup.website}`
+                          startup.demo_url.startsWith('http')
+                            ? startup.demo_url
+                            : `https://${startup.demo_url}`
                         }
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1 font-semibold text-[#9A7A45] hover:underline"
+                        className="fm-btn fm-btn--ghost"
+                        style={{ justifyContent: 'space-between', width: '100%' }}
                       >
-                        <Globe size={13} />
-                        Visit website
-                        <ExternalLink size={11} />
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <Icon name="stageToolkit" size={15} />
+                          <span>Product Demo / Interactive Link</span>
+                        </span>
+                        <Icon name="openElsewhere" size={14} />
                       </a>
                     )}
-                  </div>
-                </div>
-              </div>
-
-              {/* Status / Workspace Link */}
-              <div className="flex flex-col gap-2 shrink-0 md:items-end">
-                {startup.existing_mentorship_id ? (
-                  <div className="flex flex-col gap-2 md:items-end">
-                    <div className="inline-flex items-center gap-1.5 rounded-lg border border-[#D5E3D8] bg-[#F3F9F4] px-3 py-1.5 text-xs font-semibold text-[#1B6E32]">
-                      <CheckCircle2 size={13} />
-                      Engagement:{' '}
-                      {MENTORSHIP_STATUS_LABEL[startup.existing_mentorship_status] ||
-                        startup.existing_mentorship_status}
-                    </div>
-                    <Btn
-                      onClick={() =>
-                        router.push(
-                          `/mentor/startups/${startup.existing_mentorship_id}`,
-                        )
-                      }
-                      className="whitespace-nowrap"
-                    >
-                      Open Mentorship Workspace →
-                    </Btn>
-                  </div>
-                ) : (
-                  <div className="rounded-xl border border-[#E7D4B0] bg-[#FFFBF0] p-4 text-right md:max-w-xs">
-                    <p className="text-xs font-semibold text-[#806236]">
-                      Interested in mentoring?
-                    </p>
-                    <p className="mt-1 text-[11px] leading-relaxed text-[#73572E]">
-                      Startups initiate mentorship requests directly. When this
-                      startup sends a request to you, it will appear in your
-                      Requests tab.
-                    </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        notify(
-                          'Startups review mentor profiles and initiate requests. Keep your profile and preferences up to date!',
-                        )
-                      }
-                      className="mt-2 text-xs font-semibold text-[#9A7A45] hover:underline"
-                    >
-                      Learn how matching works
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* Grid of details */}
-          <div className="grid gap-6 lg:grid-cols-3">
-            {/* Left 2 Cols: Main Pitch & Deep Dives */}
-            <div className="space-y-6 lg:col-span-2">
-              {/* Executive Summary */}
-              <Card title="About & Overview">
-                {startup.summary ? (
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-[#374151]">
-                    {startup.summary}
-                  </p>
-                ) : (
-                  <p className="text-sm italic text-[#9CA3AF]">
-                    No executive summary provided.
-                  </p>
-                )}
-              </Card>
-
-              {/* Problem & Solution */}
-              <div className="grid gap-6 md:grid-cols-2">
-                <section className="rounded-xl border border-[#E5E1D8] bg-white p-5 sm:p-6">
-                  <div className="mb-3 flex items-center gap-2">
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#FEE2E2] text-[#B91C1C]">
-                      <Target size={15} />
-                    </span>
-                    <h2 className="text-[15px] font-semibold text-[#0F1B2D]">
-                      The Problem
-                    </h2>
-                  </div>
-                  {startup.problem ? (
-                    <p className="whitespace-pre-line text-xs leading-relaxed text-[#4A5568]">
-                      {startup.problem}
-                    </p>
-                  ) : (
-                    <p className="text-xs italic text-[#9CA3AF]">
-                      Problem statement not shared publicly.
-                    </p>
-                  )}
-                </section>
-
-                <section className="rounded-xl border border-[#E5E1D8] bg-white p-5 sm:p-6">
-                  <div className="mb-3 flex items-center gap-2">
-                    <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#E0F2FE] text-[#0369A1]">
-                      <Sparkles size={15} />
-                    </span>
-                    <h2 className="text-[15px] font-semibold text-[#0F1B2D]">
-                      The Solution
-                    </h2>
-                  </div>
-                  {startup.solution ? (
-                    <p className="whitespace-pre-line text-xs leading-relaxed text-[#4A5568]">
-                      {startup.solution}
-                    </p>
-                  ) : (
-                    <p className="text-xs italic text-[#9CA3AF]">
-                      Solution details not shared publicly.
-                    </p>
-                  )}
-                </section>
-              </div>
-
-              {/* Business Model & Target Market */}
-              <Card title="Business Model & Market">
-                <div className="space-y-4">
-                  <div>
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                      Business & Revenue Model
-                    </h3>
-                    <p className="mt-1 text-sm text-[#374151]">
-                      {startup.business_model || (
-                        <span className="italic text-[#9CA3AF]">
-                          Not shared.
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                  <div className="border-t border-[#F3F0EA] pt-3">
-                    <h3 className="text-xs font-semibold uppercase tracking-wider text-[#6B7280]">
-                      Target Market & Customer
-                    </h3>
-                    <p className="mt-1 text-sm text-[#374151]">
-                      {startup.market || (
-                        <span className="italic text-[#9CA3AF]">
-                          Not shared.
-                        </span>
-                      )}
-                    </p>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Traction Summary */}
-              <Card title="Traction & Milestones">
-                {startup.traction_summary ? (
-                  <p className="whitespace-pre-line text-sm leading-relaxed text-[#374151]">
-                    {startup.traction_summary}
-                  </p>
-                ) : (
-                  <p className="text-sm italic text-[#9CA3AF]">
-                    Traction details have not been made visible.
-                  </p>
-                )}
-              </Card>
-            </div>
-
-            {/* Right 1 Col: Readiness, Goals & External Media */}
-            <div className="space-y-6">
-              {/* Readiness Score Card */}
-              <Card title="Readiness & Audit">
-                <div className="flex items-center gap-4">
-                  <div className="grid h-14 w-14 place-items-center rounded-2xl bg-[#FAF8F4] border border-[#E5E1D8]">
-                    <span className="font-serif text-xl font-bold text-[#0F1B2D]">
-                      {startup.readiness_score !== null &&
-                      startup.readiness_score !== undefined
-                        ? startup.readiness_score
-                        : '—'}
-                    </span>
-                  </div>
-                  <div>
-                    <p className="text-xs font-semibold text-[#0F1B2D]">
-                      Investor & Operational Readiness
-                    </p>
-                    <p className="text-[11px] text-[#6B7280]">
-                      {startup.readiness_score !== null &&
-                      startup.readiness_score !== undefined
-                        ? 'Computed from verified milestones and institutional audits.'
-                        : 'Readiness score is private or pending assessment.'}
-                    </p>
-                  </div>
-                </div>
-              </Card>
-
-              {/* Ecosystem Goals */}
-              <Card title="Collaboration Goals">
-                {startup.ecosystem_goals && startup.ecosystem_goals.length > 0 ? (
-                  <div className="flex flex-wrap gap-2">
-                    {startup.ecosystem_goals.map((g, idx) => (
-                      <span
-                        key={idx}
-                        className="rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-2.5 py-1 text-xs font-medium text-[#4A5568]"
+                    {startup.pitch_deck_url && (
+                      <a
+                        href={
+                          startup.pitch_deck_url.startsWith('http')
+                            ? startup.pitch_deck_url
+                            : `https://${startup.pitch_deck_url}`
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="fm-btn fm-btn--ghost"
+                        style={{ justifyContent: 'space-between', width: '100%' }}
                       >
-                        {g}
-                      </span>
-                    ))}
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                          <Icon name="revenue" size={15} />
+                          <span>Pitch Deck / Deck Presentation</span>
+                        </span>
+                        <Icon name="openElsewhere" size={14} />
+                      </a>
+                    )}
+                    {!startup.demo_url && !startup.pitch_deck_url && (
+                      <p className="fm-muted" style={{ fontSize: 13, margin: 0 }}>
+                        No additional public links shared.
+                      </p>
+                    )}
                   </div>
-                ) : (
-                  <p className="text-xs italic text-[#9CA3AF]">
-                    No specific collaboration goals listed.
+                </Card>
+
+                <Card variant="soft">
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, fontWeight: 700, fontSize: 14, marginBottom: 6 }}>
+                    <Icon name="team" size={16} />
+                    <span>Mentor Advisory Policy</span>
+                  </div>
+                  <p className="fm-muted" style={{ margin: 0, fontSize: 12, lineHeight: 1.5 }}>
+                    Forma empowers founders to seek guidance from vetted mentors. Sessions, task boards, and milestones are tracked transparently inside each active engagement workspace.
                   </p>
-                )}
-              </Card>
-
-              {/* Resources & Artifacts */}
-              <Card title="Materials & Demos">
-                <div className="space-y-3">
-                  {startup.demo_url ? (
-                    <a
-                      href={
-                        startup.demo_url.startsWith('http')
-                          ? startup.demo_url
-                          : `https://${startup.demo_url}`
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-3 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <Compass size={14} className="text-[#9A7A45]" />
-                        Product Demo / Interactive Link
-                      </span>
-                      <ExternalLink size={12} className="text-[#A0A7B4]" />
-                    </a>
-                  ) : null}
-
-                  {startup.pitch_deck_url ? (
-                    <a
-                      href={
-                        startup.pitch_deck_url.startsWith('http')
-                          ? startup.pitch_deck_url
-                          : `https://${startup.pitch_deck_url}`
-                      }
-                      target="_blank"
-                      rel="noreferrer"
-                      className="flex items-center justify-between rounded-lg border border-[#E5E1D8] p-3 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                    >
-                      <span className="flex items-center gap-2">
-                        <TrendingUp size={14} className="text-[#9A7A45]" />
-                        Pitch Deck / Deck Presentation
-                      </span>
-                      <ExternalLink size={12} className="text-[#A0A7B4]" />
-                    </a>
-                  ) : null}
-
-                  {!startup.demo_url && !startup.pitch_deck_url && (
-                    <p className="text-xs italic text-[#9CA3AF]">
-                      No additional public links shared.
-                    </p>
-                  )}
-                </div>
-              </Card>
-
-              {/* How Mentorship Works Reminder */}
-              <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-5">
-                <h3 className="flex items-center gap-2 text-xs font-semibold text-[#0F1B2D]">
-                  <Users size={14} className="text-[#9A7A45]" />
-                  Mentor Advisory Policy
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#6B7280]">
-                  Forma empowers founders to seek guidance from vetted mentors.
-                  Sessions, task boards, and milestones are tracked
-                  transparently inside each active engagement workspace.
-                </p>
-              </div>
+                </Card>
+              </aside>
             </div>
-          </div>
-        </div>
-      )}
-    </MentorPageShell>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function MentorDiscoverStartupDetailPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorDiscoverDetailSkeleton />}>
+        <MentorDiscoverStartupDetailContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
