@@ -26,6 +26,21 @@ Rules (plan 15e, approved):
   warning notice is sent (no notification system yet).
 - Every admin write records one ``audit_events`` row (category
   ``moderation``) in the same transaction; reads are not audited.
+
+Step 10g/10h (community):
+
+- ``post`` and ``comment`` can be reported too. The reporter must be able
+  to read it (a space they can enter, published or flagged); the author
+  cannot report their own (409 ``SELF_REPORT``). Reports never hide
+  anything by themselves.
+- The content scan opens ``content`` cases (``automated_flag``) about
+  flagged posts and comments. Resolving such a case without removing
+  (``dismissed`` / ``warned``) puts a flagged item back to ``published``.
+- ``removed`` on a post or comment sets it to ``removed`` with the
+  resolution note (or a standard text) as the reason its author sees; the
+  previous status and reason are kept in ``enforcement`` so an overturned
+  appeal can restore them (``appeal_service``). Staff cannot act on their
+  own posts or comments (409 ``SELF_ACTION``).
 """
 
 import uuid
@@ -54,6 +69,14 @@ from app.core.exceptions import (
 from app.models.admin import AdminMember, AdminPermissionLevel
 from app.models.appeal import APPEAL_PENDING, DISPUTE_ACTIVE, Dispute, ModerationAppeal
 from app.models.audit import AuditAction, AuditEvent, AuditTargetType
+from app.models.community import (
+    VISIBLE_STATUSES,
+    CommunityComment,
+    CommunityPost,
+    CommunitySpace,
+    ModeratedVia,
+    PostStatus,
+)
 from app.models.job import Job, JobStatus
 from app.models.job_application import JobApplication
 from app.models.mentorship import Mentorship
@@ -103,11 +126,14 @@ from app.schemas.moderation import (
     CaseUpdate,
     ModerationPersonRef,
     ModerationSubjectRef,
+    MyReport,
+    MyReportPage,
     ReportCreate,
     ReportReceipt,
     SlaState,
 )
 from app.services import admin_user_service, audit_service, session_review_service
+from app.services import community_access as community
 from app.services.admin_staff_service import write_guard
 from app.services.rate_limiter import rate_limiter
 
@@ -121,6 +147,9 @@ DUPLICATE_REPORT = "DUPLICATE_REPORT"
 TARGET_NOT_SUPPORTED = "TARGET_NOT_SUPPORTED"
 UNSUPPORTED_ACTION = "UNSUPPORTED_ACTION"
 CASE_EXISTS = "CASE_EXISTS"
+
+REMOVED_NOTE = "Removed by the Forma trust and safety team for breaking the community guidelines."
+_CONTENT_TARGETS = (ModerationTarget.post, ModerationTarget.comment)
 
 REPORT_PREVIEW = 50
 HISTORY_PREVIEW = 50
@@ -163,7 +192,10 @@ def _clip(value: str | None, limit: int) -> str | None:
 
 
 def _not_supported(loc: str) -> AppException:
-    message = "Reports and cases are available for users, organizations, jobs and reviews only."
+    message = (
+        "Reports and cases are available for users, organizations, jobs, reviews, "
+        "community posts and comments only."
+    )
     return AppException(
         TARGET_NOT_SUPPORTED,
         message,
@@ -227,10 +259,12 @@ class Target:
     org: Organization | None = None
     # Visible to every signed-in user (else only to the people below).
     public: bool = False
-    # A review's author / the mentor it is about.
+    # A review's, post's or comment's author / the mentor it is about.
     author_id: uuid.UUID | None = None
     mentor_id: uuid.UUID | None = None
     row: Any = field(default=None, repr=False)
+    # Community post or comment (10g): the space it lives in.
+    space: CommunitySpace | None = field(default=None, repr=False)
 
 
 async def _load_target(
@@ -321,6 +355,45 @@ async def _load_target(
             mentor_id=mentor_id,
             row=review,
         )
+    if ttype == ModerationTarget.post:
+        pq = select(CommunityPost).where(CommunityPost.id == tid)
+        post = (await db.execute(pq.with_for_update() if lock else pq)).scalar_one_or_none()
+        if post is None:
+            return None
+        return Target(
+            ttype,
+            tid,
+            label=_clip(post.title, 200),
+            gone=post.deleted_at is not None,
+            status=post.status,
+            preview=_clip(post.content, PREVIEW_CHARS),
+            author_id=post.author_id,
+            row=post,
+            space=await db.get(CommunitySpace, post.space_id),
+        )
+    if ttype == ModerationTarget.comment:
+        cq = select(CommunityComment).where(CommunityComment.id == tid)
+        comment = (await db.execute(cq.with_for_update() if lock else cq)).scalar_one_or_none()
+        if comment is None:
+            return None
+        parent_post = await db.get(CommunityPost, comment.post_id)
+        return Target(
+            ttype,
+            tid,
+            label=_clip(f"Comment on \u201c{parent_post.title}\u201d", 200)
+            if parent_post is not None
+            else "Comment",
+            gone=comment.deleted_at is not None
+            or parent_post is None
+            or parent_post.deleted_at is not None,
+            status=comment.status,
+            preview=_clip(comment.body, PREVIEW_CHARS),
+            author_id=comment.author_id,
+            row=comment,
+            space=await db.get(CommunitySpace, parent_post.space_id)
+            if parent_post is not None
+            else None,
+        )
     return None
 
 
@@ -347,12 +420,28 @@ async def _involves(
         return target.org is not None and await _is_active_member(db, target.org.id, user_id)
     if target.type == ModerationTarget.review:
         return target.author_id == user_id or (staff and target.mentor_id == user_id)
+    if target.type in _CONTENT_TARGETS:
+        return target.author_id is not None and target.author_id == user_id
     return False
+
+
+async def _content_visible(db: AsyncSession, target: Target, user: User) -> bool:
+    """A post or comment the user can read in the community (10g)."""
+    if target.space is None or target.status not in VISIBLE_STATUSES:
+        return False
+    if not community.can_enter(target.space, await community.active_roles(db, user.id)):
+        return False
+    if target.type == ModerationTarget.comment:
+        post = await db.get(CommunityPost, target.row.post_id)
+        return post is not None and post.status in VISIBLE_STATUSES
+    return True
 
 
 async def _visible_to(db: AsyncSession, target: Target, user: User) -> bool:
     if target.gone:
         return False
+    if target.type in _CONTENT_TARGETS:
+        return await _content_visible(db, target, user)
     if target.public:
         return True
     if target.type == ModerationTarget.job:
@@ -508,6 +597,52 @@ async def submit_report(db: AsyncSession, user: User, payload: ReportCreate) -> 
         category=ReportCategory(report.category),
         status=CaseStatus(report.status),
         created_at=_aware(report.created_at),
+    )
+
+
+def _outcome(
+    r: UserReport, c: ModerationCase | None
+) -> Literal["action_taken", "no_action"] | None:
+    if r.status == CaseStatus.closed:
+        return "no_action"
+    if r.status != CaseStatus.resolved or c is None or c.resolution_action is None:
+        return None
+    return "no_action" if c.resolution_action == ResolutionAction.dismissed else "action_taken"
+
+
+async def list_my_reports(db: AsyncSession, user: User, *, limit: int, offset: int) -> MyReportPage:
+    """``GET /reports`` (10g): the caller's own reports, newest first."""
+    total = await db.scalar(
+        select(func.count()).select_from(UserReport).where(UserReport.reporter_id == user.id)
+    )
+    rows = (
+        await db.execute(
+            select(UserReport, ModerationCase)
+            .outerjoin(ModerationCase, ModerationCase.id == UserReport.case_id)
+            .where(UserReport.reporter_id == user.id)
+            .order_by(UserReport.created_at.desc(), UserReport.id)
+            .limit(limit)
+            .offset(offset)
+        )
+    ).all()
+    return MyReportPage(
+        items=[
+            MyReport(
+                id=r.id,
+                target_type=ModerationTarget(r.target_type),
+                target_id=r.target_id,
+                category=ReportCategory(r.category),
+                status=CaseStatus(r.status),
+                created_at=_aware(r.created_at),
+                label=c.subject_label if c is not None else None,
+                outcome=_outcome(r, c),
+                resolved_at=_opt_aware(r.resolved_at),
+            )
+            for r, c in rows
+        ],
+        total=int(total or 0),
+        limit=limit,
+        offset=offset,
     )
 
 
@@ -1154,10 +1289,62 @@ async def escalate_case(
     return await _commit_detail(db, c)
 
 
+async def _unflag(db: AsyncSession, c: ModerationCase) -> dict[str, Any] | None:
+    """10g: a scan case closed without removal puts a flagged post or
+    comment back to published."""
+    if c.case_type != CaseType.content or c.subject_type not in _CONTENT_TARGETS:
+        return None
+    target = await _load_target(db, c.subject_type, c.subject_id, lock=True)
+    if target is None or target.gone or target.row.status != PostStatus.flagged:
+        return None
+    target.row.status = PostStatus.published
+    target.row.updated_at = _now()
+    return {"status_before": PostStatus.flagged.value, "status_after": PostStatus.published.value}
+
+
+async def _remove_content(
+    db: AsyncSession, ctx: AdminContext, c: ModerationCase, note: str | None
+) -> dict[str, Any]:
+    target = await _load_target(db, c.subject_type, c.subject_id, lock=True)
+    if target is None or target.gone:
+        raise conflict(f"The {c.subject_type} no longer exists.", INVALID_STATE)
+    row: CommunityPost | CommunityComment = target.row
+    if row.status == PostStatus.removed:
+        raise conflict(f"The {c.subject_type} is already removed.", INVALID_STATE)
+    reason_before, via_before = row.removed_reason, row.moderated_via
+    before = await community.apply_status(
+        db,
+        row,
+        PostStatus.removed,
+        reason=_clip(note, 500) or REMOVED_NOTE,
+        by=ctx.user.id,
+        via=ModeratedVia.case,
+    )
+    return {
+        "status_before": before,
+        "reason_before": reason_before,
+        "via_before": via_before,
+        "removed": True,
+    }
+
+
 async def _enforce(
-    db: AsyncSession, ctx: AdminContext, c: ModerationCase, action: ResolutionAction, reason: str
+    db: AsyncSession,
+    ctx: AdminContext,
+    c: ModerationCase,
+    action: ResolutionAction,
+    reason: str,
+    note: str | None = None,
 ) -> dict[str, Any] | None:
     subject = ModerationTarget(c.subject_type)
+    if subject in _CONTENT_TARGETS and action in (
+        ResolutionAction.dismissed,
+        ResolutionAction.warned,
+    ):
+        unflagged = await _unflag(db, c)
+        if action == ResolutionAction.dismissed:
+            return unflagged
+        return {"notice_sent": False, **(unflagged or {})}
     if action == ResolutionAction.dismissed:
         return None
     if action == ResolutionAction.warned:
@@ -1177,6 +1364,8 @@ async def _enforce(
             UNSUPPORTED_ACTION,
         )
     # removed
+    if subject in _CONTENT_TARGETS:
+        return await _remove_content(db, ctx, c, note)
     target = await _load_target(db, subject, c.subject_id, lock=True)
     if subject == ModerationTarget.job:
         if target is None or target.gone:
@@ -1213,7 +1402,7 @@ async def resolve_case(
         _require_manager(ctx, "Removing content or suspending needs a manager.")
     elif c.status == CaseStatus.escalated:
         _require_manager(ctx, "Escalated cases can only be resolved by a manager.")
-    enforcement = await _enforce(db, ctx, c, payload.action, payload.reason)
+    enforcement = await _enforce(db, ctx, c, payload.action, payload.reason, payload.note)
     now = _now()
     before = {"status": c.status}
     c.status = CaseStatus.resolved

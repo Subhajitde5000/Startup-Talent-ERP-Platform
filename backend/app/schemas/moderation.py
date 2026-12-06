@@ -44,8 +44,9 @@ class _Strict(BaseModel):
 
 
 class ReportCreate(_Strict):
-    """File a report. Only ``user``, ``organization``, ``job`` and
-    ``review`` targets are accepted today (422 ``TARGET_NOT_SUPPORTED``)."""
+    """File a report. Only ``user``, ``organization``, ``job``,
+    ``review``, ``post`` and ``comment`` (Step 10g) targets are accepted
+    today (422 ``TARGET_NOT_SUPPORTED``)."""
 
     target_type: ModerationTarget
     target_id: UUID
@@ -131,6 +132,24 @@ class ReportReceipt(BaseModel):
     category: ReportCategory
     status: CaseStatus
     created_at: datetime
+
+
+class MyReport(ReportReceipt):
+    """One of my reports (Step 10g). ``outcome``: null while it is open,
+    ``action_taken`` when the case led to a warning, removal or suspension,
+    ``no_action`` when the report or its case was dismissed. Nothing about
+    who acted or why."""
+
+    label: str | None
+    outcome: Literal["action_taken", "no_action"] | None
+    resolved_at: datetime | None
+
+
+class MyReportPage(BaseModel):
+    items: list[MyReport]
+    total: int
+    limit: int
+    offset: int
 
 
 # --------------------------------------------------------------- admin views

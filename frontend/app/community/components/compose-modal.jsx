@@ -1,139 +1,190 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import {
   X,
   AlertTriangle,
-  Plus,
-  Trash2,
   HelpCircle,
   MessageSquare,
-  Vote,
   Sparkles,
   UserPlus,
   BookOpen,
+  Vote,
+  Plus,
+  Trash2,
 } from 'lucide-react';
-import { analyzePostCompliance } from '../community-data';
+import { api } from '@/lib/api/client';
+import { FieldError } from '@/components/async-state';
+import { errorMessage, scanGuidance } from '../community-config';
 
+// API post types (D4: Milestone is `showcase`); a space lists the ones it
+// accepts. Announcements are for space staff and AMAs come in Step 10i, so
+// neither is offered here.
 const POST_TYPES = [
-  { id: 'Question', label: 'Question', icon: HelpCircle, color: 'text-amber-600' },
-  { id: 'Discussion', label: 'Discussion', icon: MessageSquare, color: 'text-indigo-600' },
-  { id: 'Poll', label: 'Poll', icon: Vote, color: 'text-rose-600' },
-  { id: 'Milestone', label: 'Milestone', icon: Sparkles, color: 'text-purple-600' },
-  { id: 'Looking for', label: 'Looking For', icon: UserPlus, color: 'text-blue-600' },
-  { id: 'Resource', label: 'Resource', icon: BookOpen, color: 'text-emerald-600' },
+  { id: 'question', label: 'Question', icon: HelpCircle, color: 'text-amber-600' },
+  { id: 'discussion', label: 'Discussion', icon: MessageSquare, color: 'text-indigo-600' },
+  { id: 'poll', label: 'Poll', icon: Vote, color: 'text-rose-600' },
+  { id: 'showcase', label: 'Milestone', icon: Sparkles, color: 'text-purple-600' },
+  { id: 'looking_for', label: 'Looking For', icon: UserPlus, color: 'text-blue-600' },
+  { id: 'resource', label: 'Resource', icon: BookOpen, color: 'text-emerald-600' },
 ];
+const FIELDS = ['space_id', 'post_type', 'title', 'content', 'tags', 'is_anonymous', 'author_role', 'poll'];
+const POLL_MIN = 2;
+const POLL_MAX = 6;
+const SCAN_DELAY_MS = 700;
+
+/** 422 details -> {field: message}; tag / option errors point at an index, so match by name. */
+function postFieldErrors(err) {
+  const out = {};
+  if (err && Array.isArray(err.details)) {
+    for (const d of err.details) {
+      const field = (Array.isArray(d.loc) ? d.loc : []).find((part) => FIELDS.includes(part));
+      if (field && !out[field]) out[field] = d.msg || 'Invalid value.';
+    }
+  }
+  return out;
+}
+
+/**
+ * The server's content scan on the draft (10g), debounced. It stores
+ * nothing; the same check runs again when the post is published.
+ */
+function useDraftScan(title, content) {
+  const [scan, setScan] = useState({ status: 'idle', result: null });
+  useEffect(() => {
+    const text = content.trim();
+    if (!text) {
+      setScan({ status: 'idle', result: null });
+      return undefined;
+    }
+    const controller = new AbortController();
+    const timer = setTimeout(() => {
+      api.community
+        .scan({ title: title.trim() || null, content: text }, controller.signal)
+        .then((result) => setScan({ status: 'ready', result }))
+        .catch(() => {
+          // Rate limited or offline: the server still checks on publish.
+          if (!controller.signal.aborted) setScan({ status: 'error', result: null });
+        });
+    }, SCAN_DELAY_MS);
+    return () => {
+      clearTimeout(timer);
+      controller.abort();
+    };
+  }, [title, content]);
+  return scan;
+}
 
 export default function ComposeModal({
-  activePersona,
+  viewer,
+  postAs,
   spaces,
-  initialPostType = 'Question',
+  defaultSpaceSlug = 'all',
+  initialPostType = 'question',
   onClose,
   onSubmit,
 }) {
-  const [selectedSpaceId, setSelectedSpaceId] = useState(spaces[0]?.id || 'ask-community');
-  const [postType, setPostType] = useState(initialPostType);
+  // Only spaces the API says this member can post in (D2: no join needed).
+  const postable = useMemo(() => spaces.filter((s) => s.can_post && !s.is_archived), [spaces]);
+  const [selectedSpaceId, setSelectedSpaceId] = useState(
+    () => (postable.find((s) => s.slug === defaultSpaceSlug) || postable[0])?.id || '',
+  );
+  const space = postable.find((s) => s.id === selectedSpaceId) || null;
+  const allowedTypes = POST_TYPES.filter((t) => !space || space.allowed_post_types.includes(t.id));
+  const [chosenType, setChosenType] = useState(initialPostType);
+  const postType = allowedTypes.some((t) => t.id === chosenType) ? chosenType : allowedTypes[0]?.id || chosenType;
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tagsInput, setTagsInput] = useState('');
+  const [isAnonymous, setIsAnonymous] = useState(false);
   const [pollOptions, setPollOptions] = useState(['', '']);
+  const [submitting, setSubmitting] = useState(false);
+  const [fieldErrors, setFieldErrors] = useState({});
+  const [formError, setFormError] = useState('');
 
   // Contextual placeholders based on post type
   const placeholders = {
-    Question: {
+    question: {
       title: 'What is your core question or roadblock?',
       content: 'Provide context, what you have already tried, and exact details...',
       tagHint: 'e.g. GST, SaaS, Export, Stripe',
     },
-    Discussion: {
+    discussion: {
       title: 'Topic or idea for discussion...',
       content: 'Share your perspective, trade-offs, benchmarks, or thesis...',
       tagHint: 'e.g. NextJS, Architecture, Scaling',
     },
-    Poll: {
-      title: 'What question do you want to ask the community?',
-      content: 'Briefly explain the options and the decision context...',
-      tagHint: 'e.g. Fintech, Tools, Benchmarks',
-    },
-    Milestone: {
+    showcase: {
       title: 'What milestone or traction did your team achieve?',
       content: 'Share key metrics, timeline, and 2-3 lessons for other founders...',
       tagHint: 'e.g. Milestone, Traction, Growth, Pilots',
     },
-    'Looking for': {
+    looking_for: {
       title: 'Who or what are you looking for?',
       content: 'Describe the role, tech stack, equity/compensation, and problem space...',
       tagHint: 'e.g. Hiring, CoFounder, FullStack',
     },
-    Resource: {
+    resource: {
       title: 'Title of playbook, guide, or framework...',
       content: 'Provide the step-by-step summary, checklist, or guide...',
       tagHint: 'e.g. Playbook, Compliance, DPIIT, Legal',
     },
+    poll: {
+      title: 'What do you want the community to weigh in on?',
+      content: 'Add context so people can pick the option that fits...',
+      tagHint: 'e.g. Payments, Hiring, Tooling',
+    },
   };
 
-  const currentPlaceholder = placeholders[postType] || placeholders.Question;
+  const currentPlaceholder = placeholders[postType] || placeholders.question;
 
-  // Real-time compliance check
-  const complianceIssues = useMemo(() => {
-    return analyzePostCompliance(title, content);
-  }, [title, content]);
+  // The server's content scan on the draft (10g): block disables Publish.
+  const scan = useDraftScan(title, content);
+  const scanIssues = scan.status === 'ready' ? scan.result.issues : [];
+  const hasCriticalIssue = scan.status === 'ready' && scan.result.verdict === 'block';
+  const willBeFlagged = scan.status === 'ready' && scan.result.verdict === 'flag';
 
-  const hasCriticalIssue = complianceIssues.some((i) => i.type === 'critical');
+  const isPoll = postType === 'poll';
+  const filledOptions = pollOptions.map((o) => o.trim()).filter(Boolean);
+  const pollReady = !isPoll || filledOptions.length >= POLL_MIN;
 
-  const handleAddPollOption = () => {
-    if (pollOptions.length < 6) {
-      setPollOptions([...pollOptions, '']);
-    }
-  };
+  const handleAddPollOption = () => setPollOptions((prev) => (prev.length < POLL_MAX ? [...prev, ''] : prev));
+  const handleRemovePollOption = (index) =>
+    setPollOptions((prev) => (prev.length > POLL_MIN ? prev.filter((_, i) => i !== index) : prev));
+  const handlePollOptionChange = (index, value) =>
+    setPollOptions((prev) => prev.map((o, i) => (i === index ? value : o)));
 
-  const handleRemovePollOption = (idx) => {
-    if (pollOptions.length > 2) {
-      setPollOptions(pollOptions.filter((_, i) => i !== idx));
-    }
-  };
-
-  const handlePollOptionChange = (idx, value) => {
-    const updated = [...pollOptions];
-    updated[idx] = value;
-    setPollOptions(updated);
-  };
-
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim()) return;
-    if (hasCriticalIssue) return;
+    if (!title.trim() || !content.trim() || !space || !pollReady) return;
+    if (hasCriticalIssue || submitting) return;
 
     const tags = tagsInput
       .split(',')
-      .map((t) => t.trim().replace(/^#/, ''))
+      .map((t) => t.trim())
       .filter(Boolean);
 
-    let pollData = null;
-    if (postType === 'Poll') {
-      const validOptions = pollOptions.filter((o) => o.trim().length > 0);
-      if (validOptions.length >= 2) {
-        pollData = {
-          question: title,
-          totalVotes: 0,
-          userVotedOptionId: null,
-          options: validOptions.map((opt, idx) => ({
-            id: `opt_${idx + 1}`,
-            text: opt,
-            votes: 0,
-          })),
-        };
-      }
+    setSubmitting(true);
+    setFieldErrors({});
+    setFormError('');
+    try {
+      await onSubmit({
+        space_id: space.id,
+        post_type: postType,
+        title: title.trim(),
+        content: content.trim(),
+        tags,
+        is_anonymous: space.anonymous_allowed && isAnonymous,
+        ...(postAs ? { author_role: postAs } : {}),
+        // Closes 7 days after posting (the server's default).
+        ...(isPoll ? { poll: { options: filledOptions } } : {}),
+      });
+    } catch (err) {
+      const fields = postFieldErrors(err);
+      setFieldErrors(fields);
+      if (Object.keys(fields).length === 0) setFormError(errorMessage(err, 'Could not publish the post.'));
+      setSubmitting(false);
     }
-
-    onSubmit({
-      spaceId: selectedSpaceId,
-      type: postType,
-      title,
-      content,
-      tags,
-      pollData,
-    });
   };
 
   return (
@@ -143,11 +194,11 @@ export default function ComposeModal({
         <div className="flex items-center justify-between border-b border-[#F2EFE9] pb-3">
           <div className="flex items-center gap-2.5">
             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0F1B2D] text-xs font-bold text-white">
-              {activePersona.avatar}
+              {viewer.avatar}
             </div>
             <div>
-              <p className="text-xs font-bold text-[#0F1B2D]">{activePersona.name}</p>
-              <p className="text-[10px] text-[#5A6E85]">{activePersona.role}</p>
+              <p className="text-xs font-bold text-[#0F1B2D]">{viewer.name}</p>
+              <p className="text-[10px] text-[#5A6E85]">Posting as {viewer.roleLabel}</p>
             </div>
           </div>
           <button
@@ -165,14 +216,14 @@ export default function ComposeModal({
               Select Format
             </label>
             <div className="flex flex-wrap gap-1.5">
-              {POST_TYPES.map((type) => {
+              {allowedTypes.map((type) => {
                 const Icon = type.icon;
                 const isSelected = postType === type.id;
                 return (
                   <button
                     key={type.id}
                     type="button"
-                    onClick={() => setPostType(type.id)}
+                    onClick={() => setChosenType(type.id)}
                     className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                       isSelected
                         ? 'bg-[#0F1B2D] text-white shadow-xs'
@@ -197,12 +248,21 @@ export default function ComposeModal({
               onChange={(e) => setSelectedSpaceId(e.target.value)}
               className="w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#0F1B2D] focus:border-[#0F1B2D] focus:bg-white focus:outline-none transition"
             >
-              {spaces.map((s) => (
+              {postable.length === 0 && <option value="">No spaces available</option>}
+              {postable.map((s) => (
                 <option key={s.id} value={s.id}>
-                  #{s.name} ({s.category})
+                  #{s.name} ({s.kind === 'lounge' ? 'Role Lounge' : 'Open'})
                 </option>
               ))}
             </select>
+            <FieldError>{fieldErrors.space_id || fieldErrors.post_type || fieldErrors.author_role}</FieldError>
+            {postable.length === 0 && (
+              <p className="mt-1 text-[11px] text-[#5A6E85]" role="status">
+                {viewer.emailVerified
+                  ? 'No space accepts posts from you right now.'
+                  : 'Verify your email address to post. Check your inbox for the verification link.'}
+              </p>
+            )}
           </div>
 
           {/* Title Input */}
@@ -213,8 +273,11 @@ export default function ComposeModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={currentPlaceholder.title}
+              maxLength={300}
+              aria-invalid={Boolean(fieldErrors.title)}
               className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs font-semibold text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition"
             />
+            <FieldError>{fieldErrors.title}</FieldError>
           </div>
 
           {/* Content Textarea */}
@@ -225,16 +288,19 @@ export default function ComposeModal({
               value={content}
               onChange={(e) => setContent(e.target.value)}
               placeholder={currentPlaceholder.content}
+              maxLength={10000}
+              aria-invalid={Boolean(fieldErrors.content)}
               className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition leading-relaxed"
             />
+            <FieldError>{fieldErrors.content}</FieldError>
           </div>
 
           {/* Interactive Poll Builder (If Poll selected) */}
-          {postType === 'Poll' && (
+          {isPoll && (
             <div className="space-y-2 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs">
               <div className="flex items-center justify-between mb-1">
                 <span className="font-semibold text-[#0F1B2D]">Poll Options (2 to 6)</span>
-                {pollOptions.length < 6 && (
+                {pollOptions.length < POLL_MAX && (
                   <button
                     type="button"
                     onClick={handleAddPollOption}
@@ -249,12 +315,13 @@ export default function ComposeModal({
                   <input
                     type="text"
                     required
+                    maxLength={120}
                     placeholder={`Option ${i + 1}`}
                     value={opt}
                     onChange={(e) => handlePollOptionChange(i, e.target.value)}
                     className="flex-1 rounded-md border border-[#E5E1D8] bg-white px-2.5 py-1.5 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
                   />
-                  {pollOptions.length > 2 && (
+                  {pollOptions.length > POLL_MIN && (
                     <button
                       type="button"
                       onClick={() => handleRemovePollOption(i)}
@@ -265,6 +332,10 @@ export default function ComposeModal({
                   )}
                 </div>
               ))}
+              <p className="text-[10px] text-[#7B8CA3]">
+                Votes are final and results show after voting. The poll closes 7 days after posting.
+              </p>
+              <FieldError>{fieldErrors.poll}</FieldError>
             </div>
           )}
 
@@ -274,27 +345,58 @@ export default function ComposeModal({
               type="text"
               value={tagsInput}
               onChange={(e) => setTagsInput(e.target.value)}
-              placeholder={`Tags (comma separated): ${currentPlaceholder.tagHint}`}
+              placeholder={`Tags (comma separated, up to 5): ${currentPlaceholder.tagHint}`}
+              aria-invalid={Boolean(fieldErrors.tags)}
               className="w-full rounded-lg border border-[#E5E1D8] bg-white px-3.5 py-2 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition"
             />
+            <FieldError>{fieldErrors.tags}</FieldError>
           </div>
 
-          {/* Subtle Compliance Warning if issue detected */}
-          {complianceIssues.length > 0 && (
-            <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900">
-              {complianceIssues.map((issue, idx) => (
-                <div key={idx} className="flex items-center gap-2">
+          {/* Anonymous posting, only where the space allows it (D3) */}
+          {space?.anonymous_allowed && (
+            <label className="flex items-start gap-2 text-xs text-[#0F1B2D]">
+              <input
+                type="checkbox"
+                checked={isAnonymous}
+                onChange={(e) => setIsAnonymous(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>
+                <span className="font-semibold">Post anonymously</span>
+                <span className="block text-[11px] text-[#5A6E85]">
+                  Your name and role are hidden from other members. You still see the post under My Posts.
+                </span>
+              </span>
+            </label>
+          )}
+
+          {/* Subtle Compliance Warning if the server scan found something (10g) */}
+          {scanIssues.length > 0 && (
+            <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-xs text-amber-900 space-y-1">
+              {scanIssues.map((issue, idx) => (
+                <div key={`${issue.code}-${idx}`} className="flex items-center gap-2">
                   <AlertTriangle
                     size={14}
-                    className={`shrink-0 ${
-                      issue.type === 'critical' ? 'text-red-600' : 'text-amber-600'
-                    }`}
+                    className={`shrink-0 ${issue.verdict === 'block' ? 'text-red-600' : 'text-amber-600'}`}
                   />
                   <p className="text-[11px] leading-tight">
-                    <strong className="font-semibold">{issue.title}:</strong> {issue.guidance}
+                    <strong className="font-semibold">{issue.name}:</strong> {scanGuidance(issue.code)}
                   </p>
                 </div>
               ))}
+              <p className="text-[10px] text-amber-800">
+                {hasCriticalIssue
+                  ? 'This cannot be published until it is fixed.'
+                  : willBeFlagged
+                  ? 'You can still publish: it will be marked for Trust & Safety review.'
+                  : null}
+              </p>
+            </div>
+          )}
+
+          {formError && (
+            <div role="alert" className="rounded-lg border border-[#F1C6C1] bg-[#FEF3F2] p-2.5 text-[11px] text-[#B42318]">
+              {formError}
             </div>
           )}
 
@@ -309,10 +411,10 @@ export default function ComposeModal({
             </button>
             <button
               type="submit"
-              disabled={hasCriticalIssue || !title.trim() || !content.trim()}
+              disabled={hasCriticalIssue || !title.trim() || !content.trim() || !space || !pollReady || submitting}
               className="rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-40 transition shadow-sm"
             >
-              Publish Post
+              {submitting ? 'Publishing…' : 'Publish Post'}
             </button>
           </div>
         </form>
