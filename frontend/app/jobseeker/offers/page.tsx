@@ -115,10 +115,10 @@ function OffersContent() {
               <Link
                 href={`/jobseeker/offers/${offer.id}`}
                 className="fm-btn fm-btn--primary fm-btn--sm"
-                style={{ color: '#fff' }}
+                style={{ backgroundColor: 'var(--fm-green)', color: '#fff' }}
               >
+                <Icon name="documents" size={14} />
                 Review Offer
-                <Icon name="next" size={14} />
               </Link>
             </div>
 
