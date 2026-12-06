@@ -36,7 +36,7 @@ const TAB_OPTIONS = [
 ];
 
 function InvestorProfileContent() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('thesis');
   const [orgId, setOrgId] = useState(null);
@@ -202,8 +202,9 @@ function InvestorProfileContent() {
           title="Investor Profile & Syndicate Thesis"
           subtitle="Your firm thesis, check size, target sectors, and verified portfolio."
           actions={
-            orgStatus === 'ready' ? (
-              <>
+            <>
+              {orgStatus === 'ready' && (
+                <>
                 <Button
                   variant="ghost"
                   onClick={() => {
@@ -220,8 +221,13 @@ function InvestorProfileContent() {
                   <Icon name="edit" size={16} />
                   <span>Edit Profile</span>
                 </Link>
-              </>
-            ) : undefined
+                </>
+              )}
+              <Button variant="ghost" onClick={logout} style={{ color: '#B42318' }}>
+                <Icon name="logout" size={16} />
+                <span>Sign out</span>
+              </Button>
+            </>
           }
         />
 
