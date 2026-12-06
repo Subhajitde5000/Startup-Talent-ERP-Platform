@@ -12,7 +12,6 @@ import {
   EmptyState,
   Icon,
   PageHeader,
-  StatCard,
   ToastProvider,
   useToast,
 } from '@/components/ui/index';
@@ -38,7 +37,7 @@ function JobApplicationCTA({
 }) {
   if (job.own_application_id) {
     return (
-      <Link href={`/jobseeker/applications/${job.own_application_id}`} className="fm-btn fm-btn--light">
+      <Link href={`/jobseeker/applications/${job.own_application_id}`} className="fm-btn fm-btn--ghost">
         {(job.own_application_stage && stageLabels[job.own_application_stage as keyof typeof stageLabels]) ||
           'View application'}
       </Link>
@@ -49,6 +48,7 @@ function JobApplicationCTA({
       <Link
         href={`/login?next=${encodeURIComponent(`/jobseeker/jobs/${job.id}/apply`)}`}
         className="fm-btn fm-btn--primary"
+        style={{ color: '#fff' }}
       >
         Sign in to apply
       </Link>
@@ -61,7 +61,11 @@ function JobApplicationCTA({
     return <Badge variant="neutral">Not eligible or not accepting applications</Badge>;
   }
   return (
-    <Link href={`/jobseeker/jobs/${job.id}/apply`} className="fm-btn fm-btn--primary">
+    <Link
+      href={`/jobseeker/jobs/${job.id}/apply`}
+      className="fm-btn fm-btn--primary"
+      style={{ color: '#fff' }}
+    >
       Apply Now
       <Icon name="next" size={16} />
     </Link>
@@ -165,7 +169,7 @@ function JobDetailContent() {
           />
           <Banner
             action={
-              <Button variant="light" className="fm-btn--sm" onClick={resource.reload}>
+              <Button variant="ghost" className="fm-btn--sm" onClick={resource.reload}>
                 Retry
               </Button>
             }
@@ -205,7 +209,7 @@ function JobDetailContent() {
               <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 6 }}>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
                   <Button
-                    variant="light"
+                    variant="ghost"
                     onClick={handleToggleSave}
                     disabled={saving}
                     aria-pressed={isSaved}
@@ -213,7 +217,7 @@ function JobDetailContent() {
                     <Icon name="shortlist" size={16} />
                     {isSaved ? 'Saved' : 'Save'}
                   </Button>
-                  <Button variant="light" onClick={handleShare}>
+                  <Button variant="ghost" onClick={handleShare}>
                     <Icon name="openElsewhere" size={16} />
                     {copied ? 'Link Copied!' : 'Share'}
                   </Button>
@@ -280,18 +284,40 @@ function JobDetailContent() {
             </div>
 
             <div className="fm-row" style={{ marginTop: 14 }}>
-              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                <StatCard icon="commitments" label="Offered Salary" value={job.salary} />
-              </div>
-              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                <StatCard icon="calendar" label="Date Posted" value={job.posted} />
-              </div>
-              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                <StatCard icon="activity" label="Applications Close" value={job.closes || 'Rolling basis'} />
-              </div>
-              <div style={{ flex: '1 1 180px', minWidth: 0 }}>
-                <StatCard icon="startupProfile" label="Company Industry" value={job.industry} />
-              </div>
+              {[
+                { icon: 'commitments' as const, label: 'Offered Salary', value: job.salary },
+                { icon: 'calendar' as const, label: 'Date Posted', value: job.posted },
+                { icon: 'activity' as const, label: 'Applications Close', value: job.closes || 'Rolling basis' },
+                { icon: 'startupProfile' as const, label: 'Company Industry', value: job.industry },
+              ].map((item) => (
+                <div
+                  key={item.label}
+                  style={{
+                    flex: '1 1 180px',
+                    minWidth: 0,
+                    padding: 12,
+                    borderRadius: 'var(--fm-r-sm)',
+                    background: 'var(--fm-bg)',
+                    border: '1px solid var(--fm-border)',
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--fm-muted)' }}>
+                    <Icon name={item.icon} size={14} />
+                    <span>{item.label}</span>
+                  </div>
+                  <div
+                    style={{
+                      marginTop: 6,
+                      fontSize: 14,
+                      fontWeight: 700,
+                      color: 'var(--fm-ink)',
+                      overflowWrap: 'anywhere',
+                    }}
+                  >
+                    {item.value}
+                  </div>
+                </div>
+              ))}
             </div>
           </Card>
 
@@ -318,7 +344,7 @@ function JobDetailContent() {
                 <h2 className="fm-display" style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>
                   About the Role
                 </h2>
-                <p style={{ margin: 0, fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.65 }}>
+                <p style={{ margin: 0, fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.65, overflowWrap: 'anywhere' }}>
                   {job.description || 'No description provided.'}
                 </p>
               </Card>
@@ -328,7 +354,7 @@ function JobDetailContent() {
                   <h2 className="fm-display" style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>
                     What You Will Do
                   </h2>
-                  <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.6 }}>
+                  <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 8, fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.6, overflowWrap: 'anywhere' }}>
                     {job.responsibilities.map((r, i) => (
                       <li key={i}>{r}</li>
                     ))}
@@ -378,7 +404,7 @@ function JobDetailContent() {
                   <h2 className="fm-display" style={{ margin: '0 0 10px', fontSize: 18, fontWeight: 700 }}>
                     Requirements
                   </h2>
-                  <p style={{ margin: 0, fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
+                  <p style={{ margin: 0, fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                     {job.requirements}
                   </p>
                 </Card>
@@ -390,7 +416,7 @@ function JobDetailContent() {
                     Benefits & offer
                   </h2>
                   {job.what_we_offer && (
-                    <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.65, whiteSpace: 'pre-wrap' }}>
+                    <p style={{ margin: '0 0 10px', fontSize: 14, color: 'var(--fm-muted)', lineHeight: 1.65, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                       {job.what_we_offer}
                     </p>
                   )}
@@ -482,22 +508,22 @@ function JobDetailContent() {
                     fontSize: 13,
                   }}
                 >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ color: 'var(--fm-muted)' }}>Location</span>
-                    <strong style={{ color: 'var(--fm-ink)' }}>{job.loc}</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                    <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Location</span>
+                    <strong style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>{job.loc}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ color: 'var(--fm-muted)' }}>Work Model</span>
-                    <strong style={{ color: 'var(--fm-ink)' }}>{job.mode}</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                    <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Work Model</span>
+                    <strong style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>{job.mode}</strong>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ color: 'var(--fm-muted)' }}>Stage</span>
-                    <strong style={{ color: 'var(--fm-ink)' }}>{job.stage || 'Not provided'}</strong>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12 }}>
+                    <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Stage</span>
+                    <strong style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>{job.stage || 'Not provided'}</strong>
                   </div>
                 </div>
 
                 <div style={{ marginTop: 14 }}>
-                  <Link href={`/jobseeker/companies/${job.company.id}`} className="fm-btn fm-btn--light fm-btn--sm" style={{ width: '100%' }}>
+                  <Link href={`/jobseeker/companies/${job.company.id}`} className="fm-btn fm-btn--ghost fm-btn--sm" style={{ width: '100%' }}>
                     View Company Profile
                     <Icon name="next" size={14} />
                   </Link>

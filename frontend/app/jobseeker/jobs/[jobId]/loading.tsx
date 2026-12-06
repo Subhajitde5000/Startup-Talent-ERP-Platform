@@ -7,7 +7,6 @@ import {
   Skeleton,
   SkeletonCard,
   SkeletonRow,
-  SkeletonStat,
 } from '@/components/ui/index';
 
 export function JobDetailSkeletonContent() {
@@ -28,20 +27,26 @@ export function JobDetailSkeletonContent() {
       </div>
 
       {/* Quick metrics strip skeleton */}
-      <div className="fm-row">
-        <div style={{ flex: '1 1 180px' }}>
-          <SkeletonStat />
+      <Card>
+        <div className="fm-row">
+          {[1, 2, 3, 4].map((i) => (
+            <div
+              key={i}
+              style={{
+                flex: '1 1 180px',
+                minWidth: 0,
+                padding: 12,
+                borderRadius: 'var(--fm-r-sm)',
+                background: 'var(--fm-bg)',
+                border: '1px solid var(--fm-border)',
+              }}
+            >
+              <Skeleton height={12} width={90} />
+              <Skeleton height={18} width="80%" style={{ marginTop: 8 }} />
+            </div>
+          ))}
         </div>
-        <div style={{ flex: '1 1 180px' }}>
-          <SkeletonStat />
-        </div>
-        <div style={{ flex: '1 1 180px' }}>
-          <SkeletonStat />
-        </div>
-        <div style={{ flex: '1 1 180px' }}>
-          <SkeletonStat />
-        </div>
-      </div>
+      </Card>
 
       {/* 2-column Bento skeleton */}
       <div className="fm-row" style={{ alignItems: 'flex-start' }}>
