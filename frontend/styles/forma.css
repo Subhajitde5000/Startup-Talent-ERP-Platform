@@ -182,6 +182,17 @@
 .fm-step--current .fm-step__dot  { background: var(--fm-gold); border-color: var(--fm-gold); color: var(--fm-ink);
                                    font-weight: 700; box-shadow: 0 0 0 6px rgba(233, 180, 76, 0.25); }
 .fm-step--current .fm-step__label { color: var(--fm-cream); font-weight: 600; }
+.fm-stepper--light .fm-step__dot { border-color: var(--fm-border); color: var(--fm-ink-soft); }
+.fm-stepper--light .fm-step__line { background: var(--fm-border); }
+.fm-stepper--light .fm-step__label { color: var(--fm-ink-soft); }
+.fm-stepper--light .fm-step--done .fm-step__dot {
+  background: var(--fm-green-soft);
+  border-color: var(--fm-green-soft);
+  color: var(--fm-green-deep);
+}
+.fm-stepper--light .fm-step--done .fm-step__line { background: var(--fm-green-soft); }
+.fm-stepper--light .fm-step--done .fm-step__label,
+.fm-stepper--light .fm-step--current .fm-step__label { color: var(--fm-green-deep); }
 
 /* ---------- 11. Progress ring (SVG) ---------- */
 .fm-ring { position: relative; width: 150px; height: 150px; }

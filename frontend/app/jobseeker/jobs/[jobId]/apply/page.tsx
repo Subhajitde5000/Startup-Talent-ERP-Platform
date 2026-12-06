@@ -423,6 +423,7 @@ function JobApplyContent() {
             <StageStepper
               steps={APPLY_STEPS}
               currentIndex={submitted ? APPLY_STEPS.length : step - 1}
+              className="fm-stepper--light"
             />
           </Card>
 
