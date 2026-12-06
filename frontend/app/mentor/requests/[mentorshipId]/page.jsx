@@ -149,6 +149,7 @@ function MentorRequestDetailContent() {
                   <Link
                     href={`/mentor/discover/${encodeURIComponent(startup.handle || startup.user_id)}?from_request=${encodeURIComponent(request.id)}`}
                     className="fm-btn fm-btn--light"
+                    style={{ color: 'var(--fm-green-deep)' }}
                   >
                     <span>See startup profile</span>
                     <Icon name="startupProfile" size={16} />
