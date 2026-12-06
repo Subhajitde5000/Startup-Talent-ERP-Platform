@@ -461,7 +461,12 @@ function JobApplyContent() {
                     Track in Applications
                     <Icon name="next" size={16} />
                   </Link>
-                  <Link href="/jobseeker/jobs" className="fm-btn fm-btn--light">
+                  <Link
+                    href="/jobseeker/jobs"
+                    className="fm-btn fm-btn--light"
+                    style={{ color: 'var(--fm-green-deep)' }}
+                  >
+                    <Icon name="search" size={16} />
                     Search More Jobs
                   </Link>
                 </div>
