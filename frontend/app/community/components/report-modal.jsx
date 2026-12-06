@@ -2,44 +2,14 @@
 
 import React, { useState } from 'react';
 import { X, Flag } from 'lucide-react';
-import { api } from '@/lib/api/client';
-import { FieldError, fieldErrorsFrom } from '@/components/async-state';
-import { REPORT_CATEGORIES, errorMessage } from '../community-config';
 
-/**
- * Report a post to Trust & Safety (Step 10g). The report goes to the shared
- * moderation queue (15e); the reporter is never shown to the author or to
- * space moderators. The server checks everything: 10+ characters of detail,
- * no reporting yourself (409 SELF_REPORT), one open report per item
- * (409 DUPLICATE_REPORT), and the rate limit.
- */
-export default function ReportModal({ post, onClose, onReported }) {
-  const [reason, setReason] = useState(REPORT_CATEGORIES[0].value);
+export default function ReportModal({
+  post,
+  onClose,
+  onSubmitReport,
+}) {
+  const [reason, setReason] = useState('UNSOLICITED_FUNDRAISING');
   const [notes, setNotes] = useState('');
-  const [submitting, setSubmitting] = useState(false);
-  const [fieldErrors, setFieldErrors] = useState({});
-  const [formError, setFormError] = useState('');
-
-  const handleSubmit = async () => {
-    if (submitting) return;
-    setSubmitting(true);
-    setFieldErrors({});
-    setFormError('');
-    try {
-      await api.reports.create({
-        target_type: 'post',
-        target_id: post.id,
-        category: reason,
-        description: notes.trim(),
-      });
-      onReported();
-    } catch (err) {
-      const fields = fieldErrorsFrom(err);
-      setFieldErrors(fields);
-      if (!fields.description && !fields.category) setFormError(errorMessage(err, 'Could not send the report.'));
-      setSubmitting(false);
-    }
-  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1B2D]/60 p-4 backdrop-blur-sm animate-in fade-in">
@@ -67,13 +37,12 @@ export default function ReportModal({ post, onClose, onReported }) {
               onChange={(e) => setReason(e.target.value)}
               className="w-full rounded-lg border border-[#E5E1D8] bg-white p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
             >
-              {REPORT_CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
+              <option value="UNSOLICITED_FUNDRAISING">Unsolicited Securities Pitch / Public Fundraising</option>
+              <option value="PII_HARVESTING">Sharing Personal Phone/PAN/Aadhaar/UPI PII</option>
+              <option value="UPFRONT_FEE_SCAM">Job/Interview Upfront Fee Solicitation</option>
+              <option value="SPAM_COMMERCIAL">Commercial Spam / Unaffiliated Affiliate Links</option>
+              <option value="HARASSMENT_ABUSE">Harassment or Abusive Conduct</option>
             </select>
-            <FieldError>{fieldErrors.category}</FieldError>
           </div>
 
           <div>
@@ -83,20 +52,11 @@ export default function ReportModal({ post, onClose, onReported }) {
             <textarea
               rows={3}
               value={notes}
-              maxLength={2000}
               onChange={(e) => setNotes(e.target.value)}
-              aria-invalid={Boolean(fieldErrors.description)}
               placeholder="Describe why this post violates community guidelines..."
               className="w-full rounded-lg border border-[#E5E1D8] p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
             />
-            <FieldError>{fieldErrors.description}</FieldError>
           </div>
-
-          {formError && (
-            <div role="alert" className="rounded-lg border border-[#F1C6C1] bg-[#FEF3F2] p-2.5 text-[11px] text-[#B42318]">
-              {formError}
-            </div>
-          )}
         </div>
 
         <div className="mt-5 flex items-center justify-end gap-2 border-t border-[#F2EFE9] pt-4">
@@ -107,11 +67,10 @@ export default function ReportModal({ post, onClose, onReported }) {
             Cancel
           </button>
           <button
-            onClick={handleSubmit}
-            disabled={submitting}
-            className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition disabled:opacity-50"
+            onClick={() => onSubmitReport(reason, notes)}
+            className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition"
           >
-            {submitting ? 'Sending…' : 'Submit Report'}
+            Submit Report
           </button>
         </div>
       </div>

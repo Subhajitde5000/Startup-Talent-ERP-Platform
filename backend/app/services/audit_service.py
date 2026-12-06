@@ -196,21 +196,6 @@ ACTION_CATEGORY: dict[AuditAction, AuditCategory] = {
     AuditAction.ai_review_closed: AuditCategory.admin_action,
     AuditAction.ai_review_subject_viewed: AuditCategory.sensitive_access,
     # Step 15p
-    AuditAction.community_space_created: AuditCategory.admin_action,
-    AuditAction.community_space_updated: AuditCategory.admin_action,
-    AuditAction.community_space_role_set: AuditCategory.admin_action,
-    AuditAction.community_post_hidden: AuditCategory.moderation,
-    AuditAction.community_post_unhidden: AuditCategory.moderation,
-    AuditAction.community_post_pinned: AuditCategory.moderation,
-    AuditAction.community_post_unpinned: AuditCategory.moderation,
-    AuditAction.community_post_locked: AuditCategory.moderation,
-    AuditAction.community_post_unlocked: AuditCategory.moderation,
-    AuditAction.community_poll_closed: AuditCategory.moderation,
-    AuditAction.community_comment_hidden: AuditCategory.moderation,
-    AuditAction.community_comment_unhidden: AuditCategory.moderation,
-    AuditAction.community_author_revealed: AuditCategory.sensitive_access,
-    AuditAction.community_mute_created: AuditCategory.moderation,
-    AuditAction.community_mute_lifted: AuditCategory.moderation,
     AuditAction.content_created: AuditCategory.admin_action,
     AuditAction.content_updated: AuditCategory.admin_action,
     AuditAction.content_published: AuditCategory.admin_action,
@@ -267,14 +252,6 @@ class AuditActor:
 SYSTEM_CLI = AuditActor(
     actor_id=None, actor_role=AuditActorRole.system, source_app=AuditSourceApp.cli
 )
-
-
-def actor_for_member_app(user_id: uuid.UUID) -> AuditActor:
-    """Step 10h: a community member acting as a space moderator or host in
-    the member app (no admin session, so no session id or request route)."""
-    return AuditActor(
-        actor_id=user_id, actor_role=AuditActorRole.member, source_app=AuditSourceApp.app
-    )
 
 
 def actor_from_ctx(ctx: AdminContext) -> AuditActor:

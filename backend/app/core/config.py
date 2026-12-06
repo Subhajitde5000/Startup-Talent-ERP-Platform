@@ -147,32 +147,6 @@ class Settings(BaseSettings):
     # Step 15i: consent decisions (POST /consents/{id}) per user per window.
     CONSENT_CHANGE_LIMIT: int = Field(default=30, ge=1)
     CONSENT_CHANGE_WINDOW_SECONDS: int = Field(default=3600, ge=1)
-    # Steps 10a-10d community (see COMMUNITY.md). Writes per user per window;
-    # accounts younger than COMMUNITY_NEW_ACCOUNT_DAYS get the tighter daily
-    # caps. Own posts and comments can be edited for EDIT_WINDOW minutes.
-    COMMUNITY_EDIT_WINDOW_MINUTES: int = Field(default=60, ge=1, le=10080)
-    COMMUNITY_NEW_ACCOUNT_DAYS: int = Field(default=7, ge=0, le=90)
-    COMMUNITY_POST_LIMIT: int = Field(default=5, ge=1)
-    COMMUNITY_POST_WINDOW_SECONDS: int = Field(default=600, ge=1)
-    COMMUNITY_POST_DAILY_LIMIT: int = Field(default=20, ge=1)
-    COMMUNITY_NEW_ACCOUNT_POST_DAILY_LIMIT: int = Field(default=5, ge=1)
-    COMMUNITY_COMMENT_LIMIT: int = Field(default=10, ge=1)
-    COMMUNITY_COMMENT_WINDOW_SECONDS: int = Field(default=60, ge=1)
-    COMMUNITY_COMMENT_DAILY_LIMIT: int = Field(default=200, ge=1)
-    COMMUNITY_NEW_ACCOUNT_COMMENT_DAILY_LIMIT: int = Field(default=50, ge=1)
-    COMMUNITY_REACTION_LIMIT: int = Field(default=60, ge=1)
-    COMMUNITY_REACTION_WINDOW_SECONDS: int = Field(default=60, ge=1)
-    COMMUNITY_VIEW_LIMIT: int = Field(default=120, ge=1)
-    COMMUNITY_VIEW_WINDOW_SECONDS: int = Field(default=60, ge=1)
-    COMMUNITY_JOIN_LIMIT: int = Field(default=30, ge=1)
-    COMMUNITY_JOIN_WINDOW_SECONDS: int = Field(default=60, ge=1)
-    COMMUNITY_PIN_LIMIT: int = Field(default=3, ge=1, le=20)
-    # Step 10g: the compose-box content check (stores nothing).
-    COMMUNITY_SCAN_LIMIT: int = Field(default=30, ge=1)
-    COMMUNITY_SCAN_WINDOW_SECONDS: int = Field(default=60, ge=1)
-    # Step 10h: managers revealing who wrote a post or comment (audited).
-    COMMUNITY_AUTHOR_LOOKUP_LIMIT: int = Field(default=20, ge=1)
-    COMMUNITY_AUTHOR_LOOKUP_WINDOW_SECONDS: int = Field(default=3600, ge=1)
     # Step 15q: GET /admin/analytics per admin per window (it runs about 40
     # count queries, so a stuck refresh loop must not hammer the database).
     ADMIN_ANALYTICS_LIMIT: int = Field(default=30, ge=1)

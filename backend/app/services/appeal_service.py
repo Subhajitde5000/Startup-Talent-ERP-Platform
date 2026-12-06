@@ -26,9 +26,6 @@ Rules (plan 15f, approved):
   again (mentor rating recomputed). What happened is kept in ``reversal``;
   something no longer reversible (deleted account, job closed since) is
   recorded, not forced. The case keeps its resolution and history.
-- Step 10h: the author of a removed community post or comment may appeal
-  (anonymous ones too: the server knows the author). Overturning puts it
-  back to the status and reason it had before the removal.
 - No notification is sent (D4): the appellant sees the outcome and
   ``decision_note`` in ``GET /moderation/decisions``.
 - Every admin write records one ``audit_events`` row (category
@@ -65,7 +62,6 @@ from app.models.appeal import (
     ModerationAppeal,
 )
 from app.models.audit import AuditAction, AuditTargetType
-from app.models.community import CommunityComment, CommunityPost, PostStatus
 from app.models.job import Job, JobStatus
 from app.models.moderation import (
     PRIORITY_RANK,
@@ -98,7 +94,6 @@ from app.services import (
     moderation_service,
     session_review_service,
 )
-from app.services import community_access as community
 from app.services.admin_staff_service import write_guard
 from app.services.rate_limiter import rate_limiter
 
@@ -163,15 +158,6 @@ async def _live_org(db: AsyncSession, org_id: uuid.UUID | None) -> Organization 
     return org if org is not None and org.deleted_at is None else None
 
 
-_CONTENT = (ModerationTarget.post, ModerationTarget.comment)
-
-
-async def _content_author(db: AsyncSession, c: ModerationCase) -> uuid.UUID | None:
-    """10h: who wrote the post or comment a case is about."""
-    model = CommunityPost if c.subject_type == ModerationTarget.post else CommunityComment
-    return await db.scalar(select(model.author_id).where(model.id == c.subject_id))
-
-
 @dataclass
 class Standing:
     org_id: uuid.UUID | None
@@ -187,9 +173,6 @@ async def _standing(db: AsyncSession, c: ModerationCase, user: User) -> Standing
             select(SessionReview.reviewer_id).where(SessionReview.id == c.subject_id)
         )
         return Standing(None) if author == user.id else None
-    if c.subject_type in _CONTENT:
-        author = await _content_author(db, c)
-        return Standing(None) if author is not None and author == user.id else None
     org = await _live_org(db, await _subject_org_id(db, c))
     if org is None:
         return None
@@ -292,17 +275,7 @@ async def list_decisions(
 ) -> MyDecisionPage:
     if organization_id is None:
         authored = select(SessionReview.id).where(SessionReview.reviewer_id == user.id)
-        my_posts = select(CommunityPost.id).where(CommunityPost.author_id == user.id)
-        my_comments = select(CommunityComment.id).where(CommunityComment.author_id == user.id)
         about: ColumnElement[bool] = or_(
-            and_(
-                ModerationCase.subject_type == ModerationTarget.post,
-                ModerationCase.subject_id.in_(my_posts),
-            ),
-            and_(
-                ModerationCase.subject_type == ModerationTarget.comment,
-                ModerationCase.subject_id.in_(my_comments),
-            ),
             and_(
                 ModerationCase.subject_type == ModerationTarget.user,
                 ModerationCase.subject_id == user.id,
@@ -652,8 +625,6 @@ async def _appellant_of(
             select(SessionReview.reviewer_id).where(SessionReview.id == c.subject_id)
         )
         return author, None
-    if c.subject_type in _CONTENT:
-        return await _content_author(db, c), None
     org = await _live_org(db, await _subject_org_id(db, c))
     return None, (org.id if org is not None else None)
 
@@ -803,25 +774,6 @@ async def _reverse(
         if target.mentor_id is not None:
             await session_review_service.refresh_mentor_rating(db, target.mentor_id)
         return {"review_restored": True}
-    if action == ResolutionAction.removed and subject in _CONTENT:
-        target = await ms._load_target(db, subject, c.subject_id, lock=True)
-        if target is None or target.gone:
-            return {"content_restored": False, "status": "deleted"}
-        row: CommunityPost | CommunityComment = target.row
-        if row.status != PostStatus.removed:
-            return {"content_restored": False, "status": row.status}
-        before = enforcement.get("status_before") or PostStatus.published.value
-        if before in (PostStatus.published.value, PostStatus.flagged.value):
-            before = await community.restored_status(db, subject, row.id)
-        await community.apply_status(
-            db,
-            row,
-            before,
-            reason=enforcement.get("reason_before"),
-            by=ctx.user.id,
-            via=enforcement.get("via_before") or "admin",
-        )
-        return {"content_restored": True, "status_after": str(before)}
     return {"reversed": False}
 
 
