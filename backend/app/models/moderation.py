@@ -32,7 +32,8 @@ Deviations from schema.sql (approved in the 15e plan):
 - Partial unique index: one active case per subject and case type.
 
 ``user_reports``
-- ``category`` free text -> CHECK list (``ReportCategory``).
+- ``category`` free text -> CHECK list (``ReportCategory``; Step 10g adds
+  ``solicitation``).
 - Added ``dismiss_reason``; ``description`` NOT NULL.
 - Partial unique index: one open report per reporter and target.
 """
@@ -124,18 +125,23 @@ class ReportCategory(enum.StrEnum):
     no_show = "no_show"
     confidentiality_breach = "confidentiality_breach"
     privacy = "privacy"
+    # Step 10g: unsolicited fundraising / securities offers in the community.
+    solicitation = "solicitation"
     other = "other"
 
 
-# Targets that can be reported or opened as a case today (plan D1). Post,
-# comment and message wait for Step 10 / messaging; application, offer and
-# document are private objects with their own visibility rules.
+# Targets that can be reported or opened as a case today (plan D1; Step
+# 10g adds community posts and comments). Message waits for messaging;
+# application, offer and document are private objects with their own
+# visibility rules.
 SUPPORTED_TARGETS: frozenset[ModerationTarget] = frozenset(
     {
         ModerationTarget.user,
         ModerationTarget.organization,
         ModerationTarget.job,
         ModerationTarget.review,
+        ModerationTarget.post,
+        ModerationTarget.comment,
     }
 )
 
@@ -157,6 +163,7 @@ CATEGORY_SEVERITY: dict[ReportCategory, SeverityLevel] = {
     ReportCategory.harassment: SeverityLevel.medium,
     ReportCategory.discrimination: SeverityLevel.medium,
     ReportCategory.privacy: SeverityLevel.medium,
+    ReportCategory.solicitation: SeverityLevel.medium,
 }
 
 # D4: priority from severity, and the SLA window of each priority.

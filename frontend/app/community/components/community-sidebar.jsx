@@ -21,20 +21,21 @@ import {
 } from 'lucide-react';
 
 export default function CommunitySidebar({
-  activePersona,
+  viewer,
+  isAdminView = false,
+  stats,
   spaces,
+  spacesStatus,
+  spacesError,
+  onRetrySpaces,
   selectedSpaceSlug,
   onSelectSpace,
-  postsCount,
   onShowToast,
   currentRole = 'startup',
 }) {
-  // Check access to a space
-  const canAccessSpace = (space) => {
-    if (activePersona.roleKey === 'admin') return true;
-    if (space.allowedRoles.includes('all')) return true;
-    return space.allowedRoles.includes(activePersona.roleKey);
-  };
+  // Access comes from the API (`has_access`); admins see every space.
+  const canAccessSpace = (space) => isAdminView || space.has_access;
+  const statValue = (key) => (stats?.status === 'ready' ? stats.data[key] : '—');
 
   return (
     <aside className="space-y-5">
@@ -42,36 +43,38 @@ export default function CommunitySidebar({
       <div className="rounded-xl border border-[#E5E1D8] bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-sm">
-            {activePersona.avatar}
+            {viewer.avatar}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-sm font-bold text-[#0F1B2D]">
-                {activePersona.name}
+                {viewer.name}
               </span>
-              {activePersona.verified && (
+              {viewer.verified && (
                 <CheckCircle2 size={13} className="shrink-0 text-[#B8955A]" />
               )}
             </div>
-            <p className="truncate text-xs text-[#5A6E85]">{activePersona.role}</p>
+            <p className="truncate text-xs text-[#5A6E85]">{viewer.roleLabel}</p>
           </div>
         </div>
 
-        {/* Persona Stats */}
-        <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-[#F2EFE9] pt-3 text-center">
-          <div className="rounded-lg bg-[#FAF8F4] p-2">
-            <p className="text-base font-bold text-[#0F1B2D]">
-              {activePersona.helpfulAnswersCount}
-            </p>
-            <p className="text-[10px] text-[#5A6E85]">Helpful Votes</p>
+        {/* My community stats (GET /community/me/stats); members only */}
+        {!isAdminView && (
+          <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-[#F2EFE9] pt-3 text-center">
+            <div className="rounded-lg bg-[#FAF8F4] p-2">
+              <p className="text-base font-bold text-[#0F1B2D]">
+                {statValue('helpful_votes_received')}
+              </p>
+              <p className="text-[10px] text-[#5A6E85]">Helpful Votes</p>
+            </div>
+            <div className="rounded-lg bg-[#FAF8F4] p-2">
+              <p className="text-base font-bold text-emerald-800">
+                {statValue('accepted_answers')}
+              </p>
+              <p className="text-[10px] text-[#5A6E85]">Accepted Solutions</p>
+            </div>
           </div>
-          <div className="rounded-lg bg-[#FAF8F4] p-2">
-            <p className="text-base font-bold text-emerald-800">
-              {activePersona.acceptedAnswersCount}
-            </p>
-            <p className="text-[10px] text-[#5A6E85]">Accepted Solutions</p>
-          </div>
-        </div>
+        )}
       </div>
 
       {/* Global Community Hub Card */}
@@ -148,17 +151,21 @@ export default function CommunitySidebar({
               />
               <span>All Open Feeds</span>
             </span>
-            <span
-              className={`text-[10px] rounded-full px-1.5 py-0.5 ${
-                selectedSpaceSlug === 'all' ? 'bg-white/20 text-white' : 'text-[#7B8CA3]'
-              }`}
-            >
-              {postsCount}
-            </span>
           </button>
 
+          {spacesStatus === 'loading' && (
+            <p className="px-2.5 py-2 text-[11px] text-[#7B8CA3]" role="status">Loading spaces…</p>
+          )}
+          {spacesStatus === 'error' && (
+            <div role="alert" className="rounded-lg bg-[#FEF3F2] px-2.5 py-2 text-[11px] text-[#B42318]">
+              <p>{spacesError}</p>
+              <button type="button" onClick={onRetrySpaces} className="mt-1 font-semibold underline">
+                Try again
+              </button>
+            </div>
+          )}
           {spaces
-            .filter((s) => s.categoryKey === 'open')
+            .filter((s) => s.kind === 'open')
             .map((space) => {
               const isSelected = selectedSpaceSlug === space.slug;
               return (
@@ -171,8 +178,8 @@ export default function CommunitySidebar({
                       : 'text-[#5A6E85] hover:bg-[#FAF8F4] hover:text-[#0F1B2D]'
                   }`}
                 >
-                  <span className="truncate"># {space.name}</span>
-                  {space.isJoined && (
+                  <span className="truncate"># {space.name}{space.is_archived && ' (archived)'}</span>
+                  {space.is_member && (
                     <span className="h-1.5 w-1.5 rounded-full bg-[#B8955A]" />
                   )}
                 </button>
@@ -188,7 +195,7 @@ export default function CommunitySidebar({
           </h3>
           <div className="space-y-1">
             {spaces
-              .filter((s) => s.categoryKey === 'lounge')
+              .filter((s) => s.kind === 'lounge')
               .map((lounge) => {
                 const hasAccess = canAccessSpace(lounge);
                 const isSelected = selectedSpaceSlug === lounge.slug;
@@ -200,7 +207,7 @@ export default function CommunitySidebar({
                       if (hasAccess) {
                         onSelectSpace(lounge.slug);
                       } else {
-                        onShowToast(`Locked: ${lounge.audience}. Switch role to enter.`);
+                        onShowToast(`Locked: ${lounge.audience || 'members with this role'} only.`);
                       }
                     }}
                     className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${
@@ -213,7 +220,7 @@ export default function CommunitySidebar({
                   >
                     <span className="flex items-center gap-2 truncate">
                       {!hasAccess && <Lock size={12} className="shrink-0 text-[#A0AEC0]" />}
-                      <span className="truncate">{lounge.name}</span>
+                      <span className="truncate">{lounge.name}{lounge.is_archived && ' (archived)'}</span>
                     </span>
                     <span
                       className={`text-[9px] font-semibold uppercase px-1.5 py-0.5 rounded ${
