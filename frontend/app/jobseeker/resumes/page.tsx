@@ -422,8 +422,9 @@ function MyResumesContent() {
                           <Link
                             href={`/jobseeker/resumes/${res.id}/tailor`}
                             className="fm-btn fm-btn--primary fm-btn--sm"
-                            style={{ flex: '1 1 80px', color: '#fff' }}
+                            style={{ flex: '1 1 80px', backgroundColor: 'var(--fm-green)', color: '#fff' }}
                           >
+                            <Icon name="readiness" size={13} />
                             Tailor
                           </Link>
                         </div>

@@ -219,10 +219,10 @@ function TrainerHomeContent() {
                                 : `/jobseeker/practice/${session.id}`
                             }
                             className="fm-btn fm-btn--primary fm-btn--sm"
-                            style={{ color: '#fff' }}
+                            style={{ backgroundColor: 'var(--fm-green)', color: '#fff' }}
                           >
                             {isCompleted ? 'Practice Again' : 'Resume'}
-                            <Icon name="next" size={14} />
+                            <Icon name="practice" size={14} />
                           </Link>
                         </div>
                       </div>

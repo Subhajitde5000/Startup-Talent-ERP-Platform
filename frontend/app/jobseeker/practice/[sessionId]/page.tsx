@@ -171,8 +171,9 @@ function LivePracticeSessionContent() {
                   <Link
                     href={`/jobseeker/practice/${session.id}/video`}
                     className="fm-btn fm-btn--primary fm-btn--sm"
-                    style={{ color: '#fff' }}
+                    style={{ backgroundColor: 'var(--fm-green)', color: '#fff' }}
                   >
+                    <Icon name="monitor" size={14} />
                     Open Video Studio
                   </Link>
                 )}
