@@ -127,27 +127,25 @@ function MentorSessionDetailContent() {
     };
   }, [sessionId, reload]);
 
-  const myHandle = mentorship?.mentor.handle || null;
   useEffect(() => {
     if (!reschedule) return undefined;
-    if (!myHandle) return undefined;
-    let alive = true;
-    (async () => {
-      setSlotsPhase('loading');
-      try {
-        const data = await api.availability.slots(myHandle, { days: 28 });
-        if (!alive) return;
-        setSlots(data.items);
+    const controller = new AbortController();
+    setSlotsPhase('loading');
+    api.availability
+      .mySlots({ days: 28 }, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        setSlots(data.items || []);
         setSlotsPhase('ready');
-      } catch {
-        if (!alive) return;
+      })
+      .catch(() => {
+        if (controller.signal.aborted) return;
         setSlotsPhase('error');
-      }
-    })();
+      });
     return () => {
-      alive = false;
+      controller.abort();
     };
-  }, [reschedule, myHandle]);
+  }, [reschedule]);
 
   const submitSummary = async () => {
     setSummaryErrs({});
@@ -584,10 +582,12 @@ function MentorSessionDetailContent() {
                 {slotsPhase === 'ready' && slots.length > 0 ? (
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, maxHeight: 180, overflowY: 'auto' }}>
                     {slots.map((slot) => {
-                      const dateStr = new Date(slot.start).toLocaleDateString('en-CA', {
-                        timeZone: 'Asia/Kolkata',
-                      });
-                      const timeStr = slot.start.slice(11, 16);
+                      const dateStr =
+                        slot.local_date ||
+                        new Date(slot.start).toLocaleDateString('en-CA', {
+                          timeZone: 'Asia/Kolkata',
+                        });
+                      const timeStr = String(slot.local_start || '').slice(0, 5);
                       const checked = newDate === dateStr && newTime === timeStr;
                       return (
                         <label

@@ -91,8 +91,9 @@ function MentorSessionsContent() {
   const [sessions, setSessions] = useState([]);
   const [mentorships, setMentorships] = useState([]);
   const [slots, setSlots] = useState([]);
-  const [slotsPhase, setSlotsPhase] = useState('loading'); // loading|ready|error|nohandle
+  const [slotsPhase, setSlotsPhase] = useState('loading'); // loading|ready|error
   const [slotsError, setSlotsError] = useState('');
+  const [slotsReload, setSlotsReload] = useState(0);
   const [phase, setPhase] = useState('loading'); // loading|ready|error
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
@@ -110,6 +111,7 @@ function MentorSessionsContent() {
     session_type: 'advisory',
     date: '',
     time: '',
+    slotStart: '',
     duration: '45',
   });
   const [formErrs, setFormErrs] = useState({});
@@ -165,47 +167,29 @@ function MentorSessionsContent() {
     };
   }, [reload]);
 
-  const myHandle = user?.handle || null;
   useEffect(() => {
-    let alive = true;
-    (async () => {
-      let handle = myHandle;
-      if (!handle) {
-        try {
-          const me = await api.users.me();
-          if (me.handle) handle = me.handle;
-        } catch {
-          // ignore
-        }
-      }
-      if (!handle) {
-        setSlotsPhase('nohandle');
-        return;
-      }
-      setSlotsPhase('loading');
-      setSlotsError('');
-      try {
-        const data = await api.availability.slots(handle, { days: 28 });
-        if (!alive) return;
+    if (!user) return undefined;
+    const controller = new AbortController();
+    setSlotsPhase('loading');
+    setSlotsError('');
+    api.availability
+      .mySlots({ days: 28 }, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
         setSlots(data.items || []);
         setSlotsPhase('ready');
-      } catch (err) {
-        if (!alive) return;
-        if (err instanceof ApiError && err.status === 404) {
-          setSlots([]);
-          setSlotsPhase('ready');
-        } else {
-          setSlotsError(
-            err instanceof ApiError ? err.message : 'Could not load your open slots.',
-          );
-          setSlotsPhase('error');
-        }
-      }
-    })();
+      })
+      .catch((err) => {
+        if (controller.signal.aborted) return;
+        setSlotsError(
+          err instanceof ApiError ? err.message : 'Could not load your open slots.',
+        );
+        setSlotsPhase('error');
+      });
     return () => {
-      alive = false;
+      controller.abort();
     };
-  }, [reload, myHandle]);
+  }, [reload, slotsReload, user]);
 
   const mentorshipById = useMemo(() => {
     const map = new Map();
@@ -258,6 +242,7 @@ function MentorSessionsContent() {
       session_type: 'advisory',
       date: '',
       time: '',
+      slotStart: '',
       duration: '45',
     });
     setSchedule(true);
@@ -270,11 +255,11 @@ function MentorSessionsContent() {
       setFormErrs({ mentorship_id: 'Choose a startup.' });
       return;
     }
-    if (!form.date || !form.time) {
-      setFormErrs({ scheduled_at: 'Pick an open slot (date and time).' });
+    if (!form.slotStart && (!form.date || !form.time)) {
+      setFormErrs({ scheduled_at: 'Pick an open slot or enter a date and time.' });
       return;
     }
-    const scheduledAt = istWallClockToIso(form.date, form.time);
+    const scheduledAt = form.slotStart || istWallClockToIso(form.date, form.time);
     if (!scheduledAt) {
       setFormErrs({ scheduled_at: 'That date and time could not be read.' });
       return;
@@ -296,7 +281,7 @@ function MentorSessionsContent() {
         setFormErrs(fieldErrs);
       } else if (err instanceof ApiError && err.status === 409) {
         setFormErrs({ scheduled_at: err.message });
-        setSlotsPhase('idle');
+        setSlotsReload((n) => n + 1);
       } else {
         setFormError(
           err instanceof ApiError ? err.message : 'Could not schedule the session.',
@@ -825,16 +810,12 @@ function MentorSessionsContent() {
                 <Card variant="warn">
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, fontSize: 12 }}>
                     <span>{slotsError}</span>
-                    <Button variant="sm" onClick={() => setSlotsPhase('idle')}>Retry</Button>
+                    <Button variant="sm" onClick={() => setSlotsReload((n) => n + 1)}>Retry</Button>
                   </div>
                 </Card>
-              ) : slotsPhase === 'nohandle' ? (
-                <p className="fm-muted" style={{ fontSize: 12, margin: 0 }}>
-                  Your mentor profile has no public handle yet, so startups cannot book you. Set it up in your profile first.
-                </p>
               ) : slots.length === 0 ? (
                 <div style={{ padding: 12, borderRadius: 'var(--fm-r-sm)', border: '1px dashed var(--fm-border)', background: 'var(--fm-bg)', textAlign: 'center' }}>
-                  <p className="fm-muted" style={{ fontSize: 12, margin: 0 }}>No open slots in the next 28 days.</p>
+                  <p className="fm-muted" style={{ fontSize: 12, margin: 0 }}>No open slots in the next 28 days. Enter a date and time below, or set weekly windows.</p>
                   <Link href="/mentor/profile?tab=availability" className="fm-link" style={{ display: 'inline-block', marginTop: 6, fontSize: 12 }}>
                     Set weekly availability now
                   </Link>
@@ -842,10 +823,9 @@ function MentorSessionsContent() {
               ) : (
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: 8, maxHeight: 180, overflowY: 'auto' }}>
                   {slots.map((slot) => {
-                    const value = `${istDateInput(slot.start)}|${slot.start.slice(11, 16)}`;
-                    const checked =
-                      form.date === istDateInput(slot.start) &&
-                      form.time === slot.start.slice(11, 16);
+                    const checked = form.slotStart === slot.start;
+                    const localDate = slot.local_date || istDateInput(slot.start);
+                    const localTime = String(slot.local_start || '').slice(0, 5);
                     return (
                       <label
                         key={slot.start}
@@ -867,18 +847,39 @@ function MentorSessionsContent() {
                           onChange={() =>
                             setForm({
                               ...form,
-                              date: istDateInput(slot.start),
-                              time: slot.start.slice(11, 16),
+                              slotStart: slot.start,
+                              date: localDate,
+                              time: localTime,
                             })
                           }
                         />
-                        {formatDate(slot.local_date)} · {String(slot.local_start).slice(0, 5)}
-                        <input type="hidden" value={value} readOnly />
+                        {formatDate(slot.local_date)} · {localTime}
                       </label>
                     );
                   })}
                 </div>
               )}
+
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 12, marginTop: 10 }}>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+                  <span>Date</span>
+                  <input
+                    type="date"
+                    value={form.date}
+                    onChange={(e) => setForm({ ...form, date: e.target.value, slotStart: '' })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+                <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+                  <span>Time (IST)</span>
+                  <input
+                    type="time"
+                    value={form.time}
+                    onChange={(e) => setForm({ ...form, time: e.target.value, slotStart: '' })}
+                    style={INPUT_STYLE}
+                  />
+                </label>
+              </div>
               <FieldError>{formErrs.scheduled_at}</FieldError>
             </div>
 
