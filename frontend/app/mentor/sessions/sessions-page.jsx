@@ -654,9 +654,13 @@ function MentorSessionsContent() {
                   <p style={{ margin: '6px 0 14px', fontSize: 13, color: 'rgba(246, 241, 231, 0.85)' }}>
                     {formatInstant(nextSession.scheduled_at)} IST
                   </p>
-                  <Link href={`/mentor/sessions/${nextSession.id}`} className="fm-btn fm-btn--light">
+                  <Link
+                    href={`/mentor/sessions/${nextSession.id}`}
+                    className="fm-btn fm-btn--light"
+                    style={{ color: 'var(--fm-green-deep)' }}
+                  >
+                    <Icon name="calendar" size={15} />
                     <span>Prepare session</span>
-                    <Icon name="next" size={15} />
                   </Link>
                 </>
               ) : (

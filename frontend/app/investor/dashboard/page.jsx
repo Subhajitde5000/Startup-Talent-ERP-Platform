@@ -215,9 +215,9 @@ function InvestorDashboardContent() {
                       </p>
                     </div>
                     <div>
-                      <Link href="/investor/meetings" className="fm-btn fm-btn--light">
+                      <Link href="/investor/meetings" className="fm-btn fm-btn--light" style={{ color: 'var(--fm-green-deep)' }}>
+                        <Icon name="calendar" size={15} />
                         <span>Prepare for meeting</span>
-                        <Icon name="next" size={15} />
                       </Link>
                     </div>
                   </div>

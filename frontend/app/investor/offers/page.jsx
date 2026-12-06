@@ -353,8 +353,8 @@ function OffersContent() {
                                       className="fm-btn fm-btn--primary fm-btn--sm"
                                       style={{ color: '#fff' }}
                                     >
+                                      <Icon name="offers" size={16} />
                                       Open offer workspace
-                                      <Icon name="next" size={16} />
                                     </Link>
                                   </div>
                                 </Card>
