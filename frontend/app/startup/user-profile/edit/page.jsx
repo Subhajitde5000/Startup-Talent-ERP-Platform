@@ -1,12 +1,13 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
 import {
   AppShell,
+  Badge,
   Button,
   Card,
   Icon,
@@ -24,6 +25,21 @@ function initialsFrom(name) {
     .slice(0, 2)
     .map((w) => w[0].toUpperCase())
     .join('');
+}
+
+function parseEditLines(value) {
+  const lines = String(value || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 ? lines : [''];
+}
+
+function joinLines(items) {
+  return (items || [])
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+    .join('\n');
 }
 
 const PRESET_COLORS = [
@@ -86,8 +102,8 @@ function StartupUserProfileEditInner() {
     location: user?.region || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    education: user?.education || '',
-    priorRole: user?.prior_role || '',
+    educations: parseEditLines(user?.education),
+    priorRoles: parseEditLines(user?.prior_role),
     bio: user?.bio || '',
     founderVision: user?.founder_vision || '',
     avatarUrl: user?.avatar_url || '',
@@ -101,6 +117,44 @@ function StartupUserProfileEditInner() {
     personalSite: user?.website_url || '',
   }));
 
+  useEffect(() => {
+    if (!user) return;
+    setFormData((prev) => ({
+      ...prev,
+      name: user.display_name || '',
+      title: user.headline || '',
+      dinNumber: user.din_number || '',
+      location: user.region || '',
+      email: user.email || '',
+      phone: user.phone || '',
+      educations: parseEditLines(user.education),
+      priorRoles: parseEditLines(user.prior_role),
+      bio: user.bio || '',
+      founderVision: user.founder_vision || '',
+      avatarUrl: user.avatar_url || '',
+      avatarInitials: user.avatar_initials || initialsFrom(user.display_name),
+      linkedin: user.linkedin_url || '',
+      twitter: user.twitter_url || '',
+      github: user.github_url || '',
+      personalSite: user.website_url || '',
+    }));
+
+    let active = true;
+    api.organizations
+      .mine()
+      .then((orgs) => {
+        if (!active || !Array.isArray(orgs)) return;
+        const startupOrg = orgs.find((o) => o.kind === 'startup') || orgs[0];
+        if (startupOrg?.name) {
+          setFormData((prev) => ({ ...prev, company: startupOrg.name }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
   const handleImageUpload = () => {
     toast({
       title: 'Photo upload arrives with file storage (Step 4). Add an image URL instead.',
@@ -110,6 +164,27 @@ function StartupUserProfileEditInner() {
   const pickAvatarBg = (col) => {
     setFormData((prev) => ({ ...prev, avatarBg: col }));
     if (typeof window !== 'undefined') window.localStorage.setItem('forma.avatar_bg', col);
+  };
+
+  const updateListField = (key, index, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      [key]: prev[key].map((item, i) => (i === index ? value : item)),
+    }));
+  };
+
+  const addListField = (key) => {
+    setFormData((prev) => ({
+      ...prev,
+      [key]: [...prev[key], ''],
+    }));
+  };
+
+  const removeListField = (key, index) => {
+    setFormData((prev) => {
+      const next = prev[key].filter((_, i) => i !== index);
+      return { ...prev, [key]: next.length > 0 ? next : [''] };
+    });
   };
 
   const handleSave = async (e) => {
@@ -123,8 +198,8 @@ function StartupUserProfileEditInner() {
         din_number: formData.dinNumber || null,
         region: formData.location || null,
         phone: formData.phone || null,
-        education: formData.education || null,
-        prior_role: formData.priorRole || null,
+        education: joinLines(formData.educations) || null,
+        prior_role: joinLines(formData.priorRoles) || null,
         bio: formData.bio || null,
         founder_vision: formData.founderVision || null,
         avatar_url: formData.avatarUrl || null,
@@ -155,8 +230,8 @@ function StartupUserProfileEditInner() {
     formData.location,
     formData.bio,
     formData.founderVision,
-    formData.education,
-    formData.priorRole,
+    joinLines(formData.educations),
+    joinLines(formData.priorRoles),
     formData.linkedin || formData.personalSite,
   ];
   const filledCount = trackedFields.filter((v) => String(v || '').trim().length > 0).length;
@@ -274,6 +349,30 @@ function StartupUserProfileEditInner() {
                       )}
                     </div>
 
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                      <label style={labelStyle}>
+                        <span>Avatar Image URL</span>
+                        <input
+                          type="url"
+                          value={formData.avatarUrl}
+                          onChange={(e) => setFormData({ ...formData, avatarUrl: e.target.value })}
+                          placeholder="https://..."
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        <span>Monogram Initials</span>
+                        <input
+                          type="text"
+                          maxLength={3}
+                          value={formData.avatarInitials}
+                          onChange={(e) => setFormData({ ...formData, avatarInitials: e.target.value.toUpperCase() })}
+                          placeholder="e.g. AK"
+                          style={inputStyle}
+                        />
+                      </label>
+                    </div>
+
                     <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                       <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fm-muted)' }}>Monogram Color:</span>
                       {PRESET_COLORS.map((col) => (
@@ -341,12 +440,12 @@ function StartupUserProfileEditInner() {
                     </div>
                   </label>
                   <label style={labelStyle}>
-                    <span>MCA Director Identification Number (DIN)</span>
+                    <span>Phone Number</span>
                     <input
-                      type="text"
-                      value={formData.dinNumber}
-                      onChange={(e) => setFormData({ ...formData, dinNumber: e.target.value })}
-                      placeholder="e.g. DIN: 08942119"
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      placeholder="e.g. +91 98765 43210"
                       style={inputStyle}
                     />
                   </label>
@@ -399,37 +498,198 @@ function StartupUserProfileEditInner() {
                 </div>
               </Card>
 
-              {/* Section 4: Education & Prior Experience */}
+              {/* Section 4: Education & Track Record */}
               <Card>
-                <h2 className="fm-display" style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                <h2 className="fm-display" style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Icon name="documents" size={18} />
-                  Alumni Networks &amp; Prior Track Record
+                  Education &amp; Track Record
                 </h2>
+                <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--fm-muted)' }}>
+                  Your career timeline shown to mentors and investors.
+                </p>
+
+                <div style={{ position: 'relative', paddingLeft: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: 7,
+                      top: 8,
+                      bottom: 18,
+                      width: 2,
+                      background: 'var(--fm-border)',
+                    }}
+                  />
+
+                  <div style={{ position: 'relative' }}>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        left: -24,
+                        top: 4,
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        background: 'var(--fm-forest)',
+                        border: '3px solid var(--fm-surface)',
+                        boxShadow: '0 0 0 1px var(--fm-forest)',
+                      }}
+                    />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--fm-ink)' }}>
+                        {formData.title || 'Founder'}
+                      </span>
+                      <Badge variant="ok">Current</Badge>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--fm-muted)', marginTop: 2 }}>
+                      {formData.company ? `${formData.company} · ` : ''}Synced from Founder Information above
+                    </div>
+                  </div>
+
+                  {formData.priorRoles.map((role, idx) => (
+                    <div key={`prior-${idx}`} style={{ position: 'relative' }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: -24,
+                          top: 4,
+                          width: 16,
+                          height: 16,
+                          borderRadius: '50%',
+                          background: 'var(--fm-surface)',
+                          border: '3px solid var(--fm-ink)',
+                        }}
+                      />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {idx === 0 && (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <span style={{ fontSize: 13, fontWeight: 600 }}>Prior Key Experience / Ex-Company</span>
+                            <Button type="button" variant="ghost" onClick={() => addListField('priorRoles')} style={{ height: 30, padding: '0 10px', fontSize: 12 }}>
+                              + Add experience
+                            </Button>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="text"
+                            aria-label={`Prior Key Experience ${idx + 1}`}
+                            value={role}
+                            onChange={(e) => updateListField('priorRoles', idx, e.target.value)}
+                            placeholder="e.g. Ex-Lead PM @ Razorpay"
+                            style={inputStyle}
+                          />
+                          {formData.priorRoles.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              aria-label={`Remove experience ${idx + 1}`}
+                              onClick={() => removeListField('priorRoles', idx)}
+                              style={{ height: 44, padding: '0 12px', flexShrink: 0 }}
+                            >
+                              <Icon name="delete" size={16} />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {formData.educations.map((edu, idx) => (
+                    <div key={`edu-${idx}`} style={{ position: 'relative' }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: -24,
+                          top: 4,
+                          width: 16,
+                          height: 16,
+                          borderRadius: '50%',
+                          background: 'var(--fm-surface)',
+                          border: '3px solid var(--fm-muted)',
+                        }}
+                      />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {idx === 0 && (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <span style={{ fontSize: 13, fontWeight: 600 }}>Highest Degree &amp; Alma Mater</span>
+                            <Button type="button" variant="ghost" onClick={() => addListField('educations')} style={{ height: 30, padding: '0 10px', fontSize: 12 }}>
+                              + Add education
+                            </Button>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="text"
+                            aria-label={`Education ${idx + 1}`}
+                            value={edu}
+                            onChange={(e) => updateListField('educations', idx, e.target.value)}
+                            placeholder="e.g. B.Tech Computer Science, IIT Bombay (2018)"
+                            style={inputStyle}
+                          />
+                          {formData.educations.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              aria-label={`Remove education ${idx + 1}`}
+                              onClick={() => removeListField('educations', idx)}
+                              style={{ height: 44, padding: '0 12px', flexShrink: 0 }}
+                            >
+                              <Icon name="delete" size={16} />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </Card>
+
+              {/* Section 5: Governance & Directorships */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name="policies" size={18} />
+                  Governance &amp; Directorships
+                </h2>
+                <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--fm-muted)' }}>
+                  Your MCA Director Identification Number (DIN) for board &amp; compliance verification.
+                </p>
                 <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
                   <label style={labelStyle}>
-                    <span>Highest Degree &amp; Alma Mater</span>
+                    <span>MCA Director Identification Number (DIN)</span>
                     <input
                       type="text"
-                      value={formData.education}
-                      onChange={(e) => setFormData({ ...formData, education: e.target.value })}
-                      placeholder="e.g. B.Tech Computer Science, IIT Bombay (2018)"
-                      style={inputStyle}
-                    />
-                  </label>
-                  <label style={labelStyle}>
-                    <span>Prior Key Experience / Ex-Company</span>
-                    <input
-                      type="text"
-                      value={formData.priorRole}
-                      onChange={(e) => setFormData({ ...formData, priorRole: e.target.value })}
-                      placeholder="e.g. Ex-Lead PM @ Razorpay"
+                      value={formData.dinNumber}
+                      onChange={(e) => setFormData({ ...formData, dinNumber: e.target.value })}
+                      placeholder="e.g. DIN: 08942119"
                       style={inputStyle}
                     />
                   </label>
                 </div>
               </Card>
 
-              {/* Section 5: Social Channels */}
+              {/* Section 6: Equity & Cap Table */}
+              <Card variant="soft">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+                  <div>
+                    <h2 className="fm-display" style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Icon name="investors" size={18} />
+                      Equity &amp; Cap Table
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 13, color: 'var(--fm-muted)' }}>
+                      Shareholding, vesting schedule, and cap table records are managed in Rounds.
+                    </p>
+                  </div>
+                  <Link href="/startup/rounds" className="fm-btn fm-btn--ghost">
+                    Open rounds
+                    <Icon name="next" size={14} />
+                  </Link>
+                </div>
+              </Card>
+
+              {/* Section 7: Social Channels */}
               <Card>
                 <h2 className="fm-display" style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
                   <Icon name="openElsewhere" size={18} />

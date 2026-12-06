@@ -1,7 +1,9 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/lib/auth-context';
+import { api } from '@/lib/api/client';
 import {
   AppShell,
   Avatar,
@@ -26,9 +28,33 @@ function formatMemberSince(iso) {
   }
 }
 
+function parseLines(value) {
+  return String(value || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+}
+
 function StartupUserProfileInner() {
   const { user, loading, logout } = useAuth();
   const { toast } = useToast();
+  const [companyName, setCompanyName] = useState('');
+
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    api.organizations
+      .mine()
+      .then((orgs) => {
+        if (!active || !Array.isArray(orgs)) return;
+        const startupOrg = orgs.find((o) => o.kind === 'startup') || orgs[0];
+        if (startupOrg?.name) setCompanyName(startupOrg.name);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   const name = user?.display_name || '';
   const title = user?.headline || '';
@@ -37,6 +63,8 @@ function StartupUserProfileInner() {
   const memberSince = formatMemberSince(user?.created_at);
   const education = user?.education || '';
   const priorRole = user?.prior_role || '';
+  const educationItems = parseLines(education);
+  const priorRoleItems = parseLines(priorRole);
   const bio = user?.bio || '';
   const founderVision = user?.founder_vision || '';
 
@@ -130,7 +158,12 @@ function StartupUserProfileInner() {
                   <Icon name="startupProfile" size={18} />
                   <span>Associated Company</span>
                 </div>
-                <p style={{ margin: '8px 0 0', fontSize: 13, color: 'var(--fm-muted)' }}>
+                {companyName && (
+                  <p style={{ margin: '8px 0 0', fontSize: 15, fontWeight: 600, color: 'var(--fm-ink)' }}>
+                    {companyName}
+                  </p>
+                )}
+                <p style={{ margin: '6px 0 0', fontSize: 13, color: 'var(--fm-muted)' }}>
                   Looking for pitch decks, financials, or your startup’s public profile?
                 </p>
               </div>
@@ -288,21 +321,101 @@ function StartupUserProfileInner() {
                 content:
                   education || priorRole ? (
                     <Card>
-                      <h3 className="fm-display" style={{ margin: '0 0 12px', fontSize: 16, fontWeight: 700 }}>
-                        Education &amp; Career Background
+                      <h3 className="fm-display" style={{ margin: '0 0 18px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                        <Icon name="readiness" size={18} />
+                        Education &amp; Career Timeline
                       </h3>
-                      {education && (
-                        <div className="fm-check" style={{ justifyContent: 'space-between' }}>
-                          <span style={{ fontWeight: 600 }}>Education</span>
-                          <span style={{ color: 'var(--fm-muted)' }}>{education}</span>
-                        </div>
-                      )}
-                      {priorRole && (
-                        <div className="fm-check" style={{ justifyContent: 'space-between' }}>
-                          <span style={{ fontWeight: 600 }}>Prior role</span>
-                          <span style={{ color: 'var(--fm-muted)' }}>{priorRole}</span>
-                        </div>
-                      )}
+                      <div style={{ position: 'relative', paddingLeft: 24, display: 'flex', flexDirection: 'column', gap: 20 }}>
+                        <div
+                          aria-hidden="true"
+                          style={{
+                            position: 'absolute',
+                            left: 7,
+                            top: 8,
+                            bottom: 8,
+                            width: 2,
+                            background: 'var(--fm-border)',
+                          }}
+                        />
+
+                        {(title || companyName) && (
+                          <div style={{ position: 'relative' }}>
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                position: 'absolute',
+                                left: -24,
+                                top: 4,
+                                width: 16,
+                                height: 16,
+                                borderRadius: '50%',
+                                background: 'var(--fm-forest)',
+                                border: '3px solid var(--fm-surface)',
+                                boxShadow: '0 0 0 1px var(--fm-forest)',
+                              }}
+                            />
+                            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                              <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--fm-ink)' }}>
+                                {title || 'Founder'}
+                              </span>
+                              <Badge variant="ok">Current</Badge>
+                            </div>
+                            {companyName && (
+                              <div style={{ fontSize: 13, color: 'var(--fm-muted)', marginTop: 2 }}>
+                                {companyName}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
+                        {priorRoleItems.map((item, idx) => (
+                          <div key={`prior-${idx}`} style={{ position: 'relative' }}>
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                position: 'absolute',
+                                left: -24,
+                                top: 4,
+                                width: 16,
+                                height: 16,
+                                borderRadius: '50%',
+                                background: 'var(--fm-surface)',
+                                border: '3px solid var(--fm-ink)',
+                              }}
+                            />
+                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fm-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              Prior Track Record
+                            </div>
+                            <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--fm-ink)', marginTop: 2 }}>
+                              {item}
+                            </div>
+                          </div>
+                        ))}
+
+                        {educationItems.map((item, idx) => (
+                          <div key={`edu-${idx}`} style={{ position: 'relative' }}>
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                position: 'absolute',
+                                left: -24,
+                                top: 4,
+                                width: 16,
+                                height: 16,
+                                borderRadius: '50%',
+                                background: 'var(--fm-surface)',
+                                border: '3px solid var(--fm-muted)',
+                              }}
+                            />
+                            <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--fm-muted)', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                              Education &amp; Alma Mater
+                            </div>
+                            <div style={{ fontWeight: 600, fontSize: 14, color: 'var(--fm-ink)', marginTop: 2 }}>
+                              {item}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
                     </Card>
                   ) : (
                     <EmptyState
