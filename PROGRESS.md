@@ -319,36 +319,36 @@ Already done in Step 3: team directory, members and invites, startup organizatio
 ## Step 10: Community and events (one sub-step at a time; A = backend, B = frontend wired)
 
 ### 10a Spaces and membership
-- [x] A: spaces, join/follow, moderators, bootstrap command, admin manage
-- [x] B: community-sidebar wired
+- [ ] A: spaces, join/follow, moderators, bootstrap command, admin manage
+- [ ] B: community-sidebar wired
 
 ### 10b Posts
-- [x] A: create/edit/delete, anonymous rule decided, post type mapping decided, pin and lock
-- [x] B: compose box, post card and post page wired
+- [ ] A: create/edit/delete, anonymous rule decided, post type mapping decided, pin and lock
+- [ ] B: compose box, post card and post page wired
 
 ### 10c Comments
-- [x] A: nested comments, accepted answer, server expert label, counters
-- [x] B: thread drawer and post page comments wired
+- [ ] A: nested comments, accepted answer, server expert label, counters
+- [ ] B: thread drawer and post page comments wired
 
 ### 10d Reactions, bookmarks and views
-- [x] A: reactions, bookmarks, throttled views
-- [x] B: helpful and bookmark buttons wired
+- [ ] A: reactions, bookmarks, throttled views
+- [ ] B: helpful and bookmark buttons wired
 
 ### 10e Feed and discovery
-- [x] A: feed tabs, by space and tag, trending, cursor pagination, 100k-post timing
-- [x] B: community-feed, right rail cards, /community, /community/[role], six role pages wired
+- [ ] A: feed tabs, by space and tag, trending, cursor pagination, 100k-post timing
+- [ ] B: community-feed, right rail cards, /community, /community/[role], six role pages wired
 
 ### 10f Polls (GAP)
-- [x] A: poll options and votes proposed and built
-- [x] B: poll compose and voting wired
+- [ ] A: poll options and votes proposed and built
+- [ ] B: poll compose and voting wired
 
 ### 10g Pre-publication scan and reports
-- [x] A: server scan, verdict flow, reports
-- [x] B: scan panel and report dialog wired
+- [ ] A: server scan, verdict flow, reports
+- [ ] B: scan panel and report dialog wired
 
 ### 10h Community moderation
-- [x] A: hide, remove, restore, lock, pin, reported view, mute and ban hooks, audit
-- [x] B: moderator menu, Reported tab, /admin/community wired
+- [ ] A: hide, remove, restore, lock, pin, reported view, mute and ban hooks, audit
+- [ ] B: moderator menu, Reported tab, /admin/community wired
 
 ### 10i AMAs and RSVPs
 - [ ] A: schedule, list, RSVP, reminders

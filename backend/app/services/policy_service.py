@@ -10,10 +10,8 @@
   as regular expressions. ``regex`` / ``classifier`` / ``heuristic`` rules
   are descriptions that stay ``draft`` (422 ``RULE_NOT_EXECUTABLE``; the
   database CHECK backs this up).
-- ``evaluate`` (staff test) and, since Step 10g, the community content scan
-  share ``match_rules``. Rules on the ``community`` surface are enforced by
-  ``community_scan_service`` (flag or block); every other surface is still
-  test-only (D10). Nothing is counted, so there are no hit numbers.
+- ``evaluate`` is the only consumer (D10): no product surface calls it yet
+  and nothing is enforced, stored or counted, so there are no hit numbers.
 - Every write records one ``audit_events`` row (category
   ``configuration``) in the same transaction, with the changed fields
   before and after. Blocklist entries are summarised (count and the
@@ -810,14 +808,16 @@ async def update_blocklist(
 # ------------------------------------------------------------------ evaluate
 
 
-async def match_rules(
-    db: AsyncSession, text: str, surface: PolicySurface | None
-) -> tuple[list[EvaluateMatch], int]:
-    """Live rules (active keyword / blocklist rules of active policies) that
-    match ``text``, most severe first, and how many rules were checked. A
-    rule applies to its own surface, else to its policy's surfaces; a
-    policy with no surfaces applies everywhere. ``surface=None`` checks
-    every rule (the staff test without a surface)."""
+async def evaluate(db: AsyncSession, ctx: AdminContext, payload: EvaluateRequest) -> EvaluateResult:
+    """Run the live rules over ``text``. Read-only: nothing is stored,
+    enforced, counted or audited (D10)."""
+    settings = get_settings()
+    if not await rate_limiter.check(
+        f"policy_evaluate:{ctx.user.id}",
+        settings.POLICY_EVALUATE_LIMIT,
+        settings.POLICY_EVALUATE_WINDOW_SECONDS,
+    ):
+        raise rate_limited("Too many policy tests. Please try again later.")
     rows = (
         await db.execute(
             select(PolicyRule, TrustPolicy, PolicyBlocklist)
@@ -834,16 +834,16 @@ async def match_rules(
     matches: list[EvaluateMatch] = []
     checked = 0
     for r, p, b in rows:
-        if surface is not None:
+        if payload.surface is not None:
             rule_surfaces = [r.surface] if r.surface else list(p.surfaces or [])
-            if rule_surfaces and surface.value not in rule_surfaces:
+            if rule_surfaces and payload.surface.value not in rule_surfaces:
                 continue
         checked += 1
         if r.rule_type == RuleType.blocklist:
             phrases = list(b.entries or []) if b is not None else []
         else:
             phrases = (r.pattern or "").split("\n")
-        found = _found(_matcher(phrases), text)
+        found = _found(_matcher(phrases), payload.text)
         if found:
             matches.append(
                 EvaluateMatch(
@@ -857,22 +857,12 @@ async def match_rules(
                     phrases=found,
                 )
             )
+    top = max(
+        matches,
+        key=lambda m: (SEVERITY_RANK[m.severity.value], ACTION_RANK[m.action.value]),
+        default=None,
+    )
     matches.sort(key=lambda m: (-SEVERITY_RANK[m.severity.value], -ACTION_RANK[m.action.value]))
-    return matches, checked
-
-
-async def evaluate(db: AsyncSession, ctx: AdminContext, payload: EvaluateRequest) -> EvaluateResult:
-    """Run the live rules over ``text``. Read-only: nothing is stored,
-    enforced, counted or audited (D10)."""
-    settings = get_settings()
-    if not await rate_limiter.check(
-        f"policy_evaluate:{ctx.user.id}",
-        settings.POLICY_EVALUATE_LIMIT,
-        settings.POLICY_EVALUATE_WINDOW_SECONDS,
-    ):
-        raise rate_limited("Too many policy tests. Please try again later.")
-    matches, checked = await match_rules(db, payload.text, payload.surface)
-    top = matches[0] if matches else None
     return EvaluateResult(
         matched=bool(matches),
         rules_checked=checked,

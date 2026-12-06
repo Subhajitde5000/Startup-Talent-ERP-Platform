@@ -548,48 +548,6 @@ ADMIN_CAPABILITIES: list[AdminCapability] = [
         can_write=True,
         can_delete=False,
     ),
-    # Step 10a
-    AdminCapability(
-        key="community.spaces.read",
-        label="View every community space, including archived ones",
-        minimum_level=AdminPermissionLevel.analyst,
-        module="Community",
-        can_write=False,
-        can_delete=False,
-    ),
-    AdminCapability(
-        key="community.spaces.manage",
-        label="Create, edit and archive community spaces and set space moderators and hosts",
-        minimum_level=AdminPermissionLevel.manager,
-        module="Community",
-        can_write=True,
-        can_delete=False,
-    ),
-    # Step 10h
-    AdminCapability(
-        key="community.mutes.read",
-        label="See community mutes (who, why, until when)",
-        minimum_level=AdminPermissionLevel.analyst,
-        module="Community",
-        can_write=False,
-        can_delete=False,
-    ),
-    AdminCapability(
-        key="community.moderate",
-        label="See reported posts and comments; hide, restore, pin and lock them; mute and unmute members",
-        minimum_level=AdminPermissionLevel.support,
-        module="Community",
-        can_write=True,
-        can_delete=False,
-    ),
-    AdminCapability(
-        key="community.authors.reveal",
-        label="Reveal who wrote an anonymous post or comment (audited, rate limited)",
-        minimum_level=AdminPermissionLevel.manager,
-        module="Community",
-        can_write=False,
-        can_delete=False,
-    ),
     # Step 15p
     AdminCapability(
         key="content.read",
