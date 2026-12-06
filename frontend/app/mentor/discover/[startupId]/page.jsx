@@ -1,7 +1,7 @@
 'use client';
 
 import { Suspense, useEffect, useState } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import {
   AppShell,
@@ -25,9 +25,14 @@ import { MentorDiscoverDetailSkeleton } from './loading';
 
 function MentorDiscoverStartupDetailContent() {
   const params = useParams();
+  const searchParams = useSearchParams();
   const router = useRouter();
   const { toast } = useToast();
   const startupId = params?.startupId;
+  const requestId = searchParams.get('from_request');
+  const returnToRequestId = requestId && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(requestId)
+    ? requestId
+    : null;
 
   const [startup, setStartup] = useState(null);
   const [phase, setPhase] = useState('loading'); // 'loading' | 'ready' | 'notfound' | 'error'
@@ -88,8 +93,11 @@ function MentorDiscoverStartupDetailContent() {
           subtitle={startup?.tagline || 'Discoverable startup profile and advisory context.'}
           actions={
             <>
-              <Link href="/mentor/discover" className="fm-btn fm-btn--ghost">
-                Back to discover
+              <Link
+                href={returnToRequestId ? `/mentor/requests/${returnToRequestId}` : '/mentor/discover'}
+                className="fm-btn fm-btn--ghost"
+              >
+                {returnToRequestId ? 'Back to request' : 'Back to discover'}
               </Link>
               {startup?.existing_mentorship_id && (
                 <Link

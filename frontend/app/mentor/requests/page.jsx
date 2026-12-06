@@ -25,7 +25,6 @@ import {
   MENTORSHIP_STATUS_LABEL,
   STAGE_LABEL,
   formatDate,
-  formatInstant,
   formatMoney,
 } from '@/lib/mentorship-labels';
 import { MentorRequestsSkeleton } from './loading';
@@ -234,9 +233,9 @@ function MentorRequestsContent() {
         </div>
 
         <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'flex-end', gap: 8, borderTop: '1px solid var(--fm-border)', paddingTop: 12 }}>
-          <Button variant="sm" onClick={() => openModal('details', m)}>
+          <Link href={`/mentor/requests/${m.id}`} className="fm-btn fm-btn--sm">
             View details
-          </Button>
+          </Link>
           {CAN_RESPOND.includes(m.status) ? (
             <>
               <Button
@@ -477,7 +476,7 @@ function MentorRequestsContent() {
           </>
         )}
 
-        {/* Request Details / Accept / Decline / Cancel Modal */}
+        {/* State-change confirmation modal. Request details have a dedicated route. */}
         <Modal
           open={Boolean(modal && selected)}
           onOpenChange={(open) => {
@@ -490,12 +489,10 @@ function MentorRequestsContent() {
                 ? 'Accept mentorship request'
                 : modal === 'decline'
                   ? 'Decline request'
-                  : modal === 'cancel'
-                    ? 'Cancel mentorship'
-                    : selected.startup.display_name
+                : 'Cancel mentorship'
           }
           footer={
-            modal !== 'details' && selected ? (
+            selected ? (
               <>
                 <Button variant="ghost" onClick={() => setModal('')}>
                   Cancel
@@ -522,33 +519,6 @@ function MentorRequestsContent() {
             ) : undefined
           }
         >
-          {selected && modal === 'details' && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13 }}>
-              <div><strong>Goal:</strong> {selected.goal || 'Not provided'}</div>
-              <div><strong>Needs:</strong> {(selected.needs || []).join(', ') || 'None listed'}</div>
-              <div><strong>Cadence:</strong> {selected.cadence || 'Not set'}</div>
-              <div><strong>Fee:</strong> {formatMoney(selected.fee_amount, selected.currency) || 'No fee set'}</div>
-              <div>
-                <strong>Equity:</strong>{' '}
-                {selected.equity_pct !== null && selected.equity_pct !== undefined
-                  ? `${selected.equity_pct}%`
-                  : 'None'}
-              </div>
-              <div>
-                <strong>Stage:</strong>{' '}
-                {selected.startup.stage
-                  ? STAGE_LABEL[selected.startup.stage] || selected.startup.stage
-                  : 'Not set'}
-              </div>
-              <div><strong>Requested:</strong> {formatInstant(selected.created_at)}</div>
-              {selected.terms && (
-                <div style={{ padding: 12, borderRadius: 'var(--fm-r-sm)', background: 'var(--fm-bg)', fontSize: 12 }}>
-                  {selected.terms}
-                </div>
-              )}
-            </div>
-          )}
-
           {selected && modal === 'decline' && (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>

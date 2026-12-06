@@ -345,7 +345,7 @@ function MentorDashboardContent() {
                       </div>
                       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderTop: '1px solid var(--fm-border)', paddingTop: 10 }}>
                         <Badge variant="warn">Pending response</Badge>
-                        <Link href={`/mentor/startups/${req.id}`} className="fm-btn fm-btn--sm">
+                        <Link href={`/mentor/requests/${req.id}`} className="fm-btn fm-btn--sm">
                           <span>Review</span>
                           <Icon name="next" size={14} />
                         </Link>
