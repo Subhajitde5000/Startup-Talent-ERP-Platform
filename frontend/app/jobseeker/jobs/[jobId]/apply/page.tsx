@@ -11,6 +11,7 @@ import {
   Card,
   EmptyState,
   Icon,
+  Modal,
   PageHeader,
   SkeletonRow,
   StageStepper,
@@ -25,7 +26,6 @@ import {
 } from '@/components/career-data';
 import { ApiError, type UserMeRead } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
-import { ResumePreviewModal } from '@/components/resume-preview-modal';
 import {
   buildResumePdfFile,
   exportResumeAsDocx,
@@ -349,7 +349,7 @@ function JobApplyContent() {
           />
           <Banner
             action={
-              <Button variant="light" className="fm-btn--sm" onClick={resource.reload}>
+              <Button variant="ghost" className="fm-btn--sm" onClick={resource.reload}>
                 Retry
               </Button>
             }
@@ -452,7 +452,11 @@ function JobApplyContent() {
                   {job.company?.name || 'the hiring team'}.
                 </p>
                 <div style={{ marginTop: 20, display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: 10 }}>
-                  <Link href={`/jobseeker/applications/${submitted?.id}`} className="fm-btn fm-btn--primary">
+                  <Link
+                    href={`/jobseeker/applications/${submitted?.id}`}
+                    className="fm-btn fm-btn--primary"
+                    style={{ color: '#fff' }}
+                  >
                     Track in Applications
                     <Icon name="next" size={16} />
                   </Link>
@@ -557,7 +561,7 @@ function JobApplyContent() {
                       ) : studioResumes.error ? (
                         <Banner
                           action={
-                            <Button variant="light" className="fm-btn--sm" onClick={studioResumes.reload}>
+                            <Button variant="ghost" className="fm-btn--sm" onClick={studioResumes.reload}>
                               Retry
                             </Button>
                           }
@@ -582,6 +586,7 @@ function JobApplyContent() {
                                 key={res.id}
                                 style={{
                                   flex: '1 1 260px',
+                                  minWidth: 0,
                                   display: 'flex',
                                   alignItems: 'flex-start',
                                   justifyContent: 'space-between',
@@ -615,7 +620,7 @@ function JobApplyContent() {
                                   </div>
                                 </label>
                                 <Button
-                                  variant="light"
+                                  variant="ghost"
                                   className="fm-btn--sm"
                                   disabled={previewBusyId === res.id}
                                   onClick={() => handlePreviewStudioResume(res.id)}
@@ -639,7 +644,7 @@ function JobApplyContent() {
                       ) : files.error ? (
                         <Banner
                           action={
-                            <Button variant="light" className="fm-btn--sm" onClick={files.reload}>
+                            <Button variant="ghost" className="fm-btn--sm" onClick={files.reload}>
                               Retry
                             </Button>
                           }
@@ -662,6 +667,7 @@ function JobApplyContent() {
                                 key={file.id}
                                 style={{
                                   flex: '1 1 260px',
+                                  minWidth: 0,
                                   display: 'flex',
                                   alignItems: 'center',
                                   justifyContent: 'space-between',
@@ -673,7 +679,7 @@ function JobApplyContent() {
                                   fontSize: 13,
                                 }}
                               >
-                                <label style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, cursor: readyClean ? 'pointer' : 'not-allowed' }}>
+                                <label style={{ display: 'flex', alignItems: 'center', gap: 8, flex: 1, minWidth: 0, cursor: readyClean ? 'pointer' : 'not-allowed' }}>
                                   <input
                                     type="radio"
                                     name="resume"
@@ -687,7 +693,7 @@ function JobApplyContent() {
                                 </label>
                                 {readyClean && (
                                   <Button
-                                    variant="light"
+                                    variant="ghost"
                                     className="fm-btn--sm"
                                     disabled={previewBusyId === file.id}
                                     onClick={() => handlePreviewFile(file.id)}
@@ -707,7 +713,7 @@ function JobApplyContent() {
                           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 12, fontSize: 12, color: 'var(--fm-muted)' }}
                         >
                           <Button
-                            variant="light"
+                            variant="ghost"
                             className="fm-btn--sm"
                             disabled={!filesPage.offset}
                             onClick={() => setFileOffset(Math.max(0, filesPage.offset - filesPage.limit))}
@@ -719,7 +725,7 @@ function JobApplyContent() {
                             {filesPage.total}
                           </span>
                           <Button
-                            variant="light"
+                            variant="ghost"
                             className="fm-btn--sm"
                             disabled={filesPage.offset + filesPage.limit >= filesPage.total}
                             onClick={() => setFileOffset(filesPage.offset + filesPage.limit)}
@@ -765,7 +771,7 @@ function JobApplyContent() {
                       </label>
                       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
                         <Button
-                          variant="light"
+                          variant="ghost"
                           className="fm-btn--sm"
                           onClick={() => {
                             files.reload();
@@ -1058,15 +1064,15 @@ function JobApplyContent() {
                         gap: 10,
                       }}
                     >
-                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
-                        <span style={{ color: 'var(--fm-muted)' }}>Role & Company</span>
-                        <strong style={{ color: 'var(--fm-ink)' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
+                        <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Role & Company</span>
+                        <strong style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
                           {job.title} at {job.company?.name || 'Company'}
                         </strong>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
-                        <span style={{ color: 'var(--fm-muted)' }}>Selected Resume</span>
-                        <strong style={{ color: 'var(--fm-ink)' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
+                        <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Selected Resume</span>
+                        <strong style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
                           {selectedResume
                             ? selectedResume.type === 'studio'
                               ? selectedResume.resume.title
@@ -1074,23 +1080,23 @@ function JobApplyContent() {
                             : 'No resume attached'}
                         </strong>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
-                        <span style={{ color: 'var(--fm-muted)' }}>Applicant</span>
-                        <span style={{ color: 'var(--fm-ink)' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
+                        <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Applicant</span>
+                        <span style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
                           {formData.fullName} ({formData.email})
                         </span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
-                        <span style={{ color: 'var(--fm-muted)' }}>Expected CTC</span>
-                        <span style={{ color: 'var(--fm-ink)' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12, borderBottom: '1px solid var(--fm-border)', paddingBottom: 8 }}>
+                        <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Expected CTC</span>
+                        <span style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
                           {formData.salaryExpectation
                             ? `${formData.currency} ${formData.salaryExpectation}`
                             : 'Not provided'}
                         </span>
                       </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                        <span style={{ color: 'var(--fm-muted)' }}>Availability</span>
-                        <span style={{ color: 'var(--fm-ink)' }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'space-between', gap: 12 }}>
+                        <span style={{ color: 'var(--fm-muted)', flexShrink: 0 }}>Availability</span>
+                        <span style={{ color: 'var(--fm-ink)', minWidth: 0, textAlign: 'right', overflowWrap: 'anywhere' }}>
                           {context.questions.find((q) => q.key === 'notice_period')
                             ? String(answers.notice_period || 'Not answered')
                             : 'Not requested'}
@@ -1100,19 +1106,19 @@ function JobApplyContent() {
 
                     <dl className="space-y-2" style={{ fontSize: 13, margin: 0 }}>
                       <dt style={{ fontWeight: 600, color: 'var(--fm-muted)' }}>Contact links and phone</dt>
-                      <dd style={{ margin: '0 0 8px', color: 'var(--fm-ink)' }}>
+                      <dd style={{ margin: '0 0 8px', color: 'var(--fm-ink)', overflowWrap: 'anywhere' }}>
                         {[formData.phone, formData.portfolio, formData.linkedin, formData.github]
                           .filter(Boolean)
                           .join(' · ') || 'None provided'}
                       </dd>
                       <dt style={{ fontWeight: 600, color: 'var(--fm-muted)' }}>Cover note</dt>
-                      <dd style={{ margin: '0 0 8px', color: 'var(--fm-ink)', whiteSpace: 'pre-wrap' }}>
+                      <dd style={{ margin: '0 0 8px', color: 'var(--fm-ink)', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>
                         {formData.coverNote || 'Not provided'}
                       </dd>
                       {context.questions.map((q) => (
                         <React.Fragment key={q.key}>
                           <dt style={{ fontWeight: 600, color: 'var(--fm-muted)' }}>{q.prompt}</dt>
-                          <dd style={{ margin: '0 0 8px', color: 'var(--fm-ink)' }}>
+                          <dd style={{ margin: '0 0 8px', color: 'var(--fm-ink)', overflowWrap: 'anywhere' }}>
                             {typeof answers[q.key] === 'boolean'
                               ? answers[q.key]
                                 ? 'Yes'
@@ -1188,8 +1194,10 @@ function JobApplyContent() {
               {/* Stepper Controls */}
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', paddingTop: 4 }}>
                 {step > 1 ? (
-                  <Button variant="light" onClick={handleBack}>
-                    <Icon name="chevronRight" size={16} />
+                  <Button variant="ghost" onClick={handleBack}>
+                    <span aria-hidden="true" style={{ display: 'inline-flex', transform: 'rotate(180deg)' }}>
+                      <Icon name="chevronRight" size={16} />
+                    </span>
                     Back
                   </Button>
                 ) : (
@@ -1217,31 +1225,102 @@ function JobApplyContent() {
         </div>
       )}
 
-      <ResumePreviewModal
+      <Modal
         open={Boolean(previewResume)}
-        onClose={() => setPreviewResume(null)}
-        resumeData={previewResume}
-        contact={contactSnapshot}
-        exporting={exporting}
-        onExportPdf={() => {
-          if (!previewResume) return;
-          setExporting(true);
-          try {
-            exportResumeAsPdf(previewResume as never, contactSnapshot as never);
-          } finally {
-            setExporting(false);
-          }
+        onOpenChange={(open) => {
+          if (!open) setPreviewResume(null);
         }}
-        onExportDocx={async () => {
-          if (!previewResume) return;
-          setExporting(true);
-          try {
-            await exportResumeAsDocx(previewResume as never, contactSnapshot as never);
-          } finally {
-            setExporting(false);
-          }
-        }}
-      />
+        title={String(previewResume?.title || 'Resume Preview')}
+        description={previewResume?.target_role ? String(previewResume.target_role) : undefined}
+        footer={
+          <>
+            <Button
+              variant="ghost"
+              className="fm-btn--sm"
+              disabled={exporting}
+              onClick={() => {
+                if (!previewResume) return;
+                setExporting(true);
+                try {
+                  exportResumeAsPdf(previewResume as never, contactSnapshot as never);
+                } finally {
+                  setExporting(false);
+                }
+              }}
+            >
+              <Icon name="download" size={14} />
+              Export PDF
+            </Button>
+            <Button
+              variant="ghost"
+              className="fm-btn--sm"
+              disabled={exporting}
+              onClick={async () => {
+                if (!previewResume) return;
+                setExporting(true);
+                try {
+                  await exportResumeAsDocx(previewResume as never, contactSnapshot as never);
+                } finally {
+                  setExporting(false);
+                }
+              }}
+            >
+              <Icon name="documents" size={14} />
+              Export DOCX
+            </Button>
+            <Button variant="primary" className="fm-btn--sm" onClick={() => setPreviewResume(null)}>
+              Close
+            </Button>
+          </>
+        }
+      >
+        {previewResume && (
+          <div className="space-y-4" style={{ fontSize: 13, overflowWrap: 'anywhere' }}>
+            <div style={{ color: 'var(--fm-muted)' }}>
+              {[
+                contactSnapshot.display_name,
+                contactSnapshot.email,
+                contactSnapshot.phone,
+                contactSnapshot.linkedin_url,
+                contactSnapshot.github_url,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+            </div>
+            {Boolean(previewResume.summary) && (
+              <div>
+                <div style={{ fontWeight: 700, color: 'var(--fm-ink)', marginBottom: 4 }}>Summary</div>
+                <p style={{ margin: 0, color: 'var(--fm-muted)', whiteSpace: 'pre-wrap' }}>
+                  {String(previewResume.summary)}
+                </p>
+              </div>
+            )}
+            {Array.isArray(previewResume.skills) && previewResume.skills.length > 0 && (
+              <div>
+                <div style={{ fontWeight: 700, color: 'var(--fm-ink)', marginBottom: 6 }}>Skills</div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                  {previewResume.skills.map((s: unknown, i: number) => {
+                    const label = typeof s === 'string' ? s : (s as { name?: string })?.name || '';
+                    return label ? (
+                      <Badge key={`${label}-${i}`} variant="neutral">
+                        {label}
+                      </Badge>
+                    ) : null;
+                  })}
+                </div>
+              </div>
+            )}
+            {!previewResume.summary &&
+              (!Array.isArray(previewResume.experiences) || previewResume.experiences.length === 0) &&
+              (!Array.isArray(previewResume.education) || previewResume.education.length === 0) &&
+              (!Array.isArray(previewResume.skills) || previewResume.skills.length === 0) && (
+                <p style={{ margin: 0, color: 'var(--fm-muted)' }}>
+                  No detailed sections added to this resume yet.
+                </p>
+              )}
+          </div>
+        )}
+      </Modal>
     </AppShell>
   );
 }
