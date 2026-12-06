@@ -106,7 +106,11 @@ function ApplicationTrackerContent() {
                 <Icon name="tasks" size={14} />
                 List
               </Button>
-              <Link href="/jobseeker/jobs" className="fm-btn fm-btn--primary fm-btn--sm" style={{ color: '#fff' }}>
+              <Link
+                href="/jobseeker/jobs"
+                className="fm-btn fm-btn--primary fm-btn--sm"
+                style={{ backgroundColor: 'var(--fm-green-soft)', color: 'var(--fm-green-deep)' }}
+              >
                 <Icon name="search" size={14} />
                 Browse New Jobs
               </Link>
