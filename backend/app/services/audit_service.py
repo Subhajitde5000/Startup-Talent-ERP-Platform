@@ -203,6 +203,21 @@ ACTION_CATEGORY: dict[AuditAction, AuditCategory] = {
     AuditAction.content_version_added: AuditCategory.admin_action,
     # Step 15q
     AuditAction.admin_notifications_read: AuditCategory.admin_action,
+    # Step 10a: spaces are reference data, like the 15l platform config.
+    AuditAction.community_space_created: AuditCategory.configuration,
+    AuditAction.community_space_updated: AuditCategory.configuration,
+    AuditAction.community_space_role_set: AuditCategory.configuration,
+    # Step 10h: community moderation.
+    AuditAction.community_post_hidden: AuditCategory.moderation,
+    AuditAction.community_post_removed: AuditCategory.moderation,
+    AuditAction.community_post_restored: AuditCategory.moderation,
+    AuditAction.community_post_pinned: AuditCategory.moderation,
+    AuditAction.community_post_unpinned: AuditCategory.moderation,
+    AuditAction.community_post_locked: AuditCategory.moderation,
+    AuditAction.community_post_unlocked: AuditCategory.moderation,
+    AuditAction.community_comment_hidden: AuditCategory.moderation,
+    AuditAction.community_comment_removed: AuditCategory.moderation,
+    AuditAction.community_comment_restored: AuditCategory.moderation,
 }
 
 # Categories counted as "privileged actions" on the summary KPI.
@@ -252,6 +267,17 @@ class AuditActor:
 SYSTEM_CLI = AuditActor(
     actor_id=None, actor_role=AuditActorRole.system, source_app=AuditSourceApp.cli
 )
+
+
+def actor_for_moderator(user_id: uuid.UUID, *, route: str | None = None) -> AuditActor:
+    """Step 10h: a community space moderator/host acting on the web app
+    (no AdminContext exists for member-facing requests)."""
+    return AuditActor(
+        actor_id=user_id,
+        actor_role=AuditActorRole.moderator,
+        source_app=AuditSourceApp.web,
+        route=route,
+    )
 
 
 def actor_from_ctx(ctx: AdminContext) -> AuditActor:

@@ -1,40 +1,110 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   X,
   CheckCircle2,
   ThumbsUp,
   Flag,
-  UserPlus,
   Send,
   Award,
   Check,
+  Lock,
 } from 'lucide-react';
+import { api } from '@/lib/api/client';
+import { isApiId, mapComment } from '../community-api';
 
 export default function ThreadDrawer({
   post,
   activePersona,
   onClose,
   onUpvotePost,
-  onAcceptAnswer,
-  onAddComment,
   onOpenConnect,
   onOpenReport,
+  onShowToast,
 }) {
   const [replyText, setReplyText] = useState('');
+  const [replyError, setReplyError] = useState('');
+  const [submitting, setSubmitting] = useState(false);
 
-  const isAuthor = post.author?.handle === activePersona.handle;
-  const isAdmin = activePersona.roleKey === 'admin';
+  // Real posts (UUID ids) load their comments from the API; demo feed
+  // records keep the inline comments until Step 10e wires the feed.
+  const apiMode = isApiId(post.id);
+  const [apiComments, setApiComments] = useState([]);
+  const [apiAcceptedId, setApiAcceptedId] = useState(post.acceptedAnswerId || null);
+  const [commentsLoading, setCommentsLoading] = useState(apiMode);
+  const [commentsError, setCommentsError] = useState(null);
 
-  const handlePostReply = (e) => {
+  const loadComments = useCallback(async () => {
+    if (!apiMode) return;
+    setCommentsLoading(true);
+    setCommentsError(null);
+    try {
+      const collected = [];
+      let cursor;
+      for (let page = 0; page < 10; page += 1) {
+        const out = await api.community.listComments(post.id, { limit: 100, cursor });
+        collected.push(...out.items.map(mapComment));
+        if (!out.has_more || !out.next_cursor) break;
+        cursor = out.next_cursor;
+      }
+      setApiComments(collected);
+    } catch (err) {
+      setCommentsError(err?.message || 'Could not load the answers.');
+    } finally {
+      setCommentsLoading(false);
+    }
+  }, [apiMode, post.id]);
+
+  useEffect(() => {
+    loadComments();
+  }, [loadComments]);
+
+  const isAuthor = apiMode
+    ? Boolean(post.author?.id && post.author.id === activePersona.id)
+    : post.author?.handle === activePersona.handle;
+  const isAdmin = (activePersona.roles || []).includes('admin') || activePersona.roleKey === 'admin';
+  const canAccept = (isAuthor || isAdmin) && (!apiMode || post.type === 'Question');
+
+  const handlePostReply = async (e) => {
     e.preventDefault();
-    if (!replyText.trim()) return;
-    onAddComment(post.id, replyText.trim());
-    setReplyText('');
+    if (!replyText.trim() || submitting) return;
+    setSubmitting(true);
+    setReplyError('');
+    try {
+      const created = await api.community.createComment(post.id, {
+        author_role: activePersona.roleKey,
+        body: replyText.trim(),
+      });
+      setApiComments((prev) => [...prev, mapComment(created)]);
+      setReplyText('');
+      onShowToast?.('Your answer has been published');
+    } catch (err) {
+      setReplyError(err?.message || 'Could not publish the answer.');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
-  const comments = post.comments || post.answers || [];
+  const handleAccept = async (commentId) => {
+    try {
+      const updated =
+        apiAcceptedId === commentId
+          ? await api.community.clearAcceptedAnswer(post.id)
+          : await api.community.acceptAnswer(post.id, commentId);
+      setApiAcceptedId(updated.accepted_comment_id || null);
+      setApiComments((prev) =>
+        prev.map((c) => ({ ...c, isAccepted: c.id === updated.accepted_comment_id }))
+      );
+      onShowToast?.('Accepted solution updated');
+    } catch (err) {
+      onShowToast?.(err?.message || 'Could not update the accepted solution.');
+    }
+  };
+
+  const comments = apiMode ? apiComments : post.comments || post.answers || [];
+  const acceptedId = apiMode ? apiAcceptedId : post.acceptedAnswerId;
+  const locked = Boolean(post.isLocked);
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-[#0F1B2D]/40 backdrop-blur-xs animate-in fade-in">
@@ -46,6 +116,11 @@ export default function ThreadDrawer({
               #{post.spaceName}
             </span>
             <span className="text-xs text-[#7B8CA3]">• {post.type}</span>
+            {locked && (
+              <span className="flex items-center gap-1 rounded bg-[#F2EFE9] px-1.5 py-0.5 text-[10px] font-semibold text-[#7B8CA3]">
+                <Lock size={10} /> Locked
+              </span>
+            )}
           </div>
           <button
             onClick={onClose}
@@ -72,20 +147,22 @@ export default function ThreadDrawer({
                     {post.author?.verified && (
                       <CheckCircle2 size={13} className="text-[#B8955A]" />
                     )}
-                    <span className="rounded bg-[#FAF8F4] px-1.5 text-[10px] text-[#5A6E85]">
-                      {post.author?.role}
-                    </span>
+                    {post.author?.role && (
+                      <span className="rounded bg-[#FAF8F4] px-1.5 text-[10px] text-[#5A6E85]">
+                        {post.author?.role}
+                      </span>
+                    )}
                   </div>
                   <p className="text-[11px] text-[#7B8CA3]">{post.author?.organization}</p>
                 </div>
               </div>
 
-              {!isAuthor && (
+              {/* Connect arrives with Step 11/10l; only demo records show it. */}
+              {!apiMode && !isAuthor && (
                 <button
                   onClick={() => onOpenConnect(post.author)}
                   className="flex items-center gap-1 rounded-lg border border-[#0F1B2D] px-2.5 py-1 text-xs font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition"
                 >
-                  <UserPlus size={13} />
                   Connect
                 </button>
               )}
@@ -111,6 +188,7 @@ export default function ThreadDrawer({
               />
               Helpful ({post.helpfulVotes ?? post.helpfulCount ?? 0})
             </button>
+            {/* Report to Trust & Safety (10g). */}
             <button
               onClick={() => onOpenReport(post)}
               className="text-[#7B8CA3] hover:text-red-600 flex items-center gap-1"
@@ -119,8 +197,8 @@ export default function ThreadDrawer({
             </button>
           </div>
 
-          {/* Verified Accepted Solution Card */}
-          {post.acceptedAnswer && (
+          {/* Verified Accepted Solution Card (demo records carry a preview) */}
+          {!apiMode && post.acceptedAnswer && (
             <div className="rounded-xl border border-emerald-300 bg-emerald-50/50 p-4 text-xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-bold text-emerald-900">
@@ -145,13 +223,26 @@ export default function ThreadDrawer({
               Answers & Insights ({comments.length})
             </h3>
 
-            {comments.length === 0 ? (
+            {commentsLoading ? (
+              <div className="space-y-3" aria-label="Loading answers">
+                {[0, 1].map((i) => (
+                  <div key={i} className="h-20 animate-pulse rounded-xl bg-[#F2EFE9]" />
+                ))}
+              </div>
+            ) : commentsError ? (
+              <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-[11px] text-red-800">
+                <p>{commentsError}</p>
+                <button onClick={loadComments} className="mt-1 font-semibold underline">
+                  Try again
+                </button>
+              </div>
+            ) : comments.length === 0 ? (
               <p className="text-xs text-[#7B8CA3] italic">
                 No answers yet. Share your experience or playbook below!
               </p>
             ) : (
               comments.map((comm) => {
-                const isAccepted = post.acceptedAnswerId === comm.id;
+                const isAccepted = acceptedId === comm.id;
 
                 return (
                   <div
@@ -174,7 +265,7 @@ export default function ThreadDrawer({
                             </span>
                             {comm.isExpertAnswer && (
                               <span className="flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-[#8C6D37] border border-amber-200">
-                                <Award size={10} /> Expert
+                                <Award size={10} /> {comm.expertBadge || 'Expert'}
                               </span>
                             )}
                           </div>
@@ -184,23 +275,28 @@ export default function ThreadDrawer({
                         </div>
                       </div>
 
-                      {/* Accept Answer CTA (Author or Admin) */}
-                      {(isAuthor || isAdmin) && !isAccepted && (
+                      {/* Accept Answer CTA (question author or admin) */}
+                      {canAccept && !isAccepted && (
                         <button
-                          onClick={() => onAcceptAnswer(post.id, comm.id)}
+                          onClick={() => handleAccept(comm.id)}
                           className="flex items-center gap-1 rounded border border-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-50"
                         >
                           <Check size={11} /> Mark as Accepted
                         </button>
                       )}
-                      {(isAuthor || isAdmin) && isAccepted && (
+                      {canAccept && isAccepted && (
                         <button
-                          onClick={() => onAcceptAnswer(post.id, comm.id)}
+                          onClick={() => handleAccept(comm.id)}
                           className="flex items-center gap-1 rounded-full bg-emerald-100 hover:bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition"
                           title="Click to unmark"
                         >
                           <CheckCircle2 size={12} /> Accepted Solution (Click to Unmark)
                         </button>
+                      )}
+                      {!canAccept && isAccepted && (
+                        <span className="flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
+                          <CheckCircle2 size={12} /> Accepted
+                        </span>
                       )}
                     </div>
 
@@ -215,25 +311,36 @@ export default function ThreadDrawer({
         </div>
 
         {/* Drawer Footer: Reply Composer */}
-        <form onSubmit={handlePostReply} className="border-t border-[#E5E1D8] bg-[#FAF8F4] p-4">
-          <div className="flex items-start gap-2.5">
-            <textarea
-              rows={2}
-              required
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              placeholder={`Answer as ${activePersona.name} (${activePersona.role})...`}
-              className="flex-1 rounded-lg border border-[#E5E1D8] bg-white px-3 py-2 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="flex items-center gap-1 rounded-lg bg-[#0F1B2D] px-4 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition"
-            >
-              <Send size={13} />
-              <span>Post</span>
-            </button>
+        {locked ? (
+          <div className="border-t border-[#E5E1D8] bg-[#FAF8F4] p-4 text-center text-xs text-[#7B8CA3]">
+            <Lock size={13} className="mr-1 inline-block" />
+            This thread is locked by a moderator. New answers are disabled.
           </div>
-        </form>
+        ) : (
+          <form onSubmit={handlePostReply} className="border-t border-[#E5E1D8] bg-[#FAF8F4] p-4">
+            {replyError && (
+              <p className="mb-2 text-[11px] text-red-700">{replyError}</p>
+            )}
+            <div className="flex items-start gap-2.5">
+              <textarea
+                rows={2}
+                required
+                value={replyText}
+                onChange={(e) => setReplyText(e.target.value)}
+                placeholder={`Answer as ${activePersona.name} (${activePersona.role})...`}
+                className="flex-1 rounded-lg border border-[#E5E1D8] bg-white px-3 py-2 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none"
+              />
+              <button
+                type="submit"
+                disabled={submitting}
+                className="flex items-center gap-1 rounded-lg bg-[#0F1B2D] px-4 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-40 transition"
+              >
+                <Send size={13} />
+                <span>{submitting ? 'Posting…' : 'Post'}</span>
+              </button>
+            </div>
+          </form>
+        )}
       </div>
     </div>
   );
