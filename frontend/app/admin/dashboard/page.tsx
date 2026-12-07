@@ -505,9 +505,13 @@ function DashboardView() {
                     </>
                   ) : (
                     <>
-                      <Link href="/admin/verifications" className="fm-btn fm-btn--light">
+                      <Link
+                        href="/admin/verifications"
+                        className="fm-btn fm-btn--light"
+                        style={{ color: 'var(--fm-green-deep)' }}
+                      >
+                        <Icon name="trust" size={16} />
                         <span>Open verification queues</span>
-                        <Icon name="next" size={16} />
                       </Link>
                       {nextUpList.length > 0 && (
                         <Button
