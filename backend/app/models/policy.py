@@ -79,6 +79,9 @@ class PolicySurface(enum.StrEnum):
     applicant_note = "applicant_note"
     data_room = "data_room"
     review = "review"
+    # Step 10g: the pre-publication scan of community posts and comments.
+    community_post = "community_post"
+    community_comment = "community_comment"
 
 
 class RuleType(enum.StrEnum):

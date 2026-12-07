@@ -1,266 +1,184 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import { useParams } from 'next/navigation';
+import { useParams, useRouter } from 'next/navigation';
 import {
   ArrowLeft,
   CheckCircle2,
+  AlertCircle,
   ThumbsUp,
   Share2,
-  Flag,
-  Send,
   Sparkles,
   ChevronRight,
   ShieldCheck,
   AlertTriangle,
+  Bookmark,
+  Pencil,
+  Trash2,
+  Lock,
+  Flag,
 } from 'lucide-react';
 import CommunityHeader from '../../components/community-header';
-import ConnectModal from '../../components/connect-modal';
+import ComposeModal from '../../components/compose-modal';
 import ReportModal from '../../components/report-modal';
-import {
-  COMMUNITY_PERSONAS,
-  INITIAL_POSTS,
-  loadCommunityPosts,
-  saveCommunityPosts,
-  normalizePost,
-  normalizeComment,
-} from '../../community-data';
+import PollWidget from '../../components/poll-widget';
+import { useCommentThread, CommentList, CommentComposer } from '../../components/comment-thread';
+import { COMMUNITY_ROLES } from '../../community-shell';
+import { useCommunityViewer } from '../../use-community-viewer';
+import { authorName, errorMessage, initials, postTypeLabel, roleLabel, timeAgo } from '../../community-format';
+import { api } from '@/lib/api/client';
+import RoleGuard from '@/components/role-guard';
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
 
-export default function SinglePostThreadPage() {
-  const params = useParams();
-  const postId = params?.postId || 'post_gst_billing';
+/** One post with its answers, on its own page (Steps 10b-10d), its poll (10f) and Report (10g). */
+function PostThread({ postId }) {
+  const router = useRouter();
+  const { viewer, setActiveRole, bumpViewer } = useCommunityViewer(null);
+  const [post, setPost] = useState(null);
+  const [space, setSpace] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [toast, setToast] = useState(null);
 
-  const [activePersona, setActivePersona] = useState(COMMUNITY_PERSONAS[0]);
-  const [posts, setPosts] = useState(() => INITIAL_POSTS.map(normalizePost));
-  const [newAnswerText, setNewAnswerText] = useState('');
-  const [toastMessage, setToastMessage] = useState('');
-
-  // Modals
-  const [connectModalData, setConnectModalData] = useState(null);
-  const [reportModalOpen, setReportModalOpen] = useState(false);
+  const showToast = useCallback((msg, tone = 'ok') => {
+    setToast({ msg, tone });
+    setTimeout(() => setToast(null), 2700);
+  }, []);
 
   useEffect(() => {
-    setPosts(loadCommunityPosts());
-  }, [postId]);
-
-  const post = posts.find((p) => p.id === postId) || posts[0];
-
-  const showToast = (msg) => {
-    setToastMessage(msg);
-    setTimeout(() => setToastMessage(''), 2700);
-  };
-
-  // Upvote post
-  const handleToggleHelpfulPost = () => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === post.id) {
-          const isHelpful = !p.isHelpfulByMe && !p.userUpvoted;
-          const currentCount = p.helpfulVotes ?? p.helpfulCount ?? 0;
-          const newCount = isHelpful ? currentCount + 1 : Math.max(0, currentCount - 1);
-          return {
-            ...p,
-            isHelpfulByMe: isHelpful,
-            userUpvoted: isHelpful,
-            helpfulCount: newCount,
-            helpfulVotes: newCount,
-          };
-        }
-        return p;
+    const ctrl = new AbortController();
+    setLoading(true);
+    setError(null);
+    api.community
+      .post(postId, ctrl.signal)
+      .then((p) => {
+        setPost(p);
+        setLoading(false);
+        // Kind and anonymity rules of the space, for the answer box.
+        return api.community.space(p.space.slug, ctrl.signal).then(setSpace);
+      })
+      .catch((err) => {
+        if (ctrl.signal.aborted) return;
+        setError(err);
+        setLoading(false);
       });
-      saveCommunityPosts(updated);
-      return updated;
-    });
-    showToast('Vote recorded');
-  };
+    return () => ctrl.abort();
+  }, [postId, reloadKey]);
 
-  // Upvote answer
-  const handleToggleHelpfulAnswer = (ansId) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === post.id) {
-          const rawAnswers = p.answers || p.comments || [];
-          const updatedAnswers = rawAnswers.map((ans) => {
-            if (ans.id === ansId) {
-              const isUpvoted = !ans.isUpvotedByMe && !ans.userUpvoted;
-              const currentCount = ans.helpfulVotes ?? ans.helpfulCount ?? 0;
-              const newCount = isUpvoted ? currentCount + 1 : Math.max(0, currentCount - 1);
-              return {
-                ...ans,
-                isUpvotedByMe: isUpvoted,
-                userUpvoted: isUpvoted,
-                helpfulCount: newCount,
-                helpfulVotes: newCount,
-              };
-            }
-            return ans;
-          });
-          return {
-            ...p,
-            answers: updatedAnswers,
-            comments: updatedAnswers,
-          };
-        }
-        return p;
-      });
-      saveCommunityPosts(updated);
-      return updated;
-    });
-    showToast('Answer vote updated');
-  };
-
-  // Mark/unmark accepted answer
-  const handleToggleAcceptAnswer = (ansId) => {
-    const isAuthor = post.author?.handle === activePersona.handle;
-    const isAdmin = activePersona.roleKey === 'admin';
-    if (!isAuthor && !isAdmin) {
-      showToast('Only the question author or Admin can accept an answer.');
-      return;
-    }
-
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === post.id) {
-          const rawAnswers = p.answers || p.comments || [];
-          const isCurrentlyAccepted = p.acceptedAnswerId === ansId;
-          const updatedAcceptedId = isCurrentlyAccepted ? null : ansId;
-
-          const updatedAnswers = rawAnswers.map((ans) => ({
-            ...ans,
-            isAccepted: ans.id === updatedAcceptedId,
-          }));
-
-          const targetComment = updatedAnswers.find((a) => a.id === updatedAcceptedId);
-          const acceptedAnswerObj = targetComment
-            ? {
-                authorName: targetComment.author?.name,
-                authorRole: targetComment.author?.role,
-                preview: targetComment.content || targetComment.body,
-                isExpert: targetComment.isExpertAnswer,
-                expertBadge: targetComment.expertBadge || 'Verified Solution',
-                upvotes: targetComment.helpfulVotes ?? targetComment.helpfulCount ?? 12,
-              }
-            : null;
-
-          showToast(updatedAcceptedId ? 'Marked as Accepted Solution' : 'Removed accepted solution mark');
-          return {
-            ...p,
-            hasAcceptedAnswer: Boolean(updatedAcceptedId),
-            acceptedAnswerId: updatedAcceptedId,
-            acceptedAnswer: acceptedAnswerObj,
-            answers: updatedAnswers,
-            comments: updatedAnswers,
-          };
-        }
-        return p;
-      });
-      saveCommunityPosts(updated);
-      return updated;
-    });
-  };
-
-  // Submit Answer
-  const handleAddAnswer = (e) => {
-    e.preventDefault();
-    if (!newAnswerText.trim()) return;
-
-    const newAns = normalizeComment({
-      id: `ans_${Date.now()}`,
-      author: {
-        id: activePersona.id,
-        name: activePersona.name,
-        handle: activePersona.handle,
-        role: activePersona.role,
-        roleKey: activePersona.roleKey,
-        organization: activePersona.organization,
-        verified: activePersona.verified,
-        expertLabel: activePersona.roleKey === 'mentor' ? 'Expert Answer • Verified Mentor' : null,
-      },
-      content: newAnswerText.trim(),
-      body: newAnswerText.trim(),
-      timestamp: 'Just now',
-      createdAt: 'Just now',
-      helpfulCount: 0,
-      helpfulVotes: 0,
-      isAccepted: false,
-      replies: [],
-    });
-
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === post.id) {
-          const currentAnswers = p.answers || p.comments || [];
-          const updatedAnswers = [...currentAnswers, newAns];
-          return {
-            ...p,
-            commentsCount: updatedAnswers.length,
-            answers: updatedAnswers,
-            comments: updatedAnswers,
-            isUnanswered: false,
-          };
-        }
-        return p;
-      });
-      saveCommunityPosts(updated);
-      return updated;
-    });
-
-    setNewAnswerText('');
-    showToast('Your answer has been published!');
-  };
-
-  // Submit Report
-  const handleSubmitReport = (reason, notes) => {
-    setPosts((prev) => {
-      const updated = prev.map((p) => {
-        if (p.id === post.id) {
-          return {
-            ...p,
-            isFlagged: true,
-            reportReason: reason,
-            reportNotes: notes,
-            reportedBy: activePersona.name,
-            reportedAt: 'Just now',
-          };
-        }
-        return p;
-      });
-      saveCommunityPosts(updated);
-      return updated;
-    });
-    setReportModalOpen(false);
-    showToast('Report submitted. Flagged for Trust & Safety review.');
-  };
-
-  const rawAnswersList = post.answers || post.comments || [];
+  if (loading) {
+    return (
+      <PageFrame viewer={viewer} onSelectRole={setActiveRole}>
+        <LoadingBlock label="Loading the thread" rows={4} />
+      </PageFrame>
+    );
+  }
+  if (error || !post) {
+    const notFound = error && error.status === 404;
+    return (
+      <PageFrame viewer={viewer} onSelectRole={setActiveRole}>
+        {notFound ? (
+          <EmptyBlock
+            title="This post is not available"
+            hint="It may have been deleted, or it is in a space you cannot open."
+          >
+            <Link href="/community" className="mt-3 inline-block text-xs font-semibold text-[#B8955A] hover:underline">
+              Back to Feed
+            </Link>
+          </EmptyBlock>
+        ) : (
+          <ErrorBlock
+            title="Could not load this thread"
+            message={errorMessage(error)}
+            onRetry={() => setReloadKey((k) => k + 1)}
+          />
+        )}
+      </PageFrame>
+    );
+  }
 
   return (
+    <PageFrame viewer={viewer} onSelectRole={setActiveRole} toast={toast} post={post}>
+      <ThreadBody
+        post={post}
+        space={space}
+        viewer={viewer}
+        onPostChange={setPost}
+        onShowToast={showToast}
+        onViewerChange={bumpViewer}
+        onEdit={() => setEditing(true)}
+        onDeleted={() => router.push('/community')}
+        onOpenReport={setReportTarget}
+      />
+      {editing && viewer && (
+        <ComposeModal
+          viewer={viewer}
+          spaces={[]}
+          editPost={post}
+          onClose={() => setEditing(false)}
+          onSubmit={async (payload) => {
+            const updated = await api.community.updatePost(post.id, payload);
+            setPost(updated);
+            setEditing(false);
+            showToast(
+              updated.status === 'flagged'
+                ? 'Post updated. It is held for a moderator review first.'
+                : 'Post updated'
+            );
+          }}
+        />
+      )}
+      {reportTarget && (
+        <ReportModal
+          target={reportTarget}
+          onClose={() => setReportTarget(null)}
+          onReported={() => {
+            setReportTarget(null);
+            showToast('Report submitted. Trust & Safety will review it.');
+          }}
+        />
+      )}
+    </PageFrame>
+  );
+}
+
+function PageFrame({ viewer, onSelectRole, toast, post, children }) {
+  return (
     <div className="min-h-screen bg-[#FAF8F4] text-[#0F1B2D]">
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-xl bg-[#0F1B2D] text-[#FAF8F4] px-4 py-3 text-xs font-semibold shadow-2xl border border-[#B8955A] flex items-center gap-2">
-          <CheckCircle2 size={16} className="text-[#B8955A]" />
-          <span>{toastMessage}</span>
+      {toast && (
+        <div
+          role="status"
+          className={`fixed bottom-6 right-6 z-50 rounded-xl px-4 py-3 text-xs font-semibold shadow-2xl border flex items-center gap-2 text-[#FAF8F4] ${
+            toast.tone === 'error' ? 'bg-[#B42318] border-[#B42318]' : 'bg-[#0F1B2D] border-[#B8955A]'
+          }`}
+        >
+          {toast.tone === 'error' ? (
+            <AlertCircle size={16} className="text-white" />
+          ) : (
+            <CheckCircle2 size={16} className="text-[#B8955A]" />
+          )}
+          <span>{toast.msg}</span>
         </div>
       )}
 
-      <CommunityHeader
-        activePersona={activePersona}
-        onSelectPersona={setActivePersona}
-        onOpenCompose={() => {}}
-        searchQuery=""
-        onSearchChange={() => {}}
-      />
+      <CommunityHeader viewer={viewer} onSelectRole={onSelectRole} />
 
       <main className="mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 py-8">
         {/* Navigation Breadcrumb */}
         <div className="flex items-center justify-between text-xs text-[#64748B] mb-5">
           <div className="flex items-center gap-2">
             <Link href="/community" className="hover:text-[#0F1B2D]">Community</Link>
-            <span>/</span>
-            <Link href="/community" className="hover:text-[#0F1B2D]">
-              #{post.spaceName || 'Ask the Community'}
-            </Link>
+            {post && (
+              <>
+                <span>/</span>
+                <Link href="/community" className="hover:text-[#0F1B2D]">
+                  #{post.space.name}
+                </Link>
+              </>
+            )}
             <span>/</span>
             <span className="font-semibold text-[#0F1B2D] truncate max-w-[200px]">Thread</span>
           </div>
@@ -274,68 +192,133 @@ export default function SinglePostThreadPage() {
           </Link>
         </div>
 
-        {/* Flagged Status Banner */}
-        {post.isFlagged && (
-          <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-amber-900 flex items-start gap-2.5">
-            <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <p className="font-bold">Trust & Safety Notice</p>
-              <p className="text-[11px] leading-snug">
-                This discussion has been reported by a member for review regarding "{post.reportReason || 'Policy Compliance'}".
-              </p>
-            </div>
+        {children}
+      </main>
+    </div>
+  );
+}
+
+function ThreadBody({ post, space, viewer, onPostChange, onShowToast, onViewerChange, onEdit, onDeleted, onOpenReport }) {
+  const thread = useCommentThread({
+    post,
+    viewer,
+    space,
+    onPostChange,
+    onShowToast,
+    onViewerChange,
+    onReport: onOpenReport,
+  });
+  const anonymous = post.is_anonymous || !post.author;
+  const accepted = post.accepted_answer;
+
+  const toggle = async (kind) => {
+    const on = kind === 'helpful' ? !post.is_helpful_by_me : !post.is_bookmarked_by_me;
+    try {
+      const state = await api.community.reactPost(post.id, kind, on);
+      const fields =
+        kind === 'helpful' ? { is_helpful_by_me: state.active } : { is_bookmarked_by_me: state.active };
+      if (kind === 'helpful' && typeof state.helpful_votes === 'number') fields.helpful_votes = state.helpful_votes;
+      onPostChange((prev) => ({ ...prev, ...fields }));
+      onShowToast(kind === 'helpful' ? 'Vote recorded' : state.active ? 'Saved' : 'Removed from saved');
+    } catch (err) {
+      onShowToast(errorMessage(err), 'error');
+    }
+  };
+
+  const vote = async (target, optionId) => {
+    try {
+      const poll = await api.community.votePoll(target.id, optionId);
+      onPostChange((prev) => ({ ...prev, poll }));
+      onShowToast('Your poll vote has been counted');
+    } catch (err) {
+      onShowToast(errorMessage(err), 'error');
+    }
+  };
+
+  const remove = async () => {
+    if (typeof window !== 'undefined' && !window.confirm('Delete this post? This cannot be undone.')) return;
+    try {
+      await api.community.deletePost(post.id);
+      onDeleted();
+    } catch (err) {
+      onShowToast(errorMessage(err), 'error');
+    }
+  };
+
+  return (
+    <>
+      {/* Moderation Status Banner */}
+      {post.status === 'flagged' && (
+        <div className="mb-6 rounded-xl border border-amber-300 bg-amber-50/80 p-4 text-xs text-amber-900 flex items-start gap-2.5">
+          <AlertTriangle size={16} className="text-amber-600 shrink-0 mt-0.5" />
+          <div>
+            <p className="font-bold">Trust & Safety Notice</p>
+            <p className="text-[11px] leading-snug">This discussion is under review by the moderation team.</p>
           </div>
-        )}
+        </div>
+      )}
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          {/* Main Thread Content (8 Cols) */}
-          <div className="lg:col-span-8 space-y-6">
-            {/* Question / Main Post Card */}
-            <article className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-xs space-y-4">
-              {/* Post Meta */}
-              <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E5E1D8]">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0F1B2D] text-xs font-bold text-white">
-                    {post.author?.avatar || post.author?.name?.slice(0, 2).toUpperCase() || 'CM'}
-                  </span>
-                  <div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="font-bold text-sm text-[#0F1B2D]">{post.author?.name}</span>
-                      {post.author?.verified && (
-                        <CheckCircle2 size={13} className="text-[#B8955A]" title="Verified" />
-                      )}
-                    </div>
-                    <span className="text-xs text-[#64748B] block">
-                      {post.author?.role} • {post.author?.organization}
-                    </span>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        {/* Main Thread Content (8 Cols) */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Question / Main Post Card */}
+          <article className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-xs space-y-4">
+            {/* Post Meta */}
+            <div className="flex items-start justify-between gap-3 pb-3 border-b border-[#E5E1D8]">
+              <div className="flex items-center gap-3">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[#0F1B2D] text-xs font-bold text-white">
+                  {anonymous ? '?' : initials(post.author)}
+                </span>
+                <div>
+                  <div className="flex items-center gap-1.5">
+                    <span className="font-bold text-sm text-[#0F1B2D]">{authorName(post)}</span>
+                    {!anonymous && post.author.verified && (
+                      <CheckCircle2 size={13} className="text-[#B8955A]" title="Verified" />
+                    )}
                   </div>
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <span className="rounded bg-[#FAF8F4] border border-[#E5E1D8] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F1B2D]">
-                    {post.type}
+                  <span className="text-xs text-[#64748B] block">
+                    {anonymous
+                      ? timeAgo(post.created_at)
+                      : [roleLabel(post.author.role), post.author.headline, timeAgo(post.created_at)]
+                          .filter(Boolean)
+                          .join(' • ')}
+                    {post.edited_at ? ' • edited' : ''}
                   </span>
-                  {(post.stageBadge || post.stage) && (
-                    <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-medium text-amber-800">
-                      {post.stageBadge || post.stage}
-                    </span>
-                  )}
                 </div>
               </div>
 
-              {/* Title & Body */}
-              <div>
-                <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#0F1B2D] leading-snug">
-                  {post.title}
-                </h1>
-                <div className="mt-4 text-xs text-[#1E293B] leading-relaxed whitespace-pre-line">
-                  {post.content || post.body}
-                </div>
+              <div className="flex items-center gap-2">
+                {post.locked_at && (
+                  <span className="flex items-center gap-1 rounded bg-[#F2EFE9] px-2 py-0.5 text-[10px] font-semibold text-[#5A6E85]">
+                    <Lock size={10} /> Locked
+                  </span>
+                )}
+                <span className="rounded bg-[#FAF8F4] border border-[#E5E1D8] px-2.5 py-0.5 text-[11px] font-semibold text-[#0F1B2D]">
+                  {postTypeLabel(post.post_type)}
+                </span>
+                {post.stage_badge && (
+                  <span className="rounded bg-amber-50 border border-amber-200 px-2 py-0.5 text-[10px] font-medium text-amber-800">
+                    {post.stage_badge}
+                  </span>
+                )}
               </div>
+            </div>
 
-              {/* Tags */}
+            {/* Title & Body */}
+            <div>
+              <h1 className="font-serif text-xl sm:text-2xl font-bold text-[#0F1B2D] leading-snug">
+                {post.title}
+              </h1>
+              <div className="mt-4 text-xs text-[#1E293B] leading-relaxed whitespace-pre-line">
+                {post.content}
+              </div>
+              {post.poll && <PollWidget post={post} viewer={viewer} onVote={vote} />}
+            </div>
+
+            {/* Tags */}
+            {post.tags && post.tags.length > 0 && (
               <div className="pt-2 flex flex-wrap items-center gap-1.5">
-                {(post.tags || []).map((tag) => (
+                {post.tags.map((tag) => (
                   <span
                     key={tag}
                     className="rounded bg-[#FAF8F4] border border-[#E5E1D8] px-2 py-0.5 text-[10px] font-mono text-[#475569]"
@@ -344,256 +327,186 @@ export default function SinglePostThreadPage() {
                   </span>
                 ))}
               </div>
+            )}
 
-              {/* Action Bar */}
-              <div className="pt-4 border-t border-[#E5E1D8] flex items-center justify-between text-xs text-[#64748B]">
-                <div className="flex items-center gap-3">
+            {/* Action Bar */}
+            <div className="pt-4 border-t border-[#E5E1D8] flex items-center justify-between text-xs text-[#64748B]">
+              <div className="flex items-center gap-3">
+                <button
+                  type="button"
+                  onClick={() => toggle('helpful')}
+                  disabled={post.is_mine}
+                  aria-pressed={post.is_helpful_by_me}
+                  title={post.is_mine ? 'You cannot vote on your own post' : 'Helpful'}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition disabled:cursor-not-allowed ${
+                    post.is_helpful_by_me
+                      ? 'bg-[#0F1B2D] text-white'
+                      : 'bg-[#FAF8F4] text-[#475569] hover:bg-[#E5E1D8]'
+                  }`}
+                >
+                  <ThumbsUp size={13} className={post.is_helpful_by_me ? 'text-[#B8955A]' : ''} />
+                  <span>Helpful ({post.helpful_votes})</span>
+                </button>
+
+                {post.can_edit && (
                   <button
                     type="button"
-                    onClick={handleToggleHelpfulPost}
-                    className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
-                      post.isHelpfulByMe || post.userUpvoted
-                        ? 'bg-[#0F1B2D] text-white'
-                        : 'bg-[#FAF8F4] text-[#475569] hover:bg-[#E5E1D8]'
-                    }`}
+                    onClick={onEdit}
+                    className="flex items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
                   >
-                    <ThumbsUp size={13} className={post.isHelpfulByMe || post.userUpvoted ? 'text-[#B8955A]' : ''} />
-                    <span>Helpful ({post.helpfulVotes ?? post.helpfulCount ?? 0})</span>
+                    <Pencil size={12} /> Edit
                   </button>
-
-                  {post.author?.handle !== activePersona.handle && (
-                    <button
-                      type="button"
-                      onClick={() => setConnectModalData(post.author)}
-                      className="rounded-lg border border-[#E5E1D8] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-                    >
-                      Connect with Author
-                    </button>
-                  )}
-                </div>
-
-                <div className="flex items-center gap-2">
+                )}
+                {post.is_mine && (
                   <button
                     type="button"
-                    onClick={() => {
-                      if (typeof window !== 'undefined') {
-                        navigator.clipboard?.writeText(window.location.href);
-                        showToast('Thread link copied!');
-                      }
-                    }}
-                    className="p-1.5 text-[#94A3B8] hover:text-[#0F1B2D]"
-                    title="Share"
+                    onClick={remove}
+                    className="flex items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1.5 text-[11px] font-semibold text-[#5A6E85] hover:border-red-300 hover:text-red-700"
                   >
-                    <Share2 size={15} />
+                    <Trash2 size={12} /> Delete
                   </button>
+                )}
+              </div>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-[#94A3B8]">
+                  {post.view_count} {post.view_count === 1 ? 'view' : 'views'}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => toggle('bookmark')}
+                  aria-pressed={post.is_bookmarked_by_me}
+                  className={`p-1.5 ${post.is_bookmarked_by_me ? 'text-[#B8955A]' : 'text-[#94A3B8] hover:text-[#0F1B2D]'}`}
+                  title={post.is_bookmarked_by_me ? 'Remove bookmark' : 'Bookmark'}
+                >
+                  <Bookmark size={15} className={post.is_bookmarked_by_me ? 'fill-current' : ''} />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (typeof window !== 'undefined') {
+                      navigator.clipboard?.writeText(window.location.href);
+                      onShowToast('Thread link copied!');
+                    }
+                  }}
+                  className="p-1.5 text-[#94A3B8] hover:text-[#0F1B2D]"
+                  title="Share"
+                >
+                  <Share2 size={15} />
+                </button>
+                {!post.is_mine && (
                   <button
                     type="button"
-                    onClick={() => setReportModalOpen(true)}
-                    className="p-1.5 text-[#94A3B8] hover:text-rose-600"
+                    onClick={() => onOpenReport({ type: 'post', id: post.id })}
+                    className="p-1.5 text-[#94A3B8] hover:text-red-600"
                     title="Report"
+                    aria-label="Report this post"
                   >
                     <Flag size={14} />
                   </button>
-                </div>
+                )}
               </div>
-            </article>
-
-            {/* Accepted Answer Highlight */}
-            {post.acceptedAnswerId && rawAnswersList.find((a) => a.id === post.acceptedAnswerId) && (
-              <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-50/60 p-5 space-y-2.5 shadow-xs">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1.5 font-bold text-emerald-900">
-                    <CheckCircle2 size={16} className="text-emerald-600" />
-                    <span>Official Accepted Solution</span>
-                  </div>
-                  {rawAnswersList.find((a) => a.id === post.acceptedAnswerId)?.author?.expertLabel && (
-                    <span className="rounded-full bg-white border border-emerald-300 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-900">
-                      {rawAnswersList.find((a) => a.id === post.acceptedAnswerId)?.author?.expertLabel}
-                    </span>
-                  )}
-                </div>
-
-                <div className="text-xs text-[#0F1B2D] leading-relaxed whitespace-pre-line">
-                  {rawAnswersList.find((a) => a.id === post.acceptedAnswerId)?.content ||
-                    rawAnswersList.find((a) => a.id === post.acceptedAnswerId)?.body}
-                </div>
-
-                <div className="pt-2 border-t border-emerald-200 text-[11px] text-emerald-800 flex items-center justify-between">
-                  <span>Answered by {rawAnswersList.find((a) => a.id === post.acceptedAnswerId)?.author?.name}</span>
-                  <span>{rawAnswersList.find((a) => a.id === post.acceptedAnswerId)?.helpfulVotes ?? 12} helpful votes</span>
-                </div>
-              </div>
-            )}
-
-            {/* All Answers Feed */}
-            <div className="space-y-4">
-              <h2 className="font-serif text-lg font-bold text-[#0F1B2D] flex items-center justify-between">
-                <span>All Answers & Discussion ({rawAnswersList.length})</span>
-                <span className="text-xs font-normal text-[#64748B]">Sorted by verified insights</span>
-              </h2>
-
-              {rawAnswersList.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-[#E5E1D8] bg-white p-6 text-center text-xs text-[#7B8CA3]">
-                  No answers yet. Share your experience below to help this founder!
-                </div>
-              ) : (
-                rawAnswersList.map((ans) => {
-                  const isAccepted = post.acceptedAnswerId === ans.id || ans.isAccepted;
-
-                  return (
-                    <div
-                      key={ans.id}
-                      className={`rounded-xl border p-4 space-y-3 bg-white ${
-                        isAccepted ? 'border-emerald-300 bg-emerald-50/20' : 'border-[#E5E1D8]'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex items-center gap-2.5">
-                          <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F1B2D] text-xs font-bold text-white">
-                            {ans.author?.avatar || ans.author?.name?.slice(0, 2).toUpperCase() || 'CM'}
-                          </span>
-                          <div>
-                            <div className="flex items-center gap-1.5">
-                              <span className="font-bold text-xs text-[#0F1B2D]">{ans.author?.name}</span>
-                              {ans.author?.verified && (
-                                <CheckCircle2 size={12} className="text-[#B8955A]" />
-                              )}
-                            </div>
-                            <span className="text-[10px] text-[#64748B]">
-                              {ans.author?.role} • {ans.timestamp || ans.createdAt || 'Recent'}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          {isAccepted && (
-                            <span className="rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold flex items-center gap-1">
-                              <CheckCircle2 size={11} /> Accepted
-                            </span>
-                          )}
-                          {(post.author?.handle === activePersona.handle || activePersona.roleKey === 'admin') && (
-                            <button
-                              type="button"
-                              onClick={() => handleToggleAcceptAnswer(ans.id)}
-                              className="text-[11px] font-semibold text-[#B8955A] hover:underline"
-                            >
-                              {isAccepted ? 'Unmark' : 'Mark as Accepted'}
-                            </button>
-                          )}
-                        </div>
-                      </div>
-
-                      {ans.author?.expertLabel && (
-                        <div className="rounded bg-white border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 w-fit">
-                          {ans.author.expertLabel}
-                        </div>
-                      )}
-
-                      <div className="text-xs text-[#1E293B] leading-relaxed whitespace-pre-line">
-                        {ans.content || ans.body}
-                      </div>
-
-                      <div className="pt-2 border-t border-[#E5E1D8] flex items-center justify-between text-xs text-[#64748B]">
-                        <button
-                          type="button"
-                          onClick={() => handleToggleHelpfulAnswer(ans.id)}
-                          className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-                            ans.isUpvotedByMe || ans.userUpvoted
-                              ? 'bg-[#0F1B2D] text-white'
-                              : 'bg-[#FAF8F4] text-[#475569] hover:bg-[#E5E1D8]'
-                          }`}
-                        >
-                          <ThumbsUp size={12} />
-                          <span>Helpful ({ans.helpfulVotes ?? ans.helpfulCount ?? 0})</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
             </div>
+          </article>
 
-            {/* Answer Composer */}
-            <form onSubmit={handleAddAnswer} className="rounded-2xl border border-[#E5E1D8] bg-white p-5 space-y-3 shadow-xs">
-              <label className="block text-xs font-bold text-[#0F1B2D] uppercase tracking-wider">
-                Your Answer as {activePersona.name} ({activePersona.role})
-              </label>
-              <textarea
-                rows={4}
-                value={newAnswerText}
-                onChange={(e) => setNewAnswerText(e.target.value)}
-                placeholder="Share your technical experience, reference legal circulars, or provide step-by-step guidance..."
-                className="w-full rounded-lg border border-[#E5E1D8] p-3 text-xs text-[#0F1B2D] outline-none focus:border-[#B8955A] leading-relaxed"
-                required
-              />
-              <div className="flex items-center justify-between pt-1">
-                <span className="text-[11px] text-[#64748B]">
-                  Remember: Keep answers professional and constructive.
-                </span>
-                <button
-                  type="submit"
-                  className="rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] shadow-xs flex items-center gap-1.5"
-                >
-                  <Send size={13} />
-                  <span>Post Answer</span>
-                </button>
+          {/* Accepted Answer Highlight */}
+          {accepted && (
+            <div className="rounded-2xl border-2 border-emerald-400 bg-emerald-50/60 p-5 space-y-2.5 shadow-xs">
+              <div className="flex items-center justify-between text-xs">
+                <div className="flex items-center gap-1.5 font-bold text-emerald-900">
+                  <CheckCircle2 size={16} className="text-emerald-600" />
+                  <span>Official Accepted Solution</span>
+                </div>
+                {accepted.expert_label && (
+                  <span className="rounded-full bg-white border border-emerald-300 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-900">
+                    {accepted.expert_label}
+                  </span>
+                )}
               </div>
-            </form>
+
+              <div className="text-xs text-[#0F1B2D] leading-relaxed whitespace-pre-line">
+                {accepted.body}
+              </div>
+
+              <div className="pt-2 border-t border-emerald-200 text-[11px] text-emerald-800 flex items-center justify-between">
+                <span>Answered by {authorName(accepted)}</span>
+                <span>
+                  {accepted.helpful_votes} helpful {accepted.helpful_votes === 1 ? 'vote' : 'votes'}
+                </span>
+              </div>
+            </div>
+          )}
+
+          {/* All Answers Feed */}
+          <div className="space-y-4">
+            <h2 className="font-serif text-lg font-bold text-[#0F1B2D] flex items-center justify-between">
+              <span>All Answers & Discussion ({post.comment_count})</span>
+              <span className="text-xs font-normal text-[#64748B]">Oldest first</span>
+            </h2>
+            <CommentList
+              thread={thread}
+              emptyText="No answers yet. Share your experience below to help this member!"
+            />
           </div>
 
-          {/* Right Context Sidebar (4 Cols) */}
-          <div className="lg:col-span-4 space-y-5">
-            <div className="rounded-xl border border-[#B8955A]/40 bg-gradient-to-br from-[#FAF8F4] to-[#F3EBDD]/50 p-4 shadow-2xs space-y-3">
-              <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F1B2D] flex items-center gap-1.5">
-                <Sparkles size={14} className="text-[#B8955A]" />
-                <span>Need Personalized Guidance?</span>
-              </span>
-              <p className="text-xs text-[#475569] leading-relaxed">
-                Connect 1-on-1 with accredited mentors specializing in Indian startup taxation, venture scaling, and system architecture.
+          {/* Answer Composer */}
+          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-5 space-y-3 shadow-xs">
+            {viewer && (
+              <p className="block text-xs font-bold text-[#0F1B2D] uppercase tracking-wider">
+                Your Answer as {viewer.name} ({roleLabel(viewer.activeRole)})
               </p>
-              <Link
-                href="/mentor/community"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] shadow-xs w-full justify-center"
-              >
-                <span>Browse Mentor Insights</span>
-                <ChevronRight size={13} />
-              </Link>
-            </div>
-
-            <div className="rounded-xl border border-[#E5E1D8] bg-white p-4 text-xs text-[#64748B] space-y-2">
-              <span className="font-bold text-[#0F1B2D] flex items-center gap-1.5">
-                <ShieldCheck size={14} className="text-[#B8955A]" />
-                <span>Statutory Advice Disclaimer</span>
-              </span>
-              <p className="text-[11px] leading-relaxed">
-                Discussions and answers in the Community represent peer opinions and operational experiences, not professional legal, tax, or financial advisory.
-              </p>
-            </div>
+            )}
+            <CommentComposer
+              thread={thread}
+              rows={4}
+              placeholder="Share your technical experience, reference legal circulars, or provide step-by-step guidance..."
+            />
+            <p className="text-[11px] text-[#64748B]">
+              Remember: Keep answers professional and constructive.
+            </p>
           </div>
         </div>
-      </main>
 
-      {/* Connect Modal */}
-      {connectModalData && (
-        <ConnectModal
-          targetUser={connectModalData}
-          activePersona={activePersona}
-          onClose={() => setConnectModalData(null)}
-          onSuccess={(note) => {
-            showToast('Connect request sent with personal note!');
-            setConnectModalData(null);
-          }}
-        />
-      )}
+        {/* Right Context Sidebar (4 Cols) */}
+        <div className="lg:col-span-4 space-y-5">
+          <div className="rounded-xl border border-[#B8955A]/40 bg-gradient-to-br from-[#FAF8F4] to-[#F3EBDD]/50 p-4 shadow-2xs space-y-3">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#0F1B2D] flex items-center gap-1.5">
+              <Sparkles size={14} className="text-[#B8955A]" />
+              <span>Need Personalized Guidance?</span>
+            </span>
+            <p className="text-xs text-[#475569] leading-relaxed">
+              Connect 1-on-1 with accredited mentors specializing in Indian startup taxation, venture scaling, and system architecture.
+            </p>
+            <Link
+              href="/mentor/community"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] shadow-xs w-full justify-center"
+            >
+              <span>Browse Mentor Insights</span>
+              <ChevronRight size={13} />
+            </Link>
+          </div>
 
-      {/* Report Modal */}
-      {reportModalOpen && (
-        <ReportModal
-          post={post}
-          onClose={() => setReportModalOpen(false)}
-          onSubmitReport={handleSubmitReport}
-        />
-      )}
-    </div>
+          <div className="rounded-xl border border-[#E5E1D8] bg-white p-4 text-xs text-[#64748B] space-y-2">
+            <span className="font-bold text-[#0F1B2D] flex items-center gap-1.5">
+              <ShieldCheck size={14} className="text-[#B8955A]" />
+              <span>Statutory Advice Disclaimer</span>
+            </span>
+            <p className="text-[11px] leading-relaxed">
+              Discussions and answers in the Community represent peer opinions and operational experiences, not professional legal, tax, or financial advisory.
+            </p>
+          </div>
+        </div>
+      </div>
+    </>
+  );
+}
+
+export default function SinglePostThreadPage() {
+  const params = useParams();
+  const postId = params?.postId;
+  return (
+    <RoleGuard roles={COMMUNITY_ROLES}>
+      {postId ? <PostThread postId={postId} /> : null}
+    </RoleGuard>
   );
 }

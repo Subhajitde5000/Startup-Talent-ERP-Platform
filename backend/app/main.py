@@ -20,6 +20,7 @@ from app.routers import (
     admin_ai_quality,
     admin_appeals,
     admin_audit,
+    admin_community,
     admin_compliance,
     admin_compliance_ops,
     admin_config,
@@ -46,6 +47,7 @@ from app.routers import (
     auth,
     availability,
     commitment,
+    community,
     consents,
     dashboard,
     data_room,
@@ -326,6 +328,9 @@ def create_app() -> FastAPI:
     app.include_router(task_comments.router, prefix=settings.API_V1_PREFIX)
     # Step 5g: the one read-only dashboard summary.
     app.include_router(dashboard.router, prefix=settings.API_V1_PREFIX)
+    # Steps 10a-10d: community spaces, posts, comments, reactions (member + admin).
+    app.include_router(community.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_community.router, prefix=settings.API_V1_PREFIX)
     return app
 
 

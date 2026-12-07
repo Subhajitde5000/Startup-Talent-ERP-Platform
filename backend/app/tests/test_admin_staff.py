@@ -153,6 +153,8 @@ async def test_me_shows_level_permissions_and_current_session(
         "dashboard.read",
         "analytics.read",
         "notifications.read",
+        # Step 10a
+        "community.spaces.read",
     }
     # Step 15c (+ 15d, 15e, 15f, 15g)
     assert keys["support"] == keys["analyst"] | {
@@ -218,6 +220,8 @@ async def test_me_shows_level_permissions_and_current_session(
         "audit.read",
         "audit.integrity.run",
         "audit.export.request",
+        # Step 10a
+        "community.spaces.manage",
     }
     assert keys["super_admin"] == keys["manager"] | {
         "admin.staff.manage",

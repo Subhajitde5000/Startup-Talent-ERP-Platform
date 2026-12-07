@@ -3,7 +3,7 @@
 Rules (plan 15f, approved):
 
 - Who may appeal (D1): the user a decision was about; the author of a
-  removed review; an active owner or admin of an organization whose profile
+  removed review or (Step 10g) community post or comment; an active owner or admin of an organization whose profile
   or job was acted on (members and viewers get 403). Anyone else gets 404,
   the same as an unknown case, so case ids cannot be probed. A suspended
   user cannot sign in, so support may record an appeal received by email on
@@ -23,7 +23,8 @@ Rules (plan 15f, approved):
 - ``overturned`` undoes what the decision changed (D3): a suspended account
   or organization is restored through the 15c code (its own audit row), a
   removed job goes back to its previous status, a hidden review is shown
-  again (mentor rating recomputed). What happened is kept in ``reversal``;
+  again (mentor rating recomputed), a removed community post or comment
+  gets its earlier status back (10g). What happened is kept in ``reversal``;
   something no longer reversible (deleted account, job closed since) is
   recorded, not forced. The case keeps its resolution and history.
 - No notification is sent (D4): the appellant sees the outcome and
@@ -62,6 +63,8 @@ from app.models.appeal import (
     ModerationAppeal,
 )
 from app.models.audit import AuditAction, AuditTargetType
+from app.models.community import VISIBLE_STATUSES, CommunityComment, CommunityPost
+from app.models.community import PostStatus as CommunityStatus
 from app.models.job import Job, JobStatus
 from app.models.moderation import (
     PRIORITY_RANK,
@@ -163,11 +166,35 @@ class Standing:
     org_id: uuid.UUID | None
 
 
+async def _content_author(db: AsyncSession, c: ModerationCase) -> uuid.UUID | None:
+    """The author of a review or community post / comment (anonymous ones
+    too: the author may appeal their own content)."""
+    if c.subject_type == ModerationTarget.review:
+        return await db.scalar(
+            select(SessionReview.reviewer_id).where(SessionReview.id == c.subject_id)
+        )
+    if c.subject_type == ModerationTarget.post:
+        return await db.scalar(
+            select(CommunityPost.author_id).where(CommunityPost.id == c.subject_id)
+        )
+    if c.subject_type == ModerationTarget.comment:
+        return await db.scalar(
+            select(CommunityComment.author_id).where(CommunityComment.id == c.subject_id)
+        )
+    return None
+
+
+_AUTHORED = (ModerationTarget.review, ModerationTarget.post, ModerationTarget.comment)
+
+
 async def _standing(db: AsyncSession, c: ModerationCase, user: User) -> Standing | None:
     """May ``user`` appeal this case? None = no (caller answers 404). An
     organization member below owner/admin gets 403."""
     if c.subject_type == ModerationTarget.user:
         return Standing(None) if c.subject_id == user.id else None
+    if c.subject_type in (ModerationTarget.post, ModerationTarget.comment):
+        author = await _content_author(db, c)
+        return Standing(None) if author is not None and author == user.id else None
     if c.subject_type == ModerationTarget.review:
         author = await db.scalar(
             select(SessionReview.reviewer_id).where(SessionReview.id == c.subject_id)
@@ -275,6 +302,8 @@ async def list_decisions(
 ) -> MyDecisionPage:
     if organization_id is None:
         authored = select(SessionReview.id).where(SessionReview.reviewer_id == user.id)
+        my_posts = select(CommunityPost.id).where(CommunityPost.author_id == user.id)
+        my_comments = select(CommunityComment.id).where(CommunityComment.author_id == user.id)
         about: ColumnElement[bool] = or_(
             and_(
                 ModerationCase.subject_type == ModerationTarget.user,
@@ -283,6 +312,14 @@ async def list_decisions(
             and_(
                 ModerationCase.subject_type == ModerationTarget.review,
                 ModerationCase.subject_id.in_(authored),
+            ),
+            and_(
+                ModerationCase.subject_type == ModerationTarget.post,
+                ModerationCase.subject_id.in_(my_posts),
+            ),
+            and_(
+                ModerationCase.subject_type == ModerationTarget.comment,
+                ModerationCase.subject_id.in_(my_comments),
             ),
         )
     else:
@@ -620,11 +657,8 @@ async def _appellant_of(
     if c.subject_type == ModerationTarget.user:
         user = await db.get(User, c.subject_id)
         return (user.id if user is not None and user.deleted_at is None else None), None
-    if c.subject_type == ModerationTarget.review:
-        author = await db.scalar(
-            select(SessionReview.reviewer_id).where(SessionReview.id == c.subject_id)
-        )
-        return author, None
+    if c.subject_type in _AUTHORED:
+        return await _content_author(db, c), None
     org = await _live_org(db, await _subject_org_id(db, c))
     return None, (org.id if org is not None else None)
 
@@ -774,6 +808,39 @@ async def _reverse(
         if target.mentor_id is not None:
             await session_review_service.refresh_mentor_rating(db, target.mentor_id)
         return {"review_restored": True}
+    if action == ResolutionAction.removed and subject == ModerationTarget.post:
+        target = await ms._load_target(db, subject, c.subject_id, lock=True)
+        before = enforcement.get("post_status_before")
+        if target is None or target.gone:
+            return {"post_restored": False, "post_status": "deleted"}
+        post: CommunityPost = target.row
+        if (
+            enforcement.get("post_removed")
+            and post.status == CommunityStatus.removed
+            and before in [s.value for s in CommunityStatus if s != CommunityStatus.removed]
+        ):
+            post.status = before
+            post.removed_reason = None
+            post.updated_at = _now()
+            return {"post_restored": True, "post_status_after": before}
+        return {"post_restored": False, "post_status": str(post.status)}
+    if action == ResolutionAction.removed and subject == ModerationTarget.comment:
+        target = await ms._load_target(db, subject, c.subject_id, lock=True)
+        before = enforcement.get("comment_status_before")
+        if target is None or target.gone:
+            return {"comment_restored": False, "comment_status": "deleted"}
+        comment: CommunityComment = target.row
+        if (
+            enforcement.get("comment_removed")
+            and comment.status == CommunityStatus.removed
+            and before in [s.value for s in CommunityStatus if s != CommunityStatus.removed]
+        ):
+            comment.status = before
+            comment.updated_at = _now()
+            if before in VISIBLE_STATUSES:
+                await ms.bump_comment_count(db, comment.post_id, +1)
+            return {"comment_restored": True, "comment_status_after": before}
+        return {"comment_restored": False, "comment_status": str(comment.status)}
     return {"reversed": False}
 
 

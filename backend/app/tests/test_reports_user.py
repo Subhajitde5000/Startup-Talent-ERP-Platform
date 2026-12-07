@@ -231,9 +231,8 @@ async def test_visible_targets_of_every_supported_type(
     }
 
 
-@pytest.mark.parametrize(
-    "ttype", ["post", "comment", "message", "application", "offer", "document"]
-)
+# post and comment are supported since Step 10g (test_community_reports.py).
+@pytest.mark.parametrize("ttype", ["message", "application", "offer", "document"])
 async def test_unsupported_targets_are_422(
     client: AsyncClient, db_session: AsyncSession, ttype: str
 ) -> None:

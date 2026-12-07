@@ -3,7 +3,9 @@
 Rules (plan 15e, approved):
 
 - Reports: any signed-in user may report a ``user``, ``organization``,
-  ``job`` or ``review`` (D1; anything else is 422 ``TARGET_NOT_SUPPORTED``).
+  ``job`` or ``review`` (D1), and since Step 10g a community ``post`` or
+  ``comment`` they can read (published or flagged, in a space their roles
+  can enter); anything else is 422 ``TARGET_NOT_SUPPORTED``.
   The reporter must be able to see the target (active account, active
   organization, open job or a job they applied to, a public review or a
   review about them); otherwise 404, the same as an unknown id. Reporting
@@ -21,7 +23,9 @@ Rules (plan 15e, approved):
   (409 ``SELF_ACTION``).
 - Resolve: ``suspended`` reuses the 15c suspension (users: same guards,
   sessions ended; organizations); ``removed`` closes a job or hides a review
-  (the mentor rating is recomputed). What changed is kept in
+  (the mentor rating is recomputed); since Step 10g it sets a community
+  post or comment to ``removed`` (a post keeps the reason and is unpinned; a
+  comment leaves the post's comment count). What changed is kept in
   ``enforcement``. Other combinations are 409 ``UNSUPPORTED_ACTION``. No
   warning notice is sent (no notification system yet).
 - Every admin write records one ``audit_events`` row (category
@@ -35,12 +39,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
 
-from sqlalchemy import ColumnElement, and_, case, func, or_, select
+from sqlalchemy import ColumnElement, and_, case, func, or_, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.admin_dependencies import AdminContext, has_level
 from app.core.config import get_settings
+from app.core.cursor import decode_cursor, keyset_filter, keyset_order, page_of
 from app.core.exceptions import (
     INVALID_STATE,
     SELF_ACTION,
@@ -54,6 +59,8 @@ from app.core.exceptions import (
 from app.models.admin import AdminMember, AdminPermissionLevel
 from app.models.appeal import APPEAL_PENDING, DISPUTE_ACTIVE, Dispute, ModerationAppeal
 from app.models.audit import AuditAction, AuditEvent, AuditTargetType
+from app.models.community import VISIBLE_STATUSES, CommunityComment, CommunityPost, CommunitySpace
+from app.models.community import PostStatus as CommunityStatus
 from app.models.job import Job, JobStatus
 from app.models.job_application import JobApplication
 from app.models.mentorship import Mentorship
@@ -103,11 +110,18 @@ from app.schemas.moderation import (
     CaseUpdate,
     ModerationPersonRef,
     ModerationSubjectRef,
+    MyReportPage,
+    MyReportRead,
     ReportCreate,
     ReportReceipt,
     SlaState,
 )
-from app.services import admin_user_service, audit_service, session_review_service
+from app.services import (
+    admin_user_service,
+    audit_service,
+    community_access,
+    session_review_service,
+)
 from app.services.admin_staff_service import write_guard
 from app.services.rate_limiter import rate_limiter
 
@@ -227,10 +241,16 @@ class Target:
     org: Organization | None = None
     # Visible to every signed-in user (else only to the people below).
     public: bool = False
-    # A review's author / the mentor it is about.
+    # A review's author / the mentor it is about. Community posts and
+    # comments: the author (also when anonymous; never shown, only used for
+    # the self-report and self-action checks).
     author_id: uuid.UUID | None = None
     mentor_id: uuid.UUID | None = None
     row: Any = field(default=None, repr=False)
+    # Community content (10g): its space, and whether members of that space
+    # can read it (published or flagged, post not deleted).
+    space: Any = field(default=None, repr=False)
+    readable: bool = False
 
 
 async def _load_target(
@@ -321,6 +341,67 @@ async def _load_target(
             mentor_id=mentor_id,
             row=review,
         )
+    if ttype == ModerationTarget.post:
+        pq = select(CommunityPost).where(CommunityPost.id == tid)
+        post = (
+            await db.execute(
+                (pq.with_for_update() if lock else pq).execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if post is None:
+            return None
+        space = await db.get(CommunitySpace, post.space_id)
+        gone = post.deleted_at is not None or space is None
+        readable = not gone and post.status in VISIBLE_STATUSES
+        return Target(
+            ttype,
+            tid,
+            label=_clip(post.title, 200),
+            gone=gone,
+            status=post.status,
+            preview=_clip(post.content, PREVIEW_CHARS),
+            public=readable and space is not None and not space.allowed_roles,
+            author_id=post.author_id,
+            row=post,
+            space=space,
+            readable=readable,
+        )
+    if ttype == ModerationTarget.comment:
+        cq = select(CommunityComment).where(CommunityComment.id == tid)
+        comment = (
+            await db.execute(
+                (cq.with_for_update() if lock else cq).execution_options(populate_existing=True)
+            )
+        ).scalar_one_or_none()
+        if comment is None:
+            return None
+        parent = await db.get(CommunityPost, comment.post_id)
+        space = await db.get(CommunitySpace, parent.space_id) if parent is not None else None
+        gone = (
+            comment.deleted_at is not None
+            or parent is None
+            or parent.deleted_at is not None
+            or space is None
+        )
+        readable = (
+            not gone
+            and comment.status in VISIBLE_STATUSES
+            and parent is not None
+            and parent.status in VISIBLE_STATUSES
+        )
+        return Target(
+            ttype,
+            tid,
+            label=_clip(f"Comment on: {parent.title}" if parent is not None else "Comment", 200),
+            gone=gone,
+            status=comment.status,
+            preview=_clip(comment.body, PREVIEW_CHARS),
+            public=readable and space is not None and not space.allowed_roles,
+            author_id=comment.author_id,
+            row=comment,
+            space=space,
+            readable=readable,
+        )
     return None
 
 
@@ -347,6 +428,8 @@ async def _involves(
         return target.org is not None and await _is_active_member(db, target.org.id, user_id)
     if target.type == ModerationTarget.review:
         return target.author_id == user_id or (staff and target.mentor_id == user_id)
+    if target.type in (ModerationTarget.post, ModerationTarget.comment):
+        return target.author_id is not None and target.author_id == user_id
     return False
 
 
@@ -366,6 +449,15 @@ async def _visible_to(db: AsyncSession, target: Target, user: User) -> bool:
         return applied is not None
     if target.type == ModerationTarget.review:
         return target.mentor_id == user.id
+    if target.type in (ModerationTarget.post, ModerationTarget.comment):
+        # A lounge's content: only members whose roles can enter it.
+        return (
+            target.readable
+            and target.space is not None
+            and community_access.can_enter(
+                target.space, await community_access.active_roles(db, user.id)
+            )
+        )
     return False
 
 
@@ -508,6 +600,55 @@ async def submit_report(db: AsyncSession, user: User, payload: ReportCreate) -> 
         category=ReportCategory(report.category),
         status=CaseStatus(report.status),
         created_at=_aware(report.created_at),
+    )
+
+
+async def my_reports(
+    db: AsyncSession,
+    user: User,
+    *,
+    target_type: ModerationTarget | None,
+    target_id: uuid.UUID | None,
+    cursor: str | None,
+    limit: int,
+) -> MyReportPage:
+    """Step 10g (plan D18): the reporter's own reports, newest first, with
+    their status only - never the action taken, the case or the staff."""
+    after = decode_cursor(cursor)
+    stmt = select(UserReport).where(
+        UserReport.reporter_id == user.id,
+        keyset_filter(UserReport.created_at, UserReport.id, after, descending=True),
+    )
+    if target_type is not None:
+        stmt = stmt.where(UserReport.target_type == target_type)
+    if target_id is not None:
+        stmt = stmt.where(UserReport.target_id == target_id)
+    rows = (
+        (
+            await db.execute(
+                stmt.order_by(
+                    *keyset_order(UserReport.created_at, UserReport.id, descending=True)
+                ).limit(limit + 1)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    page, next_cursor = page_of(rows, limit, lambda r: (r.created_at, r.id))
+    return MyReportPage(
+        items=[
+            MyReportRead(
+                id=r.id,
+                target_type=ModerationTarget(r.target_type),
+                target_id=r.target_id,
+                category=ReportCategory(r.category),
+                status=CaseStatus(r.status),
+                created_at=_aware(r.created_at),
+                resolved_at=_aware(r.resolved_at) if r.resolved_at is not None else None,
+            )
+            for r in page
+        ],
+        next_cursor=next_cursor,
     )
 
 
@@ -1198,10 +1339,53 @@ async def _enforce(
         if target.mentor_id is not None:
             await session_review_service.refresh_mentor_rating(db, target.mentor_id)
         return {"review_hidden": True}
+    if subject in (ModerationTarget.post, ModerationTarget.comment):
+        if target is None or target.gone:
+            raise conflict("The content no longer exists.", INVALID_STATE)
+        return await _remove_community(db, target, reason)
     raise conflict(
         "Accounts and organizations cannot be removed. Use suspended instead.",
         UNSUPPORTED_ACTION,
     )
+
+
+async def bump_comment_count(db: AsyncSession, post_id: uuid.UUID, delta: int) -> None:
+    """Keep ``community_posts.comment_count`` equal to its visible comments
+    when moderation hides or brings back a comment (atomic, never below 0)."""
+    stmt = (
+        update(CommunityPost)
+        .where(CommunityPost.id == post_id)
+        .values(comment_count=CommunityPost.comment_count + delta)
+    )
+    if delta < 0:
+        stmt = stmt.where(CommunityPost.comment_count > 0)
+    await db.execute(stmt)
+
+
+async def _remove_community(db: AsyncSession, target: Target, reason: str) -> dict[str, Any]:
+    """``removed`` for a community post or comment (Step 10g, plan D19).
+    Returns what changed so an overturned appeal can put it back."""
+    now = _now()
+    if target.type == ModerationTarget.post:
+        post: CommunityPost = target.row
+        before = post.status
+        changed = before != CommunityStatus.removed
+        unpinned = post.pinned_at is not None
+        if changed:
+            post.status = CommunityStatus.removed
+            post.removed_reason = _clip(reason, 500)
+            post.pinned_at = None
+            post.updated_at = now
+        return {"post_status_before": before, "post_removed": changed, "post_unpinned": unpinned}
+    comment: CommunityComment = target.row
+    before = comment.status
+    changed = before != CommunityStatus.removed
+    if changed:
+        comment.status = CommunityStatus.removed
+        comment.updated_at = now
+        if before in VISIBLE_STATUSES and comment.deleted_at is None:
+            await bump_comment_count(db, comment.post_id, -1)
+    return {"comment_status_before": before, "comment_removed": changed}
 
 
 async def resolve_case(
