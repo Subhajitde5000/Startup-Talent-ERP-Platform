@@ -64,6 +64,52 @@ export function parseTags(input) {
     .filter(Boolean);
 }
 
+// The server's tag rules (schemas/community.py: TAG_PATTERN, MAX_TAGS).
+const TAG_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_+.\-]{0,29}$/;
+export const MAX_TAGS = 5;
+
+/**
+ * The tag problem the server would report, or ''. Duplicates count once,
+ * case-insensitive, as on the server.
+ */
+export function tagsError(input) {
+  const tags = parseTags(input);
+  if (tags.some((t) => !TAG_PATTERN.test(t))) {
+    return 'Each tag is 1-30 letters, digits or _ + . - and starts with a letter or digit.';
+  }
+  if (new Set(tags.map((t) => t.toLowerCase())).size > MAX_TAGS) return `At most ${MAX_TAGS} tags.`;
+  return '';
+}
+
+/**
+ * Where my new post goes in the list I am looking at, following the feed
+ * rules of the server (community_feed_service.py), or `null` when it does
+ * not belong there.
+ *
+ * - every tab: the space and post-type filters must match;
+ * - `following`: only spaces I joined; `unanswered`: only questions;
+ * - `saved`: never (a new post is not bookmarked);
+ * - `top`: most helpful votes first, then newest. A new post has 0 votes, so
+ *   it goes before the first post with 0 votes. If none is loaded and more
+ *   pages exist, it belongs on a later page (`null`; "Load more" brings it).
+ *
+ * Returns the new list.
+ */
+export function placeNewPost(posts, created, { tab, spaceSlug, postType, joined, hasMore }) {
+  if (tab === 'saved') return null;
+  if (spaceSlug && spaceSlug !== 'all' && spaceSlug !== created.space?.slug) return null;
+  if (postType && postType !== created.post_type) return null;
+  if (tab === 'following' && !joined) return null;
+  if (tab === 'unanswered' && created.post_type !== 'question') return null;
+  const rest = posts.filter((p) => p.id !== created.id);
+  if (tab === 'top') {
+    const at = rest.findIndex((p) => (p.helpful_votes || 0) <= (created.helpful_votes || 0));
+    if (at === -1) return hasMore ? null : [...rest, created];
+    return [...rest.slice(0, at), created, ...rest.slice(at)];
+  }
+  return [created, ...rest];
+}
+
 /** The error's server message, or a fallback. */
 export function errorMessage(err, fallback = 'Something went wrong. Please try again.') {
   return (err && err.message) || fallback;

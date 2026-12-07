@@ -135,6 +135,8 @@ Also used by the community (outside this router): `POST /api/v1/reports` and `GE
 ### Posting rules (POST `/posts`)
 
 - Body: `space_id`, `post_type` (default `question`), `title` 3–300, `content` 1–10,000, `tags` ≤ 5, `is_anonymous`, `author_role`.
+- **Who may post**: a verified email on an account that is no longer `pending` (403 `EMAIL_NOT_VERIFIED`). A space's `can_post` and `/me.email_verified` use the same rule (`community_access.can_write`), so the UI never offers a button the server refuses.
+- **The compose form checks first** what the server would refuse (title ≥ 3, tags, duplicate poll options, the question of a poll with votes), with the server's texts, and sends nothing until they pass. The server stays the authority.
 - **Tags**: each is 1–30 characters `[A-Za-z0-9_+.-]` starting with a letter or digit. A leading `#` is stripped, tags are lower-cased (10e), and duplicates are dropped.
 - **Post types** (D4):
   - `question | discussion | showcase | resource | looking_for | announcement | poll`, as the space allows (422 `POST_TYPE_NOT_ALLOWED`).

@@ -13,9 +13,12 @@ import {
   UserPlus,
   BookOpen,
 } from 'lucide-react';
+import { usePathname, useRouter } from 'next/navigation';
 import { api } from '@/lib/api/client';
+import { useAuth } from '@/lib/auth-context';
+import { setPendingEmail } from '@/lib/signup-draft';
 import { FieldError, fieldErrorsFrom } from '@/components/async-state';
-import { errorMessage, parseTags, roleLabel } from '../community-format';
+import { errorMessage, parseTags, roleLabel, tagsError } from '../community-format';
 
 // The compose labels and their API `post_type`. Poll shows only in spaces
 // that allow polls (10f).
@@ -64,6 +67,32 @@ const PLACEHOLDERS = {
 const POLL_MIN = 2;
 const POLL_MAX = 6;
 const SCAN_DELAY_MS = 700;
+// The server's TITLE_MIN (schemas/community.py).
+const TITLE_MIN = 3;
+
+/**
+ * The checks the server makes anyway, run before the request so the error
+ * shows on the field at once. The texts match the server's 422 messages.
+ */
+function validateDraft({ title, tagsInput, isPoll, pollOptions }) {
+  const fields = {};
+  const polls = { list: '', byIndex: {} };
+  if (title.trim().length < TITLE_MIN) fields.title = `Title must be at least ${TITLE_MIN} characters.`;
+  const tagProblem = tagsError(tagsInput);
+  if (tagProblem) fields.tags = tagProblem;
+  if (isPoll) {
+    // Duplicates compare like the server does: trimmed, case-insensitive.
+    const seen = new Map();
+    pollOptions.forEach((raw, i) => {
+      const label = raw.trim().toLowerCase();
+      if (!label) return;
+      if (seen.has(label)) polls.byIndex[i] = 'options must be different from each other';
+      else seen.set(label, i);
+    });
+  }
+  const ok = Object.keys(fields).length === 0 && Object.keys(polls.byIndex).length === 0;
+  return { ok, fields, polls };
+}
 
 /** The poll_options errors: one for the list, or per option (loc [..., 'poll_options', i]). */
 function pollErrorsFrom(err) {
@@ -134,6 +163,9 @@ export default function ComposeModal({
   onSubmit,
 }) {
   const isEdit = Boolean(editPost);
+  const { user } = useAuth();
+  const router = useRouter();
+  const pathname = usePathname();
   const startSpace =
     spaces.find((s) => s.slug === initialSpaceSlug) || spaces[0] || null;
   const startLabel =
@@ -157,9 +189,16 @@ export default function ComposeModal({
   const visibleTypes = POST_TYPES.filter((t) =>
     allowedTypes ? allowedTypes.includes(t.type) : t.type !== 'poll'
   );
-  const isPoll = !isEdit && postType === 'Poll' && visibleTypes.some((t) => t.type === 'poll');
+  // The chosen format, or the space's first one when the space does not allow
+  // it (e.g. Question in #wins-milestones). The choice itself is kept, so
+  // going back to a space that allows it selects it again.
+  const selectedType = visibleTypes.find((t) => t.id === postType) || visibleTypes[0] || null;
+  const formatLabel = selectedType?.id || postType;
+  const isPoll = !isEdit && selectedType?.type === 'poll';
   const currentPlaceholder =
-    PLACEHOLDERS[isEdit && editPost?.post_type === 'poll' ? 'Poll' : postType] || PLACEHOLDERS.Question;
+    PLACEHOLDERS[isEdit && editPost?.post_type === 'poll' ? 'Poll' : formatLabel] || PLACEHOLDERS.Question;
+  // The server refuses a new question once a poll has votes (409 POLL_HAS_VOTES).
+  const titleLocked = isEdit && editPost?.post_type === 'poll' && (editPost?.poll?.total_votes || 0) > 0;
 
   const scan = useScan({ title, content, pollOptions: isPoll ? pollOptions : null });
   const scanMatches = scan?.matches || [];
@@ -183,17 +222,19 @@ export default function ComposeModal({
   const handleSubmit = async (e) => {
     e.preventDefault();
     if (!title.trim() || !content.trim() || submitting || blocked) return;
-    setSubmitting(true);
-    setFieldErrors({});
-    setPollErrors({ list: '', byIndex: {} });
     setFormError('');
+    const check = validateDraft({ title, tagsInput, isPoll, pollOptions });
+    setFieldErrors(check.fields);
+    setPollErrors(check.polls);
+    if (!check.ok) return;
+    setSubmitting(true);
 
     const tags = parseTags(tagsInput);
     let payload;
     if (isEdit) {
-      payload = { title, content, tags };
+      payload = titleLocked ? { content, tags } : { title, content, tags };
     } else {
-      const typeId = (visibleTypes.find((t) => t.id === postType) || visibleTypes[0])?.type || 'question';
+      const typeId = selectedType?.type || 'question';
       payload = {
         space_id: spaceId,
         post_type: typeId,
@@ -261,7 +302,7 @@ export default function ComposeModal({
                 <div className="flex flex-wrap gap-1.5">
                   {visibleTypes.map((type) => {
                     const Icon = type.icon;
-                    const isSelected = postType === type.id;
+                    const isSelected = formatLabel === type.id;
                     return (
                       <button
                         key={type.id}
@@ -292,9 +333,25 @@ export default function ComposeModal({
                 </label>
                 {spaces.length === 0 ? (
                   <p className="text-xs text-[#5A6E85]">
-                    {viewer.emailVerified
-                      ? 'There is no space you can post in right now.'
-                      : 'Verify your email address to start posting.'}
+                    {viewer.emailVerified ? (
+                      'There is no space you can post in right now.'
+                    ) : (
+                      <>
+                        Verify your email address to start posting.{' '}
+                        {user?.email && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setPendingEmail(user.email);
+                              router.push(`/verify-email?next=${encodeURIComponent(pathname || '/')}`);
+                            }}
+                            className="font-semibold text-[#B8955A] hover:underline"
+                          >
+                            Verify now
+                          </button>
+                        )}
+                      </>
+                    )}
                   </p>
                 ) : (
                   <select
@@ -323,14 +380,23 @@ export default function ComposeModal({
             <input
               type="text"
               required
+              minLength={TITLE_MIN}
               maxLength={300}
+              readOnly={titleLocked}
               aria-label="Title"
               aria-invalid={Boolean(fieldErrors.title)}
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder={currentPlaceholder.title}
-              className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs font-semibold text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition"
+              className={`w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs font-semibold text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition ${
+                titleLocked ? 'bg-[#FAF8F4] text-[#5A6E85] cursor-not-allowed' : ''
+              }`}
             />
+            {titleLocked && (
+              <p className="mt-1 text-[10px] text-[#7B8CA3]">
+                The question cannot change once the poll has votes.
+              </p>
+            )}
             <FieldError>{fieldErrors.title}</FieldError>
           </div>
 

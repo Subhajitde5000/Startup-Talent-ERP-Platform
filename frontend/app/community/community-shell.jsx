@@ -16,7 +16,7 @@ import ComposeModal from './components/compose-modal';
 import ThreadDrawer from './components/thread-drawer';
 import ReportModal from './components/report-modal';
 import { ROLE_COMMUNITY_CONFIG } from './community-data';
-import { errorMessage, roleLabel } from './community-format';
+import { errorMessage, placeNewPost, roleLabel } from './community-format';
 import { useCommunityViewer } from './use-community-viewer';
 import { api } from '@/lib/api/client';
 import RoleGuard from '@/components/role-guard';
@@ -291,11 +291,14 @@ function CommunityBoard({ role, shellMode }) {
       return;
     }
     const created = await api.community.createPost(payload);
-    const matchesSpace = selectedSpaceSlug === 'all' || selectedSpaceSlug === created.space.slug;
-    const wantedType = listQuery.post_type;
-    if (activeTab === 'for-you' && matchesSpace && (!wantedType || wantedType === created.post_type)) {
-      setPosts((prev) => [created, ...prev]);
-    }
+    const placement = {
+      tab: activeTab,
+      spaceSlug: selectedSpaceSlug,
+      postType: listQuery.post_type,
+      joined: Boolean(spaces.find((s) => s.id === created.space.id)?.is_member),
+      hasMore: Boolean(nextCursor),
+    };
+    setPosts((prev) => placeNewPost(prev, created, placement) || prev);
     if (created.post_type === 'question') setRailKey((k) => k + 1);
     setComposeOpen(false);
     showToast(`Post published to #${created.space.name}.${flaggedNote(created)}`);

@@ -52,7 +52,7 @@ from app.models.community import (
     CommunitySpace,
     CommunitySpaceMember,
 )
-from app.models.user import ReviewState, User, UserRoleRow
+from app.models.user import AccountStatus, ReviewState, User, UserRoleRow
 from app.models.verification import Verification, VerificationStatus, VerificationType
 from app.schemas.community import CommunityAuthorRef
 from app.services.rate_limiter import rate_limiter
@@ -158,6 +158,14 @@ async def space_role(db: AsyncSession, space_id: uuid.UUID, user_id: uuid.UUID) 
         )
     )
     return str(value) if value is not None else None
+
+
+def can_write(user: User) -> bool:
+    """The rule of ``auth_service.require_verified``: a verified email and an
+    account that is no longer ``pending``. ``can_post`` on a space and
+    ``email_verified`` on ``/community/me`` both use it, so the UI never
+    offers a button the server then refuses with a 403."""
+    return user.email_verified_at is not None and user.status != AccountStatus.pending
 
 
 def is_space_staff(role_in_space: str | None) -> bool:

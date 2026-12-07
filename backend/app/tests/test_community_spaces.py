@@ -466,3 +466,32 @@ async def test_admin_sets_space_roles(client: AsyncClient, db_session: AsyncSess
         headers=mgr.headers,
     )
     assert bad_role.status_code == 422
+
+
+async def test_can_post_matches_the_verified_rule_for_pending_accounts(
+    client: AsyncClient, db_session: AsyncSession
+) -> None:
+    """A verified email on a still ``pending`` account: the server refuses a
+    post (``require_verified``), so ``can_post`` and ``/me.email_verified``
+    must say so too instead of offering a button that ends in a 403."""
+    sp = await spaces(db_session)
+    user, headers = await member(db_session, client, "pending@example.com")
+    assert user.email_verified_at is not None
+    user.status = AccountStatus.pending
+    await db_session.commit()
+
+    listed = {s["slug"]: s for s in (await client.get(SPACES, headers=headers)).json()["items"]}
+    assert listed["ask-community"]["can_post"] is False
+    detail = await client.get(f"{SPACES}/ask-community", headers=headers)
+    assert detail.status_code == 200 and detail.json()["can_post"] is False
+    me = await client.get(f"{SPACES.rsplit('/', 1)[0]}/me", headers=headers)
+    assert me.status_code == 200 and me.json()["email_verified"] is False
+    body = {
+        "space_id": str(sp["ask-community"].id),
+        "post_type": "question",
+        "title": "Pending account question",
+        "content": "This must be refused while the account is pending.",
+    }
+    refused = await client.post(f"{SPACES.rsplit('/', 1)[0]}/posts", json=body, headers=headers)
+    assert refused.status_code == 403
+    assert refused.json()["error"]["code"] == "EMAIL_NOT_VERIFIED"

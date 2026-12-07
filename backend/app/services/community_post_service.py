@@ -60,7 +60,7 @@ from app.models.moderation import ModerationTarget
 from app.models.moderation_scan import ScanVerdict
 from app.models.organization import MemberStatus, Organization, OrganizationMember, OrgRole, OrgType
 from app.models.startup import StartupProfile
-from app.models.user import AccountStatus, User, UserRole
+from app.models.user import User, UserRole
 from app.schemas.community import (
     CommunityAuthorRef,
     CommunityMeRead,
@@ -457,7 +457,7 @@ async def me(db: AsyncSession, user: User) -> CommunityMeRead:
         user=card,
         roles=roles,  # type: ignore[arg-type]
         # The same rule as require_verified, so the UI matches the 403.
-        email_verified=user.email_verified_at is not None and user.status != AccountStatus.pending,
+        email_verified=access.can_write(user),
         helpful_votes_received=int(post_votes or 0) + int(comment_votes or 0),
         accepted_answers=int(accepted or 0),
     )

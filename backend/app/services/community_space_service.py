@@ -263,7 +263,7 @@ def _summary(
             anonymous_allowed=space.anonymous_allowed,
             is_member=role_in_space is not None,
             role_in_space=role_in_space,
-            can_post=not space.is_archived and who.user.email_verified_at is not None,
+            can_post=not space.is_archived and access.can_write(who.user),
         )
     return CommunitySpaceSummary(**base)
 
