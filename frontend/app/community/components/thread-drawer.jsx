@@ -1,58 +1,77 @@
 'use client';
 
-import React, { useState } from 'react';
+import React from 'react';
+import Link from 'next/link';
 import {
   X,
   CheckCircle2,
   ThumbsUp,
+  Pencil,
+  Trash2,
+  ExternalLink,
   Flag,
-  UserPlus,
-  Send,
-  Award,
-  Check,
 } from 'lucide-react';
+import { useCommentThread, CommentList, CommentComposer } from './comment-thread';
+import PollWidget from './poll-widget';
+import { authorName, initials, postTypeLabel, roleLabel, timeAgo } from '../community-format';
 
+/**
+ * A post and its answers in a side drawer (10b/10c/10d), with its poll (10f)
+ * and Report on the post and each comment (10g). Connect arrives with 10l.
+ */
 export default function ThreadDrawer({
   post,
-  activePersona,
+  space,
+  viewer,
   onClose,
   onUpvotePost,
-  onAcceptAnswer,
-  onAddComment,
-  onOpenConnect,
+  onPollVote,
   onOpenReport,
+  onPostChange,
+  onEditPost,
+  onDeletePost,
+  onShowToast,
+  onViewerChange,
 }) {
-  const [replyText, setReplyText] = useState('');
-
-  const isAuthor = post.author?.handle === activePersona.handle;
-  const isAdmin = activePersona.roleKey === 'admin';
-
-  const handlePostReply = (e) => {
-    e.preventDefault();
-    if (!replyText.trim()) return;
-    onAddComment(post.id, replyText.trim());
-    setReplyText('');
-  };
-
-  const comments = post.comments || post.answers || [];
+  const thread = useCommentThread({
+    post,
+    viewer,
+    space,
+    onPostChange,
+    onShowToast,
+    onViewerChange,
+    onReport: onOpenReport,
+  });
+  const anonymous = post.is_anonymous || !post.author;
+  const accepted = post.accepted_answer;
 
   return (
     <div className="fixed inset-0 z-50 flex justify-end bg-[#0F1B2D]/40 backdrop-blur-xs animate-in fade-in">
-      <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl">
+      <div className="flex h-full w-full max-w-2xl flex-col bg-white shadow-2xl" role="dialog" aria-label={post.title}>
         {/* Drawer Header */}
         <div className="flex items-center justify-between border-b border-[#E5E1D8] px-6 py-4">
           <div className="flex items-center gap-2">
             <span className="rounded bg-[#FAF8F4] px-2 py-0.5 text-xs font-bold text-[#0F1B2D] border border-[#E5E1D8]">
-              #{post.spaceName}
+              #{post.space.name}
             </span>
-            <span className="text-xs text-[#7B8CA3]">• {post.type}</span>
+            <span className="text-xs text-[#7B8CA3]">• {postTypeLabel(post.post_type)}</span>
           </div>
-          <button
-            onClick={onClose}
-            className="rounded-lg p-1.5 text-[#7B8CA3] hover:bg-[#FAF8F4] hover:text-[#0F1B2D]"
-          >
-            <X size={20} />
-          </button>
+          <div className="flex items-center gap-1">
+            <Link
+              href={`/community/posts/${post.id}`}
+              className="rounded-lg p-1.5 text-[#7B8CA3] hover:bg-[#FAF8F4] hover:text-[#0F1B2D]"
+              title="Open full page"
+            >
+              <ExternalLink size={17} />
+            </Link>
+            <button
+              onClick={onClose}
+              aria-label="Close"
+              className="rounded-lg p-1.5 text-[#7B8CA3] hover:bg-[#FAF8F4] hover:text-[#0F1B2D]"
+            >
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Drawer Body (Scrollable) */}
@@ -62,32 +81,47 @@ export default function ThreadDrawer({
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-xs">
-                  {post.author?.avatar || 'U'}
+                  {anonymous ? '?' : initials(post.author)}
                 </div>
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <span className="text-xs font-bold text-[#0F1B2D]">
-                      {post.author?.name}
-                    </span>
-                    {post.author?.verified && (
+                    <span className="text-xs font-bold text-[#0F1B2D]">{authorName(post)}</span>
+                    {!anonymous && post.author.verified && (
                       <CheckCircle2 size={13} className="text-[#B8955A]" />
                     )}
-                    <span className="rounded bg-[#FAF8F4] px-1.5 text-[10px] text-[#5A6E85]">
-                      {post.author?.role}
-                    </span>
+                    {!anonymous && post.author.role && (
+                      <span className="rounded bg-[#FAF8F4] px-1.5 text-[10px] text-[#5A6E85]">
+                        {roleLabel(post.author.role)}
+                      </span>
+                    )}
                   </div>
-                  <p className="text-[11px] text-[#7B8CA3]">{post.author?.organization}</p>
+                  <p className="text-[11px] text-[#7B8CA3]">
+                    {!anonymous && post.author.headline ? `${post.author.headline} • ` : ''}
+                    {timeAgo(post.created_at)}
+                    {post.edited_at ? ' • edited' : ''}
+                  </p>
                 </div>
               </div>
 
-              {!isAuthor && (
-                <button
-                  onClick={() => onOpenConnect(post.author)}
-                  className="flex items-center gap-1 rounded-lg border border-[#0F1B2D] px-2.5 py-1 text-xs font-semibold text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white transition"
-                >
-                  <UserPlus size={13} />
-                  Connect
-                </button>
+              {(post.can_edit || post.is_mine) && (
+                <div className="flex items-center gap-1.5">
+                  {post.can_edit && (
+                    <button
+                      onClick={() => onEditPost(post)}
+                      className="flex items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1 text-xs font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] transition"
+                    >
+                      <Pencil size={12} /> Edit
+                    </button>
+                  )}
+                  {post.is_mine && (
+                    <button
+                      onClick={() => onDeletePost(post)}
+                      className="flex items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1 text-xs font-semibold text-[#5A6E85] hover:border-red-300 hover:text-red-700 transition"
+                    >
+                      <Trash2 size={12} /> Delete
+                    </button>
+                  )}
+                </div>
               )}
             </div>
 
@@ -95,46 +129,69 @@ export default function ThreadDrawer({
               {post.title}
             </h1>
             <p className="mt-2.5 text-xs leading-relaxed text-[#334155] whitespace-pre-line">
-              {post.content || post.body}
+              {post.content}
             </p>
+            {post.tags && post.tags.length > 0 && (
+              <div className="mt-3 flex flex-wrap gap-1">
+                {post.tags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[10px] font-medium text-[#5A6E85] border border-[#E5E1D8]"
+                  >
+                    #{tag}
+                  </span>
+                ))}
+              </div>
+            )}
+            {post.poll && <PollWidget post={post} viewer={viewer} onVote={onPollVote} />}
           </div>
 
           {/* Action Bar */}
           <div className="flex items-center justify-between border-y border-[#F2EFE9] py-2.5 text-xs text-[#5A6E85]">
             <button
-              onClick={() => onUpvotePost(post.id)}
-              className="flex items-center gap-1.5 font-semibold text-[#0F1B2D] hover:text-[#B8955A]"
+              onClick={() => onUpvotePost(post)}
+              disabled={post.is_mine}
+              aria-pressed={post.is_helpful_by_me}
+              title={post.is_mine ? 'You cannot vote on your own post' : 'Helpful'}
+              className="flex items-center gap-1.5 font-semibold text-[#0F1B2D] hover:text-[#B8955A] disabled:cursor-not-allowed disabled:hover:text-[#0F1B2D]"
             >
               <ThumbsUp
                 size={14}
-                className={post.userUpvoted ? 'fill-current text-[#B8955A]' : ''}
+                className={post.is_helpful_by_me ? 'fill-current text-[#B8955A]' : ''}
               />
-              Helpful ({post.helpfulVotes ?? post.helpfulCount ?? 0})
+              Helpful ({post.helpful_votes})
             </button>
-            <button
-              onClick={() => onOpenReport(post)}
-              className="text-[#7B8CA3] hover:text-red-600 flex items-center gap-1"
-            >
-              <Flag size={13} /> Report
-            </button>
+            <div className="flex items-center gap-3">
+              <span className="text-[11px] text-[#7B8CA3]">
+                {post.view_count} {post.view_count === 1 ? 'view' : 'views'}
+              </span>
+              {!post.is_mine && onOpenReport && (
+                <button
+                  onClick={() => onOpenReport({ type: 'post', id: post.id })}
+                  className="flex items-center gap-1 hover:text-red-600"
+                >
+                  <Flag size={13} /> Report
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Verified Accepted Solution Card */}
-          {post.acceptedAnswer && (
+          {accepted && (
             <div className="rounded-xl border border-emerald-300 bg-emerald-50/50 p-4 text-xs space-y-2">
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-bold text-emerald-900">
                   <CheckCircle2 size={16} className="text-emerald-700" />
                   Accepted Solution
                 </span>
-                {post.acceptedAnswer.isExpert && (
+                {accepted.expert_label && (
                   <span className="rounded bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-800">
-                    {post.acceptedAnswer.expertBadge}
+                    {accepted.expert_label}
                   </span>
                 )}
               </div>
               <p className="text-xs leading-relaxed text-[#1E293B] whitespace-pre-line">
-                {post.acceptedAnswer.preview}
+                {accepted.body}
               </p>
             </div>
           )}
@@ -142,98 +199,16 @@ export default function ThreadDrawer({
           {/* Answers & Discussion Feed */}
           <div className="space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#7B8CA3]">
-              Answers & Insights ({comments.length})
+              Answers & Insights ({post.comment_count})
             </h3>
-
-            {comments.length === 0 ? (
-              <p className="text-xs text-[#7B8CA3] italic">
-                No answers yet. Share your experience or playbook below!
-              </p>
-            ) : (
-              comments.map((comm) => {
-                const isAccepted = post.acceptedAnswerId === comm.id;
-
-                return (
-                  <div
-                    key={comm.id}
-                    className={`rounded-xl border p-4 text-xs transition ${
-                      isAccepted
-                        ? 'border-emerald-400 bg-emerald-50/20'
-                        : 'border-[#E5E1D8] bg-white'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center gap-2.5">
-                        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0F1B2D] text-[11px] font-bold text-white">
-                          {comm.author?.avatar || 'U'}
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-[#0F1B2D]">
-                              {comm.author?.name}
-                            </span>
-                            {comm.isExpertAnswer && (
-                              <span className="flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-[#8C6D37] border border-amber-200">
-                                <Award size={10} /> Expert
-                              </span>
-                            )}
-                          </div>
-                          <span className="text-[10px] text-[#7B8CA3]">
-                            {comm.timestamp || comm.createdAt}
-                          </span>
-                        </div>
-                      </div>
-
-                      {/* Accept Answer CTA (Author or Admin) */}
-                      {(isAuthor || isAdmin) && !isAccepted && (
-                        <button
-                          onClick={() => onAcceptAnswer(post.id, comm.id)}
-                          className="flex items-center gap-1 rounded border border-emerald-600 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 hover:bg-emerald-50"
-                        >
-                          <Check size={11} /> Mark as Accepted
-                        </button>
-                      )}
-                      {(isAuthor || isAdmin) && isAccepted && (
-                        <button
-                          onClick={() => onAcceptAnswer(post.id, comm.id)}
-                          className="flex items-center gap-1 rounded-full bg-emerald-100 hover:bg-emerald-200 px-2 py-0.5 text-[10px] font-bold text-emerald-800 transition"
-                          title="Click to unmark"
-                        >
-                          <CheckCircle2 size={12} /> Accepted Solution (Click to Unmark)
-                        </button>
-                      )}
-                    </div>
-
-                    <p className="mt-3 text-xs leading-relaxed text-[#334155] whitespace-pre-line">
-                      {comm.content || comm.body}
-                    </p>
-                  </div>
-                );
-              })
-            )}
+            <CommentList thread={thread} />
           </div>
         </div>
 
         {/* Drawer Footer: Reply Composer */}
-        <form onSubmit={handlePostReply} className="border-t border-[#E5E1D8] bg-[#FAF8F4] p-4">
-          <div className="flex items-start gap-2.5">
-            <textarea
-              rows={2}
-              required
-              value={replyText}
-              onChange={(e) => setReplyText(e.target.value)}
-              placeholder={`Answer as ${activePersona.name} (${activePersona.role})...`}
-              className="flex-1 rounded-lg border border-[#E5E1D8] bg-white px-3 py-2 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none"
-            />
-            <button
-              type="submit"
-              className="flex items-center gap-1 rounded-lg bg-[#0F1B2D] px-4 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition"
-            >
-              <Send size={13} />
-              <span>Post</span>
-            </button>
-          </div>
-        </form>
+        <div className="border-t border-[#E5E1D8] bg-[#FAF8F4] p-4">
+          <CommentComposer thread={thread} />
+        </div>
       </div>
     </div>
   );

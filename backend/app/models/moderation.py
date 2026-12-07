@@ -124,18 +124,23 @@ class ReportCategory(enum.StrEnum):
     no_show = "no_show"
     confidentiality_breach = "confidentiality_breach"
     privacy = "privacy"
+    # Step 10g: public offers to sell securities / raise money in the feed
+    # (the community report dialog's "unsolicited securities pitch").
+    unsolicited_fundraising = "unsolicited_fundraising"
     other = "other"
 
 
-# Targets that can be reported or opened as a case today (plan D1). Post,
-# comment and message wait for Step 10 / messaging; application, offer and
-# document are private objects with their own visibility rules.
+# Targets that can be reported or opened as a case today (plan D1; post and
+# comment since Step 10g). Message waits for messaging; application, offer
+# and document are private objects with their own visibility rules.
 SUPPORTED_TARGETS: frozenset[ModerationTarget] = frozenset(
     {
         ModerationTarget.user,
         ModerationTarget.organization,
         ModerationTarget.job,
         ModerationTarget.review,
+        ModerationTarget.post,
+        ModerationTarget.comment,
     }
 )
 
@@ -153,6 +158,7 @@ PRIORITY_RANK: dict[str, int] = {p.value: i for i, p in enumerate(CasePriority)}
 # D3: severity of a new report, from its category.
 CATEGORY_SEVERITY: dict[ReportCategory, SeverityLevel] = {
     ReportCategory.scam: SeverityLevel.high,
+    ReportCategory.unsolicited_fundraising: SeverityLevel.high,
     ReportCategory.impersonation: SeverityLevel.high,
     ReportCategory.harassment: SeverityLevel.medium,
     ReportCategory.discrimination: SeverityLevel.medium,
@@ -300,6 +306,8 @@ class UserReport(Base):
         Index("user_reports_queue_idx", "status", "severity", "created_at"),
         Index("user_reports_target_idx", "target_type", "target_id"),
         Index("user_reports_case_idx", "case_id"),
+        # Step 10g: "my reports" for the reporter.
+        Index("user_reports_reporter_idx", "reporter_id", text("created_at DESC")),
         Index(
             "user_reports_open_key",
             "reporter_id",

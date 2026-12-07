@@ -138,6 +138,53 @@ export type VerificationCheckUpdate = components["schemas"]["VerificationCheckUp
 export type VerificationRejection = components["schemas"]["VerificationRejection"];
 export type MyVerification = components["schemas"]["MyVerification"];
 export type MyVerificationPage = components["schemas"]["MyVerificationPage"];
+// Steps 10a-10d: community spaces, posts, comments, reactions.
+export type CommunityRole = components["schemas"]["CommunityAuthorRef"]["role"];
+export type CommunityAuthorRef = components["schemas"]["CommunityAuthorRef"];
+export type CommunityMeRead = components["schemas"]["CommunityMeRead"];
+export type CommunitySpaceSummary = components["schemas"]["CommunitySpaceSummary"];
+export type CommunitySpacePage = components["schemas"]["CommunitySpacePage"];
+export type CommunitySpaceDetail = components["schemas"]["CommunitySpaceDetail"];
+export type CommunityMembershipRead = components["schemas"]["CommunityMembershipRead"];
+export type CommunityPostType = components["schemas"]["PostType"];
+export type CommunityPostRead = components["schemas"]["CommunityPostRead"];
+export type CommunityPostPage = components["schemas"]["CommunityPostPage"];
+export type CommunityPostCreate = components["schemas"]["CommunityPostCreate"];
+export type CommunityPostUpdate = components["schemas"]["CommunityPostUpdate"];
+export type CommunityCommentRead = components["schemas"]["CommunityCommentRead"];
+export type CommunityCommentThread = components["schemas"]["CommunityCommentThread"];
+export type CommunityCommentPage = components["schemas"]["CommunityCommentPage"];
+export type CommunityReplyPage = components["schemas"]["CommunityReplyPage"];
+export type CommunityCommentCreate = components["schemas"]["CommunityCommentCreate"];
+export type CommunityCommentUpdate = components["schemas"]["CommunityCommentUpdate"];
+export type CommunityReactionState = components["schemas"]["CommunityReactionState"];
+// Steps 10e-10g: feed tabs, polls, the pre-publish scan and member reports.
+export type CommunityFeedTab = components["schemas"]["CommunityFeedTab"];
+export type CommunityFeedPage = components["schemas"]["CommunityFeedPage"];
+export type CommunityPollRead = components["schemas"]["CommunityPollRead"];
+export type CommunityScanRequest = components["schemas"]["CommunityScanRequest"];
+export type CommunityScanResult = components["schemas"]["CommunityScanResult"];
+export type ReportCreate = components["schemas"]["ReportCreate"];
+export type ReportReceipt = components["schemas"]["ReportReceipt"];
+export type MyReportPage = components["schemas"]["MyReportPage"];
+
+/** `GET /community/posts` filters: the feed tab (10e), space slug, tag and type. */
+export interface CommunityPostQuery extends Record<string, string | number | undefined> {
+  tab?: CommunityFeedTab;
+  space?: string;
+  tag?: string;
+  post_type?: CommunityPostType;
+  cursor?: string;
+  limit?: number;
+}
+
+/** `GET /reports/mine` filters: `target_type` + `target_id` find my report about one item. */
+export interface MyReportQuery extends Record<string, string | number | undefined> {
+  target_type?: ModerationTarget;
+  target_id?: string;
+  cursor?: string;
+  limit?: number;
+}
 export type VerificationOption = components["schemas"]["VerificationOption"];
 export type VerificationCreate = components["schemas"]["VerificationCreate"];
 // Step 15e: moderation cases and user reports (admin console).
@@ -4679,6 +4726,107 @@ export const api = {
         responseType: "blob",
         signal,
       }),
+  },
+
+  /**
+   * Steps 10a-10g: the member community. Admin tokens get 401 here (admin
+   * moderation is 10h). Writes need a verified email (403 EMAIL_NOT_VERIFIED)
+   * except bookmarks and views. A lounge or post the caller cannot see is 404.
+   */
+  community: {
+    /** My card: roles I can post as, verified-email flag, sidebar counts. */
+    me: (signal?: AbortSignal) => apiRequest<CommunityMeRead>("/community/me", { signal }),
+
+    spaces: (query: { joined?: boolean; limit?: number; offset?: number } = {}, signal?: AbortSignal) =>
+      apiRequest<CommunitySpacePage>("/community/spaces", { query, signal }),
+    space: (slug: string, signal?: AbortSignal) =>
+      apiRequest<CommunitySpaceDetail>(`/community/spaces/${encodeURIComponent(slug)}`, { signal }),
+    /** Join (follow) or leave a space; both are idempotent. */
+    setMembership: (slug: string, join: boolean) =>
+      apiRequest<CommunityMembershipRead>(`/community/spaces/${encodeURIComponent(slug)}/membership`, {
+        method: join ? "PUT" : "DELETE",
+      }),
+
+    /**
+     * The feed (10e): `tab` for_you | following | unanswered | top, keyset
+     * pages, no totals. With `space` on for_you the first page also carries
+     * the space's `pinned` posts (left out of `items`).
+     */
+    posts: (query: CommunityPostQuery = {}, signal?: AbortSignal) =>
+      apiRequest<CommunityFeedPage>("/community/posts", { query, signal }),
+    post: (id: string, signal?: AbortSignal) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${id}`, { signal }),
+    createPost: (body: CommunityPostCreate) =>
+      apiRequest<CommunityPostRead>("/community/posts", { method: "POST", body }),
+    /** Own post, inside the edit window (403 EDIT_WINDOW_CLOSED). */
+    updatePost: (id: string, body: CommunityPostUpdate) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${id}`, { method: "PATCH", body }),
+    deletePost: (id: string) => apiRequest<void>(`/community/posts/${id}`, { method: "DELETE" }),
+
+    comments: (postId: string, query: { cursor?: string; limit?: number } = {}, signal?: AbortSignal) =>
+      apiRequest<CommunityCommentPage>(`/community/posts/${postId}/comments`, { query, signal }),
+    replies: (commentId: string, query: { cursor?: string; limit?: number } = {}, signal?: AbortSignal) =>
+      apiRequest<CommunityReplyPage>(`/community/comments/${commentId}/replies`, { query, signal }),
+    /** `parent_id` replies to a top-level comment (two levels: 422 MAX_DEPTH). */
+    createComment: (postId: string, body: CommunityCommentCreate) =>
+      apiRequest<CommunityCommentRead>(`/community/posts/${postId}/comments`, { method: "POST", body }),
+    updateComment: (id: string, body: CommunityCommentUpdate) =>
+      apiRequest<CommunityCommentRead>(`/community/comments/${id}`, { method: "PATCH", body }),
+    deleteComment: (id: string) => apiRequest<void>(`/community/comments/${id}`, { method: "DELETE" }),
+
+    /** Question author or space staff; never your own comment (422 OWN_ANSWER). */
+    acceptAnswer: (postId: string, commentId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/accepted-answer`, {
+        method: "PUT",
+        body: { comment_id: commentId },
+      }),
+    clearAnswer: (postId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/accepted-answer`, { method: "DELETE" }),
+
+    /** Helpful vote or bookmark on a post: `on` adds, otherwise removes. */
+    reactPost: (postId: string, kind: "helpful" | "bookmark", on: boolean) =>
+      apiRequest<CommunityReactionState>(`/community/posts/${postId}/reactions/${kind}`, {
+        method: on ? "PUT" : "DELETE",
+      }),
+    reactComment: (commentId: string, on: boolean) =>
+      apiRequest<CommunityReactionState>(`/community/comments/${commentId}/reactions/helpful`, {
+        method: on ? "PUT" : "DELETE",
+      }),
+    bookmarks: (query: { cursor?: string; limit?: number } = {}, signal?: AbortSignal) =>
+      apiRequest<CommunityPostPage>("/community/me/bookmarks", { query, signal }),
+    /** Counted once per member per post per UTC day; my own posts do not count. */
+    recordView: (postId: string) =>
+      apiRequest<void>(`/community/posts/${postId}/views`, { method: "POST", body: {} }),
+
+    /**
+     * One vote per member, final (10f). Counts come back once I voted or the
+     * poll closed. 409 NOT_A_POLL / INVALID_STATE / POLL_CLOSED / ALREADY_VOTED;
+     * 422 on `option_id` (an option of another poll).
+     */
+    votePoll: (postId: string, optionId: string) =>
+      apiRequest<CommunityPollRead>(`/community/posts/${postId}/poll/vote`, {
+        method: "PUT",
+        body: { option_id: optionId },
+      }),
+
+    /**
+     * The same rule check that runs on publish (10g), for the compose box.
+     * Nothing is stored. `block` will be refused, `flag` publishes for review.
+     */
+    scan: (body: CommunityScanRequest, signal?: AbortSignal) =>
+      apiRequest<CommunityScanResult>("/community/scan", { method: "POST", body, signal }),
+  },
+
+  /**
+   * Member reports (15e intake; community posts and comments since 10g).
+   * 409 SELF_REPORT / DUPLICATE_REPORT (while my earlier report is open),
+   * 404 for something I cannot see, 429 over the report limit.
+   */
+  reports: {
+    create: (body: ReportCreate) => apiRequest<ReportReceipt>("/reports", { method: "POST", body }),
+    /** My reports and their status only (never the action or who handled it). */
+    mine: (query: MyReportQuery = {}, signal?: AbortSignal) =>
+      apiRequest<MyReportPage>("/reports/mine", { query, signal }),
   },
 
   /**

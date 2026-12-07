@@ -10,8 +10,9 @@
   as regular expressions. ``regex`` / ``classifier`` / ``heuristic`` rules
   are descriptions that stay ``draft`` (422 ``RULE_NOT_EXECUTABLE``; the
   database CHECK backs this up).
-- ``evaluate`` is the only consumer (D10): no product surface calls it yet
-  and nothing is enforced, stored or counted, so there are no hit numbers.
+- ``evaluate`` (admin test, D10: nothing stored) and, since Step 10g, the
+  community pre-publication scan both call ``live_matches``, the one
+  matcher. Rule hits are still not counted, so there are no hit numbers.
 - Every write records one ``audit_events`` row (category
   ``configuration``) in the same transaction, with the changed fields
   before and after. Blocklist entries are summarised (count and the
@@ -818,6 +819,31 @@ async def evaluate(db: AsyncSession, ctx: AdminContext, payload: EvaluateRequest
         settings.POLICY_EVALUATE_WINDOW_SECONDS,
     ):
         raise rate_limited("Too many policy tests. Please try again later.")
+    checked, matches, _ = await live_matches(db, payload.text, payload.surface)
+    top = max(
+        matches,
+        key=lambda m: (SEVERITY_RANK[m.severity.value], ACTION_RANK[m.action.value]),
+        default=None,
+    )
+    matches.sort(key=lambda m: (-SEVERITY_RANK[m.severity.value], -ACTION_RANK[m.action.value]))
+    return EvaluateResult(
+        matched=bool(matches),
+        rules_checked=checked,
+        suggested_action=top.action if top else None,
+        max_severity=top.severity if top else None,
+        matches=matches,
+    )
+
+
+async def live_matches(
+    db: AsyncSession, text: str, surface: PolicySurface | None
+) -> tuple[int, list[EvaluateMatch], dict[uuid.UUID, str | None]]:
+    """The active keyword and blocklist rules of active policies that match
+    ``text``: ``(rules checked, matches, {policy id: policy summary})``.
+
+    A rule applies to ``surface`` when its own surface, else its policy's
+    surfaces, include it; a rule with neither applies everywhere. With
+    ``surface=None`` every rule runs. Read-only."""
     rows = (
         await db.execute(
             select(PolicyRule, TrustPolicy, PolicyBlocklist)
@@ -832,19 +858,21 @@ async def evaluate(db: AsyncSession, ctx: AdminContext, payload: EvaluateRequest
         )
     ).all()
     matches: list[EvaluateMatch] = []
+    summaries: dict[uuid.UUID, str | None] = {}
     checked = 0
     for r, p, b in rows:
-        if payload.surface is not None:
+        if surface is not None:
             rule_surfaces = [r.surface] if r.surface else list(p.surfaces or [])
-            if rule_surfaces and payload.surface.value not in rule_surfaces:
+            if rule_surfaces and surface.value not in rule_surfaces:
                 continue
         checked += 1
         if r.rule_type == RuleType.blocklist:
             phrases = list(b.entries or []) if b is not None else []
         else:
             phrases = (r.pattern or "").split("\n")
-        found = _found(_matcher(phrases), payload.text)
+        found = _found(_matcher(phrases), text)
         if found:
+            summaries[p.id] = p.summary
             matches.append(
                 EvaluateMatch(
                     policy_id=p.id,
@@ -857,16 +885,4 @@ async def evaluate(db: AsyncSession, ctx: AdminContext, payload: EvaluateRequest
                     phrases=found,
                 )
             )
-    top = max(
-        matches,
-        key=lambda m: (SEVERITY_RANK[m.severity.value], ACTION_RANK[m.action.value]),
-        default=None,
-    )
-    matches.sort(key=lambda m: (-SEVERITY_RANK[m.severity.value], -ACTION_RANK[m.action.value]))
-    return EvaluateResult(
-        matched=bool(matches),
-        rules_checked=checked,
-        suggested_action=top.action if top else None,
-        max_severity=top.severity if top else None,
-        matches=matches,
-    )
+    return checked, matches, summaries

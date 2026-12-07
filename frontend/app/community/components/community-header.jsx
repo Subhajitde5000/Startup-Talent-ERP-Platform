@@ -4,26 +4,26 @@ import React, { useState } from 'react';
 import Link from 'next/link';
 import {
   MessageSquare,
-  Search,
-  Bell,
   CheckCircle2,
   ChevronDown,
-  ShieldCheck,
   PlusCircle,
-  ExternalLink,
   Globe,
 } from 'lucide-react';
 import NotificationDropdown from '@/components/notification-dropdown';
-import { COMMUNITY_PERSONAS } from '../community-data';
+import { roleLabel } from '../community-format';
 
+/**
+ * The standalone community header. `viewer` is the signed-in member (null
+ * while loading); the dropdown lists only the roles they hold, and picking
+ * one is the role they post as (D6). Search arrives with Step 13e.
+ */
 export default function CommunityHeader({
-  activePersona,
-  onSelectPersona,
+  viewer,
+  onSelectRole,
   onOpenCompose,
-  searchQuery,
-  onSearchChange,
 }) {
   const [dropdownOpen, setDropdownOpen] = useState(false);
+  const canSwitch = Boolean(viewer && onSelectRole && viewer.roles.length > 1);
 
   return (
     <header className="sticky top-0 z-30 border-b border-[#E5E1D8] bg-white/95 backdrop-blur-md">
@@ -57,113 +57,98 @@ export default function CommunityHeader({
           </Link>
         </div>
 
-        {/* Global Search Bar */}
-        <div className="mx-4 hidden max-w-md flex-1 md:block">
-          <div className="relative">
-            <Search
-              size={15}
-              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7B8CA3]"
-            />
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Search questions, discussions, milestones, and playbooks..."
-              className="w-full rounded-full border border-[#E5E1D8] bg-[#FAF8F4] py-1.5 pl-9 pr-4 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:bg-white focus:outline-none transition"
-            />
-          </div>
-        </div>
-
-        {/* Actions & Role Persona Switcher */}
+        {/* Actions & Posting Role */}
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => onOpenCompose('Question')}
-            className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1C2B42] transition"
-          >
-            <PlusCircle size={14} className="text-[#B8955A]" />
-            <span className="hidden sm:inline">Start Post</span>
-          </button>
+          {onOpenCompose && (
+            <button
+              onClick={() => onOpenCompose('Question')}
+              disabled={!viewer}
+              className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm hover:bg-[#1C2B42] transition disabled:opacity-40"
+            >
+              <PlusCircle size={14} className="text-[#B8955A]" />
+              <span className="hidden sm:inline">Start Post</span>
+            </button>
+          )}
 
           {/* Notifications Dropdown */}
-          <NotificationDropdown role={activePersona?.roleKey || 'all'} />
+          <NotificationDropdown role={viewer?.activeRole || 'all'} />
 
-          {/* Role Persona Switcher Dropdown */}
-          <div className="relative">
-            <button
-              onClick={() => setDropdownOpen(!dropdownOpen)}
-              className="flex items-center gap-2 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] p-1.5 pr-2.5 text-xs text-[#0F1B2D] hover:border-[#0F1B2D] transition"
-            >
-              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0F1B2D] text-[11px] font-bold text-white shrink-0">
-                {activePersona.avatar}
-              </span>
-              <span className="hidden text-left sm:block">
-                <span className="flex items-center gap-1">
-                  <span className="font-bold text-[#0F1B2D] text-[11px]">{activePersona.name}</span>
-                  {activePersona.verified && (
-                    <CheckCircle2 size={11} className="text-[#B8955A]" />
-                  )}
+          {/* Posting Role Dropdown */}
+          {viewer ? (
+            <div className="relative">
+              <button
+                onClick={() => canSwitch && setDropdownOpen(!dropdownOpen)}
+                aria-haspopup={canSwitch ? 'menu' : undefined}
+                aria-expanded={canSwitch ? dropdownOpen : undefined}
+                className="flex items-center gap-2 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] p-1.5 pr-2.5 text-xs text-[#0F1B2D] hover:border-[#0F1B2D] transition"
+              >
+                <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[#0F1B2D] text-[11px] font-bold text-white shrink-0">
+                  {viewer.avatar}
                 </span>
-                <span className="block text-[10px] text-[#5A6E85]">{activePersona.role}</span>
-              </span>
-              <ChevronDown size={13} className="text-[#7B8CA3]" />
-            </button>
+                <span className="hidden text-left sm:block">
+                  <span className="flex items-center gap-1">
+                    <span className="font-bold text-[#0F1B2D] text-[11px]">{viewer.name}</span>
+                    {viewer.verified && (
+                      <CheckCircle2 size={11} className="text-[#B8955A]" />
+                    )}
+                  </span>
+                  <span className="block text-[10px] text-[#5A6E85]">{roleLabel(viewer.activeRole)}</span>
+                </span>
+                {canSwitch && <ChevronDown size={13} className="text-[#7B8CA3]" />}
+              </button>
 
-            {dropdownOpen && (
-              <div className="absolute right-0 mt-2 w-64 rounded-xl border border-[#E5E1D8] bg-white p-2 shadow-xl z-50 animate-in fade-in slide-in-from-top-1">
-                <div className="px-2 py-1.5 border-b border-[#F2EFE9] mb-1">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#7B8CA3]">
-                    Switch Posting Identity
-                  </p>
-                </div>
+              {dropdownOpen && canSwitch && (
+                <div role="menu" className="absolute right-0 mt-2 w-64 rounded-xl border border-[#E5E1D8] bg-white p-2 shadow-xl z-50 animate-in fade-in slide-in-from-top-1">
+                  <div className="px-2 py-1.5 border-b border-[#F2EFE9] mb-1">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#7B8CA3]">
+                      Post As
+                    </p>
+                  </div>
 
-                <div className="space-y-1">
-                  {COMMUNITY_PERSONAS.map((persona) => {
-                    const isSelected = persona.id === activePersona.id;
-                    return (
-                      <button
-                        key={persona.id}
-                        onClick={() => {
-                          onSelectPersona(persona);
-                          setDropdownOpen(false);
-                        }}
-                        className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition ${
-                          isSelected
-                            ? 'bg-[#0F1B2D] text-white font-semibold'
-                            : 'text-[#0F1B2D] hover:bg-[#FAF8F4]'
-                        }`}
-                      >
-                        <span
-                          className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
-                            isSelected ? 'bg-[#B8955A] text-white' : 'bg-[#0F1B2D] text-white'
+                  <div className="space-y-1">
+                    {viewer.roles.map((role) => {
+                      const isSelected = role === viewer.activeRole;
+                      return (
+                        <button
+                          key={role}
+                          role="menuitem"
+                          onClick={() => {
+                            onSelectRole(role);
+                            setDropdownOpen(false);
+                          }}
+                          className={`w-full flex items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition ${
+                            isSelected
+                              ? 'bg-[#0F1B2D] text-white font-semibold'
+                              : 'text-[#0F1B2D] hover:bg-[#FAF8F4]'
                           }`}
                         >
-                          {persona.avatar}
-                        </span>
-                        <span className="truncate">
-                          <span className="flex items-center gap-1">
-                            <span className="truncate">{persona.name}</span>
-                            {persona.verified && (
-                              <CheckCircle2
-                                size={11}
-                                className={isSelected ? 'text-[#B8955A]' : 'text-[#B8955A]'}
-                              />
-                            )}
-                          </span>
                           <span
-                            className={`block truncate text-[10px] ${
-                              isSelected ? 'text-[#D6D0C4]' : 'text-[#7B8CA3]'
+                            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold ${
+                              isSelected ? 'bg-[#B8955A] text-white' : 'bg-[#0F1B2D] text-white'
                             }`}
                           >
-                            {persona.role}
+                            {viewer.avatar}
                           </span>
-                        </span>
-                      </button>
-                    );
-                  })}
+                          <span className="truncate">
+                            <span className="block truncate">{viewer.name}</span>
+                            <span
+                              className={`block truncate text-[10px] ${
+                                isSelected ? 'text-[#D6D0C4]' : 'text-[#7B8CA3]'
+                              }`}
+                            >
+                              {roleLabel(role)}
+                            </span>
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
+            </div>
+          ) : (
+            <span className="h-10 w-32 animate-pulse rounded-lg border border-[#E5E1D8] bg-[#FAF8F4]" aria-hidden="true" />
+          )}
         </div>
       </div>
     </header>

@@ -9,32 +9,23 @@ import {
   CheckCircle2,
   Lock,
   BookOpen,
-  ChevronRight,
-  HelpCircle,
-  TrendingUp,
-  Users,
-  Briefcase,
-  UserCheck,
-  Compass,
   Globe,
   ArrowUpRight,
 } from 'lucide-react';
+import { roleLabel } from '../community-format';
 
+/**
+ * Spaces from `GET /community/spaces` (10a). Lounge access is the server's
+ * `has_access`; the gold dot is a space the member joined.
+ */
 export default function CommunitySidebar({
-  activePersona,
+  viewer,
   spaces,
   selectedSpaceSlug,
   onSelectSpace,
-  postsCount,
   onShowToast,
   currentRole = 'startup',
 }) {
-  // Check access to a space
-  const canAccessSpace = (space) => {
-    if (activePersona.roleKey === 'admin') return true;
-    if (space.allowedRoles.includes('all')) return true;
-    return space.allowedRoles.includes(activePersona.roleKey);
-  };
 
   return (
     <aside className="space-y-5">
@@ -42,18 +33,18 @@ export default function CommunitySidebar({
       <div className="rounded-xl border border-[#E5E1D8] bg-white p-4 shadow-sm">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-sm">
-            {activePersona.avatar}
+            {viewer.avatar}
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-1.5">
               <span className="truncate text-sm font-bold text-[#0F1B2D]">
-                {activePersona.name}
+                {viewer.name}
               </span>
-              {activePersona.verified && (
+              {viewer.verified && (
                 <CheckCircle2 size={13} className="shrink-0 text-[#B8955A]" />
               )}
             </div>
-            <p className="truncate text-xs text-[#5A6E85]">{activePersona.role}</p>
+            <p className="truncate text-xs text-[#5A6E85]">{roleLabel(viewer.activeRole)}</p>
           </div>
         </div>
 
@@ -61,13 +52,13 @@ export default function CommunitySidebar({
         <div className="mt-3.5 grid grid-cols-2 gap-2 border-t border-[#F2EFE9] pt-3 text-center">
           <div className="rounded-lg bg-[#FAF8F4] p-2">
             <p className="text-base font-bold text-[#0F1B2D]">
-              {activePersona.helpfulAnswersCount}
+              {viewer.helpfulVotes}
             </p>
             <p className="text-[10px] text-[#5A6E85]">Helpful Votes</p>
           </div>
           <div className="rounded-lg bg-[#FAF8F4] p-2">
             <p className="text-base font-bold text-emerald-800">
-              {activePersona.acceptedAnswersCount}
+              {viewer.acceptedAnswers}
             </p>
             <p className="text-[10px] text-[#5A6E85]">Accepted Solutions</p>
           </div>
@@ -148,17 +139,10 @@ export default function CommunitySidebar({
               />
               <span>All Open Feeds</span>
             </span>
-            <span
-              className={`text-[10px] rounded-full px-1.5 py-0.5 ${
-                selectedSpaceSlug === 'all' ? 'bg-white/20 text-white' : 'text-[#7B8CA3]'
-              }`}
-            >
-              {postsCount}
-            </span>
           </button>
 
           {spaces
-            .filter((s) => s.categoryKey === 'open')
+            .filter((s) => s.kind === 'open')
             .map((space) => {
               const isSelected = selectedSpaceSlug === space.slug;
               return (
@@ -172,7 +156,7 @@ export default function CommunitySidebar({
                   }`}
                 >
                   <span className="truncate"># {space.name}</span>
-                  {space.isJoined && (
+                  {space.is_member && (
                     <span className="h-1.5 w-1.5 rounded-full bg-[#B8955A]" />
                   )}
                 </button>
@@ -188,9 +172,9 @@ export default function CommunitySidebar({
           </h3>
           <div className="space-y-1">
             {spaces
-              .filter((s) => s.categoryKey === 'lounge')
+              .filter((s) => s.kind === 'lounge')
               .map((lounge) => {
-                const hasAccess = canAccessSpace(lounge);
+                const hasAccess = lounge.has_access;
                 const isSelected = selectedSpaceSlug === lounge.slug;
 
                 return (
@@ -200,7 +184,7 @@ export default function CommunitySidebar({
                       if (hasAccess) {
                         onSelectSpace(lounge.slug);
                       } else {
-                        onShowToast(`Locked: ${lounge.audience}. Switch role to enter.`);
+                        onShowToast(`Locked: only for ${lounge.audience || 'another role'}.`, 'error');
                       }
                     }}
                     className={`w-full flex items-center justify-between rounded-lg px-2.5 py-2 text-left text-xs font-medium transition ${

@@ -1875,10 +1875,30 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Report a user, organization, job or review
+         * Report a user, organization, job, review, community post or comment
          * @description 404 when the target does not exist or you cannot see it. 409 `SELF_REPORT` for yourself or something you own; 409 `DUPLICATE_REPORT` while your earlier report about the same target is open. 422 `TARGET_NOT_SUPPORTED` for other target types.
          */
         post: operations["submit_report_api_v1_reports_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reports/mine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My reports and their status
+         * @description Your own reports, newest first. Status and dates only: never the action taken, the case or who handled it. `target_type` + `target_id` find your report about one item.
+         */
+        get: operations["my_reports_api_v1_reports_mine_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -9347,6 +9367,489 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/community/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Community spaces
+         * @description Live spaces in display order. Role lounges you cannot enter show their name, audience and size only (`has_access: false`). `joined=true` keeps the spaces you joined.
+         */
+        get: operations["list_spaces_api_v1_community_spaces_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/spaces/{slug}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One space with its rules and staff */
+        get: operations["get_space_api_v1_community_spaces__slug__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/spaces/{slug}/membership": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Join a space (idempotent)
+         * @description Joining is following: you do not need to join to post. 409 SPACE_ARCHIVED.
+         */
+        put: operations["join_space_api_v1_community_spaces__slug__membership_put"];
+        post?: never;
+        /**
+         * Leave a space (idempotent)
+         * @description Space moderators and hosts cannot leave (409 SPACE_STAFF_CANNOT_LEAVE).
+         */
+        delete: operations["leave_space_api_v1_community_spaces__slug__membership_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/spaces/{slug}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Members of a space
+         * @description Hosts, then moderators, then newest members. In spaces that allow anonymous posts only the staff are listed (`total` counts them), so membership stays private.
+         */
+        get: operations["list_members_api_v1_community_spaces__slug__members_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My community card
+         * @description Who I post as (my community roles, primary first), whether I can write (verified email) and two counts for the sidebar.
+         */
+        get: operations["my_card_api_v1_community_me_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The feed
+         * @description Published and flagged posts in the spaces I can enter. `tab`: `for_you` (all my spaces, newest first), `following` (spaces I joined), `unanswered` (questions with no accepted answer, not locked), `top` (last 7 days, most helpful first; its cursor only works on this tab). `space` (a slug) keeps one space (404 for an unknown space or a lounge I cannot enter); with `space` on `for_you`, the first page also returns the space's `pinned` posts (left out of `items`). `tag` (exact, case-insensitive, leading `#` allowed) and `post_type` filter further. Keyset pages; no totals.
+         */
+        get: operations["list_posts_api_v1_community_posts_get"];
+        put?: never;
+        /**
+         * Publish a post
+         * @description Posts as `author_role` (one you hold that the space accepts; left out, the server picks). A poll (`post_type: poll`) needs `poll_options` (2-6) and may set `poll_closes_at` (1 hour to 30 days; default 7 days). The text is scanned first: 422 CONTENT_BLOCKED (nothing saved), or the post publishes with status `flagged`. Codes: 404 SPACE_NOT_FOUND, 409 SPACE_ARCHIVED / DUPLICATE_POST, 422 POST_TYPE_NOT_ALLOWED / AMA_NOT_AVAILABLE / ANONYMOUS_NOT_ALLOWED / ROLE_NOT_HELD / TOO_MANY_LINKS / TOO_MANY_MENTIONS / CONTENT_BLOCKED, 403 ROLE_NOT_ALLOWED.
+         */
+        post: operations["create_post_api_v1_community_posts_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/tags/trending": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Trending tags
+         * @description Tags of the posts created in the last 7 days that I can see. Score = posts + helpful votes + comments of those posts. `space` keeps one space.
+         */
+        get: operations["trending_tags_api_v1_community_tags_trending_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Check a post or comment against the community rules
+         * @description The same server-side scan that runs when you post (10g), for the compose box. Nothing is stored. `block`: posting will be refused; `flag`: it will publish as flagged for review; `allow`: it will publish. 30 per minute.
+         */
+        post: operations["scan_text_api_v1_community_scan_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One post */
+        get: operations["get_post_api_v1_community_posts__post_id__get"];
+        put?: never;
+        post?: never;
+        /** Delete your post */
+        delete: operations["delete_post_api_v1_community_posts__post_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit your post
+         * @description Title, content and tags only, within the edit window (409 EDIT_WINDOW_CLOSED). 409 POST_LOCKED / SPACE_ARCHIVED; 409 POLL_HAS_VOTES for a poll question once it has votes. Changed text is scanned again (422 CONTENT_BLOCKED; a flag makes the post `flagged`).
+         */
+        patch: operations["update_post_api_v1_community_posts__post_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Pin a post (space moderators and hosts) */
+        put: operations["pin_post_api_v1_community_posts__post_id__pin_put"];
+        post?: never;
+        /** Unpin a post (space moderators and hosts) */
+        delete: operations["unpin_post_api_v1_community_posts__post_id__pin_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}/lock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Lock a post (space moderators and hosts)
+         * @description A locked post takes no new comments, helpful votes, edits or answer changes.
+         */
+        put: operations["lock_post_api_v1_community_posts__post_id__lock_put"];
+        post?: never;
+        /** Unlock a post (space moderators and hosts) */
+        delete: operations["unlock_post_api_v1_community_posts__post_id__lock_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/me/posts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My posts, newest first */
+        get: operations["my_posts_api_v1_community_me_posts_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Comments on a post, oldest first, with their first replies */
+        get: operations["list_comments_api_v1_community_posts__post_id__comments_get"];
+        put?: never;
+        /**
+         * Comment, or reply to a top-level comment
+         * @description 422 MAX_DEPTH for a reply to a reply. 409 POST_LOCKED / SPACE_ARCHIVED. The text is scanned first: 422 CONTENT_BLOCKED (nothing saved), or the comment is saved with status `flagged`.
+         */
+        post: operations["create_comment_api_v1_community_posts__post_id__comments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete your comment */
+        delete: operations["delete_comment_api_v1_community_comments__comment_id__delete"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit your comment (within the edit window)
+         * @description Changed text is scanned again (422 CONTENT_BLOCKED; a flag makes the comment `flagged`).
+         */
+        patch: operations["update_comment_api_v1_community_comments__comment_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/community/comments/{comment_id}/replies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Replies to a top-level comment, oldest first */
+        get: operations["list_replies_api_v1_community_comments__comment_id__replies_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}/accepted-answer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Accept an answer (question author or space moderator)
+         * @description A top-level comment by someone else; replaces any earlier choice. 409 NOT_A_QUESTION / OWN_ANSWER / POST_LOCKED, 422 MAX_DEPTH for a reply.
+         */
+        put: operations["accept_answer_api_v1_community_posts__post_id__accepted_answer_put"];
+        post?: never;
+        /** Clear the accepted answer */
+        delete: operations["clear_answer_api_v1_community_posts__post_id__accepted_answer_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}/poll/vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Vote in a poll
+         * @description One vote per member, final. Sending the same option again is a no-op; another option is 409 ALREADY_VOTED. 409 NOT_A_POLL / POLL_CLOSED / POST_LOCKED / SPACE_ARCHIVED; 422 for an option of another poll. Results (`vote_count`) show after you vote or when the poll closes.
+         */
+        put: operations["vote_in_poll_api_v1_community_posts__post_id__poll_vote_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}/reactions/{kind}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mark a post helpful, or bookmark it (idempotent)
+         * @description 409 OWN_CONTENT for a helpful vote on your own post. Bookmarks are private.
+         */
+        put: operations["react_post_api_v1_community_posts__post_id__reactions__kind__put"];
+        post?: never;
+        /** Take back a helpful vote or bookmark (idempotent) */
+        delete: operations["unreact_post_api_v1_community_posts__post_id__reactions__kind__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/comments/{comment_id}/reactions/helpful": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark a comment helpful (idempotent) */
+        put: operations["react_comment_api_v1_community_comments__comment_id__reactions_helpful_put"];
+        post?: never;
+        /** Take back a helpful vote on a comment (idempotent) */
+        delete: operations["unreact_comment_api_v1_community_comments__comment_id__reactions_helpful_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/me/bookmarks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My bookmarked posts, most recently saved first */
+        get: operations["my_bookmarks_api_v1_community_me_bookmarks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/community/posts/{post_id}/views": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count a view (once per viewer, post and day)
+         * @description Call when the post is opened. Repeats the same day and the author's own views are silently not counted.
+         */
+        post: operations["record_view_api_v1_community_posts__post_id__views_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/community/spaces": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Every community space (analyst and above)
+         * @description `archived` filters; `q` matches the name or slug.
+         */
+        get: operations["list_spaces_api_v1_admin_community_spaces_get"];
+        put?: never;
+        /**
+         * Create a space (manager and above)
+         * @description Empty `allowed_roles` = open to every role; otherwise a role lounge. 409 KEY_TAKEN for a used slug.
+         */
+        post: operations["create_space_api_v1_admin_community_spaces_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/community/spaces/{space_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit or archive a space (manager and above)
+         * @description Send only what changes. `is_archived: true` makes it read-only.
+         */
+        patch: operations["update_space_api_v1_admin_community_spaces__space_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/admin/community/spaces/{space_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set a member's space role (manager and above)
+         * @description `moderator` / `host` make the user space staff (joining them if needed); `member` takes the staff role away. 422 NO_SPACE_ACCESS when the user holds no role that can enter the space; 404 MEMBER_NOT_FOUND for `member` on a non-member.
+         */
+        put: operations["set_member_role_api_v1_admin_community_spaces__space_id__members__user_id__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -12957,7 +13460,7 @@ export interface components {
          *     so a caller cannot file a login under "money" by mistake.
          * @enum {string}
          */
-        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed" | "moderation.appeal.recorded" | "moderation.appeal.assigned" | "moderation.appeal.decided" | "dispute.opened" | "dispute.updated" | "dispute.resolved" | "policy.created" | "policy.updated" | "policy.rule.created" | "policy.rule.updated" | "policy.blocklist.created" | "policy.blocklist.updated" | "fraud.detection.reviewed" | "security.alert.updated" | "support.ticket.updated" | "support.ticket.replied" | "help.article.created" | "help.article.updated" | "data_request.created" | "data_request.updated" | "data_request.closed" | "consent.record.created" | "consent.record.updated" | "compliance.processing_record.created" | "compliance.processing_record.updated" | "compliance.vendor.created" | "compliance.vendor.updated" | "compliance.dpia.created" | "compliance.dpia.updated" | "compliance.dpia.decided" | "compliance.incident.reported" | "compliance.incident.updated" | "compliance.incident.closed" | "compliance.legal_hold.placed" | "compliance.legal_hold.released" | "compliance.training.created" | "compliance.training.updated" | "compliance.calendar.created" | "compliance.calendar.updated" | "config.flag.created" | "config.flag.updated" | "config.flag.archived" | "config.limit.created" | "config.limit.updated" | "admin.preferences.updated" | "integration.provider.created" | "integration.provider.updated" | "integration.webhook.created" | "integration.webhook.updated" | "system.service.created" | "system.service.updated" | "system.service.health_updated" | "system.incident.opened" | "system.incident.updated" | "system.incident.resolved" | "system.alert.raised" | "system.alert.updated" | "system.alert.acknowledged" | "system.alert.resolved" | "opportunity.created" | "opportunity.updated" | "opportunity.archived" | "matching.rule.created" | "matching.rule.updated" | "matching.rule.calibrated" | "matching.fairness.recorded" | "ai.model.created" | "ai.model.updated" | "ai.model.audited" | "ai.review.opened" | "ai.review.claimed" | "ai.review.decided" | "ai.review.closed" | "ai.review.subject_viewed" | "content.created" | "content.updated" | "content.published" | "content.archived" | "content.version.added" | "admin.notifications.read";
+        AuditAction: "admin.bootstrapped" | "admin.session.login" | "admin.session.logout" | "admin.session.revoked" | "admin.mfa.enrolled" | "admin.mfa.reset" | "admin.mfa.recovery_code_used" | "admin.mfa.recovery_codes_regenerated" | "admin.profile.updated" | "admin.staff.created" | "admin.staff.updated" | "admin.staff.revoked" | "admin.access.denied" | "readiness.signed_off" | "readiness.rejected" | "audit.export.requested" | "audit.export.approved" | "audit.export.denied" | "audit.export.downloaded" | "audit.integrity.checked" | "user.suspended" | "user.restored" | "user.sessions.revoked" | "user.session.revoked" | "user.verification.set" | "user.deleted" | "org.suspended" | "org.restored" | "org.verification.set" | "verification.check_updated" | "verification.approved" | "verification.rejected" | "verification.revoked" | "verification.expired" | "verification.evidence_viewed" | "moderation.case.opened" | "moderation.case.updated" | "moderation.case.assigned" | "moderation.case.escalated" | "moderation.case.resolved" | "moderation.report.dismissed" | "moderation.appeal.recorded" | "moderation.appeal.assigned" | "moderation.appeal.decided" | "dispute.opened" | "dispute.updated" | "dispute.resolved" | "policy.created" | "policy.updated" | "policy.rule.created" | "policy.rule.updated" | "policy.blocklist.created" | "policy.blocklist.updated" | "fraud.detection.reviewed" | "security.alert.updated" | "support.ticket.updated" | "support.ticket.replied" | "help.article.created" | "help.article.updated" | "data_request.created" | "data_request.updated" | "data_request.closed" | "consent.record.created" | "consent.record.updated" | "compliance.processing_record.created" | "compliance.processing_record.updated" | "compliance.vendor.created" | "compliance.vendor.updated" | "compliance.dpia.created" | "compliance.dpia.updated" | "compliance.dpia.decided" | "compliance.incident.reported" | "compliance.incident.updated" | "compliance.incident.closed" | "compliance.legal_hold.placed" | "compliance.legal_hold.released" | "compliance.training.created" | "compliance.training.updated" | "compliance.calendar.created" | "compliance.calendar.updated" | "config.flag.created" | "config.flag.updated" | "config.flag.archived" | "config.limit.created" | "config.limit.updated" | "admin.preferences.updated" | "integration.provider.created" | "integration.provider.updated" | "integration.webhook.created" | "integration.webhook.updated" | "system.service.created" | "system.service.updated" | "system.service.health_updated" | "system.incident.opened" | "system.incident.updated" | "system.incident.resolved" | "system.alert.raised" | "system.alert.updated" | "system.alert.acknowledged" | "system.alert.resolved" | "opportunity.created" | "opportunity.updated" | "opportunity.archived" | "matching.rule.created" | "matching.rule.updated" | "matching.rule.calibrated" | "matching.fairness.recorded" | "ai.model.created" | "ai.model.updated" | "ai.model.audited" | "ai.review.opened" | "ai.review.claimed" | "ai.review.decided" | "ai.review.closed" | "ai.review.subject_viewed" | "content.created" | "content.updated" | "content.published" | "content.archived" | "content.version.added" | "admin.notifications.read" | "community.space.created" | "community.space.updated" | "community.space.role_set";
         /**
          * AuditActorRole
          * @enum {string}
@@ -13265,7 +13768,7 @@ export interface components {
          * AuditTargetType
          * @enum {string}
          */
-        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report" | "moderation_appeal" | "dispute" | "trust_policy" | "policy_rule" | "policy_blocklist" | "fraud_detection" | "security_alert" | "support_ticket" | "help_article" | "data_request" | "consent_record" | "processing_record" | "compliance_vendor" | "dpia" | "compliance_incident" | "legal_hold" | "compliance_training" | "compliance_calendar_item" | "feature_flag" | "platform_limit" | "integration_provider" | "webhook_endpoint" | "system_service" | "system_incident" | "system_alert" | "opportunity" | "matching_rule" | "fairness_metric" | "ai_model" | "ai_review" | "content_item";
+        AuditTargetType: "admin_member" | "admin_session" | "readiness_item" | "audit_export" | "audit_log" | "route" | "user" | "organization" | "auth_session" | "verification" | "moderation_case" | "user_report" | "moderation_appeal" | "dispute" | "trust_policy" | "policy_rule" | "policy_blocklist" | "fraud_detection" | "security_alert" | "support_ticket" | "help_article" | "data_request" | "consent_record" | "processing_record" | "compliance_vendor" | "dpia" | "compliance_incident" | "legal_hold" | "compliance_training" | "compliance_calendar_item" | "feature_flag" | "platform_limit" | "integration_provider" | "webhook_endpoint" | "system_service" | "system_incident" | "system_alert" | "opportunity" | "matching_rule" | "fairness_metric" | "ai_model" | "ai_review" | "content_item" | "community_space";
         /**
          * AvailabilityMode
          * @enum {string}
@@ -14115,6 +14618,781 @@ export interface components {
             reference?: string | null;
             /** Committed On */
             committed_on?: string | null;
+        };
+        /** CommunityAcceptedAnswerSet */
+        CommunityAcceptedAnswerSet: {
+            /**
+             * Comment Id
+             * Format: uuid
+             */
+            comment_id: string;
+        };
+        /**
+         * CommunityAdminSpaceCreate
+         * @description ``allowed_roles`` empty = an open space for every role; otherwise a
+         *     role lounge. ``admin`` is not a community role (staff use the console).
+         */
+        CommunityAdminSpaceCreate: {
+            /** Reason */
+            reason: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /** Description */
+            description?: string | null;
+            /** Rules */
+            rules?: string[];
+            /** Audience */
+            audience?: string | null;
+            /** Allowed Roles */
+            allowed_roles?: ("startup" | "mentor" | "investor" | "jobseeker" | "employer")[];
+            /** Allowed Post Types */
+            allowed_post_types: components["schemas"]["PostType"][];
+            /**
+             * Anonymous Allowed
+             * @default false
+             */
+            anonymous_allowed?: boolean;
+            /** Icon */
+            icon?: string | null;
+            /**
+             * Display Order
+             * @default 0
+             */
+            display_order?: number;
+        };
+        /** CommunityAdminSpaceMemberRead */
+        CommunityAdminSpaceMemberRead: {
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Display Name */
+            display_name: string;
+            role_in_space: components["schemas"]["SpaceRole"];
+            /** Member Count */
+            member_count: number;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /** CommunityAdminSpacePage */
+        CommunityAdminSpacePage: {
+            /** Items */
+            items: components["schemas"]["CommunityAdminSpaceRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** CommunityAdminSpaceRead */
+        CommunityAdminSpaceRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "open" | "lounge";
+            /** Description */
+            description: string | null;
+            /** Rules */
+            rules: string[];
+            /** Audience */
+            audience: string | null;
+            /** Allowed Roles */
+            allowed_roles: ("startup" | "mentor" | "investor" | "jobseeker" | "employer")[];
+            /** Allowed Post Types */
+            allowed_post_types: components["schemas"]["PostType"][];
+            /** Anonymous Allowed */
+            anonymous_allowed: boolean;
+            /** Icon */
+            icon: string | null;
+            /** Display Order */
+            display_order: number;
+            /** Member Count */
+            member_count: number;
+            /** Staff Count */
+            staff_count: number;
+            /** Is Archived */
+            is_archived: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Updated At
+             * Format: date-time
+             */
+            updated_at: string;
+        };
+        /**
+         * CommunityAdminSpaceRoleSet
+         * @description ``moderator`` or ``host`` makes the user space staff (they join if
+         *     they had not); ``member`` takes the staff role away.
+         */
+        CommunityAdminSpaceRoleSet: {
+            /** Reason */
+            reason: string;
+            role_in_space: components["schemas"]["SpaceRole"];
+        };
+        /**
+         * CommunityAdminSpaceUpdate
+         * @description Send only what changes. ``is_archived: true`` archives (read-only);
+         *     ``false`` brings it back.
+         */
+        CommunityAdminSpaceUpdate: {
+            /** Reason */
+            reason: string;
+            /** Slug */
+            slug?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Description */
+            description?: string | null;
+            /** Rules */
+            rules?: string[] | null;
+            /** Audience */
+            audience?: string | null;
+            /** Allowed Roles */
+            allowed_roles?: ("startup" | "mentor" | "investor" | "jobseeker" | "employer")[] | null;
+            /** Allowed Post Types */
+            allowed_post_types?: components["schemas"]["PostType"][] | null;
+            /** Anonymous Allowed */
+            anonymous_allowed?: boolean | null;
+            /** Icon */
+            icon?: string | null;
+            /** Display Order */
+            display_order?: number | null;
+            /** Is Archived */
+            is_archived?: boolean | null;
+        };
+        /**
+         * CommunityAuthorRef
+         * @description The public face of a member. ``role`` is the role they acted as.
+         */
+        CommunityAuthorRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Display Name */
+            display_name: string;
+            /** Handle */
+            handle: string | null;
+            /** Avatar Initials */
+            avatar_initials: string | null;
+            /** Avatar Url */
+            avatar_url: string | null;
+            /** Headline */
+            headline: string | null;
+            /** Role */
+            role: ("startup" | "mentor" | "investor" | "jobseeker" | "employer") | null;
+            /** Verified */
+            verified: boolean;
+        };
+        /**
+         * CommunityCommentCreate
+         * @description Comment on a post, or reply to a top-level comment (``parent_id``).
+         *     Replies to replies are refused (two levels).
+         */
+        CommunityCommentCreate: {
+            /** Body */
+            body: string;
+            /** Parent Id */
+            parent_id?: string | null;
+            /**
+             * Is Anonymous
+             * @default false
+             */
+            is_anonymous?: boolean;
+            /** Author Role */
+            author_role?: ("startup" | "mentor" | "investor" | "jobseeker" | "employer") | null;
+        };
+        /** CommunityCommentPage */
+        CommunityCommentPage: {
+            /** Items */
+            items: components["schemas"]["CommunityCommentThread"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * CommunityCommentRead
+         * @description A deleted comment that still has replies keeps its place with
+         *     ``is_deleted: true`` and no body or author.
+         */
+        CommunityCommentRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Post Id
+             * Format: uuid
+             */
+            post_id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Body */
+            body: string | null;
+            /** Is Deleted */
+            is_deleted: boolean;
+            /** Is Anonymous */
+            is_anonymous: boolean;
+            author: components["schemas"]["CommunityAuthorRef"] | null;
+            /**
+             * Expert Label
+             * @description 'Verified Mentor', 'Verified Investor' or 'Verified Founder' when the author holds a current verification for the role they commented as.
+             */
+            expert_label: string | null;
+            /** Is Mine */
+            is_mine: boolean;
+            /** Is Accepted */
+            is_accepted: boolean;
+            /** Helpful Votes */
+            helpful_votes: number;
+            /** Is Helpful By Me */
+            is_helpful_by_me: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+        };
+        /** CommunityCommentThread */
+        CommunityCommentThread: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Post Id
+             * Format: uuid
+             */
+            post_id: string;
+            /** Parent Id */
+            parent_id: string | null;
+            /** Body */
+            body: string | null;
+            /** Is Deleted */
+            is_deleted: boolean;
+            /** Is Anonymous */
+            is_anonymous: boolean;
+            author: components["schemas"]["CommunityAuthorRef"] | null;
+            /**
+             * Expert Label
+             * @description 'Verified Mentor', 'Verified Investor' or 'Verified Founder' when the author holds a current verification for the role they commented as.
+             */
+            expert_label: string | null;
+            /** Is Mine */
+            is_mine: boolean;
+            /** Is Accepted */
+            is_accepted: boolean;
+            /** Helpful Votes */
+            helpful_votes: number;
+            /** Is Helpful By Me */
+            is_helpful_by_me: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+            /** Reply Count */
+            reply_count: number;
+            /**
+             * Replies
+             * @description The first replies, oldest first.
+             */
+            replies: components["schemas"]["CommunityCommentRead"][];
+            /**
+             * Replies Next Cursor
+             * @description Pass to GET /community/comments/{id}/replies for more.
+             */
+            replies_next_cursor: string | null;
+        };
+        /** CommunityCommentUpdate */
+        CommunityCommentUpdate: {
+            /** Body */
+            body: string;
+        };
+        /** CommunityFeedPage */
+        CommunityFeedPage: {
+            /** Items */
+            items: components["schemas"]["CommunityPostRead"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /**
+             * Pinned
+             * @description Pinned posts of the space, on the first page of the `for_you` tab when `space` is set (they are then left out of `items`).
+             */
+            pinned?: components["schemas"]["CommunityPostRead"][];
+        };
+        /**
+         * CommunityFeedTab
+         * @enum {string}
+         */
+        CommunityFeedTab: "for_you" | "following" | "unanswered" | "top";
+        /**
+         * CommunityMeRead
+         * @description The signed-in member's community card (sidebar and compose box).
+         */
+        CommunityMeRead: {
+            /** @description As the primary community role. */
+            user: components["schemas"]["CommunityAuthorRef"];
+            /**
+             * Roles
+             * @description Roles the member can post as, primary first (D6).
+             */
+            roles: ("startup" | "mentor" | "investor" | "jobseeker" | "employer")[];
+            /**
+             * Email Verified
+             * @description Writes need a verified email (D1).
+             */
+            email_verified: boolean;
+            /**
+             * Helpful Votes Received
+             * @description Helpful votes on my live posts and comments.
+             */
+            helpful_votes_received: number;
+            /**
+             * Accepted Answers
+             * @description My live comments chosen as the accepted answer.
+             */
+            accepted_answers: number;
+        };
+        /** CommunityMembershipRead */
+        CommunityMembershipRead: {
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** Is Member */
+            is_member: boolean;
+            role_in_space: components["schemas"]["SpaceRole"] | null;
+            /** Member Count */
+            member_count: number;
+        };
+        /** CommunityPollOptionRead */
+        CommunityPollOptionRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Label */
+            label: string;
+            /** Position */
+            position: number;
+            /**
+             * Vote Count
+             * @description Null until you have voted or the poll has closed (plan D9).
+             */
+            vote_count: number | null;
+        };
+        /**
+         * CommunityPollRead
+         * @description Who voted is never returned.
+         */
+        CommunityPollRead: {
+            /** Options */
+            options: components["schemas"]["CommunityPollOptionRead"][];
+            /** Total Votes */
+            total_votes: number;
+            /**
+             * Closes At
+             * Format: date-time
+             */
+            closes_at: string;
+            /** Is Closed */
+            is_closed: boolean;
+            /**
+             * Results Visible
+             * @description True after you voted or once the poll closed.
+             */
+            results_visible: boolean;
+            /** My Option Id */
+            my_option_id: string | null;
+        };
+        /** CommunityPollVoteCreate */
+        CommunityPollVoteCreate: {
+            /**
+             * Option Id
+             * Format: uuid
+             */
+            option_id: string;
+        };
+        /**
+         * CommunityPostCreate
+         * @description Publish a post. ``author_role`` (optional) is the role you post as:
+         *     one you hold that the space allows; left out, the server picks one.
+         *
+         *     Polls (10f): ``post_type: poll`` with ``poll_options`` (2-6 different
+         *     labels, 1-120 characters); the title is the question.
+         *     ``poll_closes_at`` is optional (default 7 days; 1 hour to 30 days from
+         *     now). ``ama`` is not available yet (Step 10i).
+         */
+        CommunityPostCreate: {
+            /**
+             * Space Id
+             * Format: uuid
+             */
+            space_id: string;
+            /** @default question */
+            post_type?: components["schemas"]["PostType"];
+            /** Title */
+            title: string;
+            /** Content */
+            content: string;
+            /** Tags */
+            tags?: string[];
+            /**
+             * Is Anonymous
+             * @default false
+             */
+            is_anonymous?: boolean;
+            /** Author Role */
+            author_role?: ("startup" | "mentor" | "investor" | "jobseeker" | "employer") | null;
+            /** Poll Options */
+            poll_options?: string[] | null;
+            /** Poll Closes At */
+            poll_closes_at?: string | null;
+        };
+        /** CommunityPostPage */
+        CommunityPostPage: {
+            /** Items */
+            items: components["schemas"]["CommunityPostRead"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** CommunityPostRead */
+        CommunityPostRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            space: components["schemas"]["CommunitySpaceRef"];
+            post_type: components["schemas"]["PostType"];
+            /** Title */
+            title: string;
+            /** Content */
+            content: string;
+            /** Tags */
+            tags: string[];
+            /** Stage Badge */
+            stage_badge: string | null;
+            status: components["schemas"]["PostStatus"];
+            /** Is Anonymous */
+            is_anonymous: boolean;
+            author: components["schemas"]["CommunityAuthorRef"] | null;
+            /** Is Mine */
+            is_mine: boolean;
+            /** Helpful Votes */
+            helpful_votes: number;
+            /** Comment Count */
+            comment_count: number;
+            /** View Count */
+            view_count: number;
+            /** Pinned At */
+            pinned_at: string | null;
+            /** Locked At */
+            locked_at: string | null;
+            /** Accepted Comment Id */
+            accepted_comment_id: string | null;
+            accepted_answer: components["schemas"]["CommunityCommentRead"] | null;
+            /** @description Poll posts only (10f). */
+            poll?: components["schemas"]["CommunityPollRead"] | null;
+            /** Is Helpful By Me */
+            is_helpful_by_me: boolean;
+            /** Is Bookmarked By Me */
+            is_bookmarked_by_me: boolean;
+            /** Can Edit */
+            can_edit: boolean;
+            /** Can Moderate */
+            can_moderate: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Edited At */
+            edited_at: string | null;
+        };
+        /**
+         * CommunityPostUpdate
+         * @description Edit your own post within the edit window. The type, space and
+         *     anonymity cannot change.
+         */
+        CommunityPostUpdate: {
+            /** Title */
+            title?: string | null;
+            /** Content */
+            content?: string | null;
+            /** Tags */
+            tags?: string[] | null;
+        };
+        /** CommunityReactionState */
+        CommunityReactionState: {
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            kind: components["schemas"]["ReactionKind"];
+            /** Active */
+            active: boolean;
+            /**
+             * Helpful Votes
+             * @description The new helpful count (null for bookmarks, which are private).
+             */
+            helpful_votes: number | null;
+        };
+        /** CommunityReplyPage */
+        CommunityReplyPage: {
+            /** Items */
+            items: components["schemas"]["CommunityCommentRead"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /** CommunityScanMatch */
+        CommunityScanMatch: {
+            /** Name */
+            name: string;
+            severity: components["schemas"]["SeverityLevel"];
+            verdict: components["schemas"]["ScanVerdict"];
+            /**
+             * Guidance
+             * @description What to do instead, when the rule says.
+             */
+            guidance: string | null;
+            /**
+             * Phrases
+             * @description The rule phrases that matched (never the personal data found).
+             */
+            phrases: string[];
+        };
+        /**
+         * CommunityScanRequest
+         * @description Check text against the community rules before posting. Nothing is
+         *     stored. ``kind: comment`` checks a comment (``content`` is its body).
+         */
+        CommunityScanRequest: {
+            /**
+             * Kind
+             * @default post
+             * @enum {string}
+             */
+            kind?: "post" | "comment";
+            /** Title */
+            title?: string | null;
+            /** Content */
+            content: string;
+            /** Poll Options */
+            poll_options?: string[] | null;
+        };
+        /** CommunityScanResult */
+        CommunityScanResult: {
+            /** @description `block`: posting will be refused; `flag`: it publishes as flagged for review; `allow`: it publishes. */
+            verdict: components["schemas"]["ScanVerdict"];
+            /** Matches */
+            matches: components["schemas"]["CommunityScanMatch"][];
+        };
+        /** CommunitySpaceDetail */
+        CommunitySpaceDetail: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "open" | "lounge";
+            /** Audience */
+            audience: string | null;
+            /** Icon */
+            icon: string | null;
+            /** Display Order */
+            display_order: number;
+            /** Member Count */
+            member_count: number;
+            /** Has Access */
+            has_access: boolean;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Description */
+            description?: string | null;
+            /** Allowed Post Types */
+            allowed_post_types?: components["schemas"]["PostType"][] | null;
+            /** Anonymous Allowed */
+            anonymous_allowed?: boolean | null;
+            /**
+             * Is Member
+             * @default false
+             */
+            is_member?: boolean;
+            role_in_space?: components["schemas"]["SpaceRole"] | null;
+            /**
+             * Can Post
+             * @default false
+             */
+            can_post?: boolean;
+            /** Rules */
+            rules: string[];
+            /**
+             * Staff
+             * @description Moderators and hosts, hosts first (at most 20).
+             */
+            staff: components["schemas"]["CommunitySpaceMemberRead"][];
+        };
+        /** CommunitySpaceMemberPage */
+        CommunitySpaceMemberPage: {
+            /** Items */
+            items: components["schemas"]["CommunitySpaceMemberRead"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** CommunitySpaceMemberRead */
+        CommunitySpaceMemberRead: {
+            user: components["schemas"]["CommunityAuthorRef"];
+            role_in_space: components["schemas"]["SpaceRole"];
+            /**
+             * Joined At
+             * Format: date-time
+             */
+            joined_at: string;
+        };
+        /** CommunitySpacePage */
+        CommunitySpacePage: {
+            /** Items */
+            items: components["schemas"]["CommunitySpaceSummary"][];
+            /** Total */
+            total: number;
+            /** Limit */
+            limit: number;
+            /** Offset */
+            offset: number;
+        };
+        /** CommunitySpaceRef */
+        CommunitySpaceRef: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+        };
+        /**
+         * CommunitySpaceSummary
+         * @description One sidebar entry. A lounge the caller cannot enter (``has_access``
+         *     false) shows only its name, audience, icon and size.
+         */
+        CommunitySpaceSummary: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Slug */
+            slug: string;
+            /** Name */
+            name: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "open" | "lounge";
+            /** Audience */
+            audience: string | null;
+            /** Icon */
+            icon: string | null;
+            /** Display Order */
+            display_order: number;
+            /** Member Count */
+            member_count: number;
+            /** Has Access */
+            has_access: boolean;
+            /** Is Archived */
+            is_archived: boolean;
+            /** Description */
+            description?: string | null;
+            /** Allowed Post Types */
+            allowed_post_types?: components["schemas"]["PostType"][] | null;
+            /** Anonymous Allowed */
+            anonymous_allowed?: boolean | null;
+            /**
+             * Is Member
+             * @default false
+             */
+            is_member?: boolean;
+            role_in_space?: components["schemas"]["SpaceRole"] | null;
+            /**
+             * Can Post
+             * @default false
+             */
+            can_post?: boolean;
+        };
+        /** CommunityTrendingTag */
+        CommunityTrendingTag: {
+            /** Tag */
+            tag: string;
+            /**
+             * Score
+             * @description Posts + helpful votes + comments in the window.
+             */
+            score: number;
+            /** Post Count */
+            post_count: number;
+        };
+        /** CommunityTrendingTags */
+        CommunityTrendingTags: {
+            /** Items */
+            items: components["schemas"]["CommunityTrendingTag"][];
+            /** Window Days */
+            window_days: number;
         };
         /** CompareApplicant */
         CompareApplicant: {
@@ -20954,6 +22232,40 @@ export interface components {
             /** Active Disputes */
             active_disputes?: number | null;
         };
+        /** MyReportPage */
+        MyReportPage: {
+            /** Items */
+            items: components["schemas"]["MyReportRead"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+        };
+        /**
+         * MyReportRead
+         * @description One of my reports (Step 10g, plan D18): its status only. The action
+         *     taken, the case and who decided are never shown to the reporter.
+         */
+        MyReportRead: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            target_type: components["schemas"]["ModerationTarget"];
+            /**
+             * Target Id
+             * Format: uuid
+             */
+            target_id: string;
+            category: components["schemas"]["ReportCategory"];
+            status: components["schemas"]["CaseStatus"];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Resolved At */
+            resolved_at: string | null;
+        };
         /** MyTicketDetail */
         MyTicketDetail: {
             /**
@@ -22462,7 +23774,7 @@ export interface components {
          * PolicySurface
          * @enum {string}
          */
-        PolicySurface: "job_posting" | "screening_question" | "message" | "offer_letter" | "assessment" | "profile" | "mentorship_session" | "applicant_note" | "data_room" | "review";
+        PolicySurface: "job_posting" | "screening_question" | "message" | "offer_letter" | "assessment" | "profile" | "mentorship_session" | "applicant_note" | "data_room" | "review" | "community_post" | "community_comment";
         /**
          * PolicyUpdate
          * @description Edit in place (D8). Change ``version`` when the text changes; the
@@ -22491,6 +23803,19 @@ export interface components {
             /** Owner Id */
             owner_id?: string | null;
         };
+        /**
+         * PostStatus
+         * @enum {string}
+         */
+        PostStatus: "draft" | "published" | "flagged" | "hidden" | "removed";
+        /**
+         * PostType
+         * @description schema.sql ``post_type`` plus ``looking_for`` and ``resource`` (D4).
+         *
+         *     The compose box's "Milestone" is ``showcase``.
+         * @enum {string}
+         */
+        PostType: "discussion" | "question" | "showcase" | "announcement" | "poll" | "ama" | "looking_for" | "resource";
         /** PracticeDimensionScore */
         PracticeDimensionScore: {
             /** Key */
@@ -23183,6 +24508,11 @@ export interface components {
             created_at: string;
         };
         /**
+         * ReactionKind
+         * @enum {string}
+         */
+        ReactionKind: "helpful" | "bookmark";
+        /**
          * ReadinessBoard
          * @description The whole /startup/readiness page in one read.
          */
@@ -23329,11 +24659,12 @@ export interface components {
          * ReportCategory
          * @enum {string}
          */
-        ReportCategory: "spam" | "scam" | "impersonation" | "harassment" | "inappropriate" | "misleading" | "discrimination" | "no_show" | "confidentiality_breach" | "privacy" | "other";
+        ReportCategory: "spam" | "scam" | "impersonation" | "harassment" | "inappropriate" | "misleading" | "discrimination" | "no_show" | "confidentiality_breach" | "privacy" | "unsolicited_fundraising" | "other";
         /**
          * ReportCreate
-         * @description File a report. Only ``user``, ``organization``, ``job`` and
-         *     ``review`` targets are accepted today (422 ``TARGET_NOT_SUPPORTED``).
+         * @description File a report. ``user``, ``organization``, ``job``, ``review`` and
+         *     (Step 10g) community ``post`` and ``comment`` targets are accepted; any
+         *     other type is 422 ``TARGET_NOT_SUPPORTED``.
          */
         ReportCreate: {
             target_type: components["schemas"]["ModerationTarget"];
@@ -24087,6 +25418,11 @@ export interface components {
          * @enum {string}
          */
         ScanStatus: "pending" | "clean" | "infected" | "failed";
+        /**
+         * ScanVerdict
+         * @enum {string}
+         */
+        ScanVerdict: "allow" | "flag" | "block";
         /** ScopedReadinessBoard */
         ScopedReadinessBoard: {
             /**
@@ -24836,6 +26172,11 @@ export interface components {
              */
             period_end: string;
         };
+        /**
+         * SpaceRole
+         * @enum {string}
+         */
+        SpaceRole: "member" | "moderator" | "host";
         /**
          * StaffTicketMessage
          * @description A reply to the requester, or an internal note (``internal: true``)
@@ -34996,6 +36337,49 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    my_reports_api_v1_reports_mine_get: {
+        parameters: {
+            query?: {
+                target_type?: components["schemas"]["ModerationTarget"] | null;
+                target_id?: string | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyReportPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
             };
         };
     };
@@ -64059,6 +65443,2134 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
                 };
+            };
+        };
+    };
+    list_spaces_api_v1_community_spaces_get: {
+        parameters: {
+            query?: {
+                joined?: boolean | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunitySpacePage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_space_api_v1_community_spaces__slug__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunitySpaceDetail"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    join_space_api_v1_community_spaces__slug__membership_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityMembershipRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Space archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    leave_space_api_v1_community_spaces__slug__membership_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityMembershipRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Staff cannot leave */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_members_api_v1_community_spaces__slug__members_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunitySpaceMemberPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    my_card_api_v1_community_me_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityMeRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_posts_api_v1_community_posts_get: {
+        parameters: {
+            query?: {
+                tab?: components["schemas"]["CommunityFeedTab"];
+                space?: string | null;
+                tag?: string | null;
+                post_type?: components["schemas"]["PostType"] | null;
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityFeedPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_post_api_v1_community_posts_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityPostCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Archived space or duplicate */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    trending_tags_api_v1_community_tags_trending_get: {
+        parameters: {
+            query?: {
+                space?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityTrendingTags"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such space */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    scan_text_api_v1_community_scan_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityScanRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityScanResult"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    get_post_api_v1_community_posts__post_id__get: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    delete_post_api_v1_community_posts__post_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_post_api_v1_community_posts__post_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityPostUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Locked, archived or too late */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    pin_post_api_v1_community_posts__post_id__pin_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description PIN_LIMIT or SPACE_ARCHIVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unpin_post_api_v1_community_posts__post_id__pin_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    lock_post_api_v1_community_posts__post_id__lock_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unlock_post_api_v1_community_posts__post_id__lock_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_posts_api_v1_community_me_posts_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_comments_api_v1_community_posts__post_id__comments_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityCommentPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_comment_api_v1_community_posts__post_id__comments_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityCommentCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityCommentRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Locked or archived */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    delete_comment_api_v1_community_comments__comment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such comment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_comment_api_v1_community_comments__comment_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityCommentUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityCommentRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such comment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Locked, archived or too late */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_replies_api_v1_community_comments__comment_id__replies_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityReplyPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such comment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    accept_answer_api_v1_community_posts__post_id__accepted_answer_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityAcceptedAnswerSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description See the error code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    clear_answer_api_v1_community_posts__post_id__accepted_answer_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    vote_in_poll_api_v1_community_posts__post_id__poll_vote_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityPollVoteCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPollRead"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description See the error code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    react_post_api_v1_community_posts__post_id__reactions__kind__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+                kind: components["schemas"]["ReactionKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityReactionState"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description See the error code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unreact_post_api_v1_community_posts__post_id__reactions__kind__delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+                kind: components["schemas"]["ReactionKind"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityReactionState"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    react_comment_api_v1_community_comments__comment_id__reactions_helpful_put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityReactionState"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such comment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description See the error code */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    unreact_comment_api_v1_community_comments__comment_id__reactions_helpful_delete: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                comment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityReactionState"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Email not verified, or not allowed (see the error code) */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such comment */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    my_bookmarks_api_v1_community_me_bookmarks_get: {
+        parameters: {
+            query?: {
+                cursor?: string | null;
+                limit?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityPostPage"];
+                };
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    record_view_api_v1_community_posts__post_id__views_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                post_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not signed in */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description No such post */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    list_spaces_api_v1_admin_community_spaces_get: {
+        parameters: {
+            query?: {
+                archived?: boolean | null;
+                q?: string | null;
+                limit?: number;
+                offset?: number;
+            };
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityAdminSpacePage"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    create_space_api_v1_admin_community_spaces_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityAdminSpaceCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityAdminSpaceRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Slug taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    update_space_api_v1_admin_community_spaces__space_id__patch: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                space_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityAdminSpaceUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityAdminSpaceRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Space not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Slug taken */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    set_member_role_api_v1_admin_community_spaces__space_id__members__user_id__put: {
+        parameters: {
+            query?: never;
+            header?: {
+                authorization?: string | null;
+            };
+            path: {
+                space_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommunityAdminSpaceRoleSet"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CommunityAdminSpaceMemberRead"];
+                };
+            };
+            /** @description Not an admin token, or the admin session has ended */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Permission level too low, or IP not allowed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Space not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Rate limited */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
