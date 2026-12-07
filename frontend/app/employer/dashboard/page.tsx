@@ -264,8 +264,12 @@ function EmployerDashboardContent() {
               </Link>
             )}
             {canWrite && (
-              <Link href={href('/employer/jobs/new')} className="fm-btn fm-btn--primary" style={{ color: '#fff' }}>
-                <Icon name="add" size={16} />
+              <Link
+                href={href('/employer/jobs/new')}
+                className="fm-btn fm-btn--primary"
+                style={{ backgroundColor: 'var(--fm-green)', color: '#fff' }}
+              >
+                <Icon name="hiring" size={16} />
                 Create Job Post
               </Link>
             )}
@@ -324,13 +328,21 @@ function EmployerDashboardContent() {
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
                   {topAttention ? (
-                    <Link href={href(`/employer/jobs/${topAttention.job_id}`)} className="fm-btn fm-btn--light">
-                      <Icon name="next" size={16} />
+                    <Link
+                      href={href(`/employer/jobs/${topAttention.job_id}`)}
+                      className="fm-btn fm-btn--light"
+                      style={{ color: 'var(--fm-green-deep)' }}
+                    >
+                      <Icon name="hiring" size={16} />
                       Review {topAttention.title}
                     </Link>
                   ) : canWrite ? (
-                    <Link href={href('/employer/jobs/new')} className="fm-btn fm-btn--light">
-                      <Icon name="add" size={16} />
+                    <Link
+                      href={href('/employer/jobs/new')}
+                      className="fm-btn fm-btn--light"
+                      style={{ color: 'var(--fm-green-deep)' }}
+                    >
+                      <Icon name="hiring" size={16} />
                       Create Job Post
                     </Link>
                   ) : null}

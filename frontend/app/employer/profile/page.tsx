@@ -401,7 +401,11 @@ function EmployerProfileContent() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
-                  <Link href="/employer/jobs/new" className="fm-btn fm-btn--light">
+                  <Link
+                    href="/employer/jobs/new"
+                    className="fm-btn fm-btn--light"
+                    style={{ color: 'var(--fm-green-deep)' }}
+                  >
                     <Icon name="hiring" size={16} />
                     Post a New Job
                   </Link>
