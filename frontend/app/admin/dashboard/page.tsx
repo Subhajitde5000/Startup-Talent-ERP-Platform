@@ -13,6 +13,7 @@ import React, { Suspense, useCallback, useEffect, useMemo, useState } from 'reac
 import Link from 'next/link';
 import {
   AppShell,
+  Avatar,
   Badge,
   Banner,
   Button,
@@ -196,6 +197,7 @@ function DashboardView() {
   const [reload, setReload] = useState(0);
   const [manualSync, setManualSync] = useState(false);
   const [alertFilter, setAlertFilter] = useState('all');
+  const [auditFilter, setAuditFilter] = useState('all');
   const [selectedAlert, setSelectedAlert] = useState<AdminNotification | null>(null);
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [nextIndex, setNextIndex] = useState(0);
@@ -272,6 +274,35 @@ function DashboardView() {
         return true;
       }),
     [alerts, alertFilter],
+  );
+
+  const activityItems = useMemo(() => activity?.items ?? [], [activity]);
+  const auditAdminCount = useMemo(
+    () => activityItems.filter((a) => a.actor_role !== 'system').length,
+    [activityItems],
+  );
+  const auditSystemCount = useMemo(
+    () => activityItems.filter((a) => a.actor_role === 'system').length,
+    [activityItems],
+  );
+  const auditIssueCount = useMemo(
+    () => activityItems.filter((a) => a.outcome !== 'success').length,
+    [activityItems],
+  );
+  const filteredActivity = useMemo(
+    () =>
+      activityItems.filter((a) => {
+        if (auditFilter === 'admin') return a.actor_role !== 'system';
+        if (auditFilter === 'system') return a.actor_role === 'system';
+        if (auditFilter === 'issues') return a.outcome !== 'success';
+        return true;
+      }),
+    [activityItems, auditFilter],
+  );
+
+  const maxQueueCount = useMemo(
+    () => Math.max(1, ...queues.map((q) => q.count || 0)),
+    [queues],
   );
 
   const handleOpenAlertDrawer = (alertItem: AdminNotification) => {
@@ -529,20 +560,46 @@ function DashboardView() {
                     />
                   ) : (
                     <div className="fm-list">
-                      {data.services.map((svc) => (
-                        <div key={svc.id} className="fm-list__row" style={{ padding: '10px 0' }}>
-                          <div className="fm-list__left">
-                            <span style={{ fontWeight: 600 }}>{svc.name}</span>
-                            <span style={{ fontSize: 12, color: 'var(--fm-muted)' }}>
-                              {pct(svc.slo_attainment)} SLO · p95:{' '}
-                              {svc.p95_ms === null ? '—' : `${fmtCount(svc.p95_ms)}ms`}
-                            </span>
+                      {data.services.map((svc) => {
+                        const sloNum = svc.slo_attainment === null ? 0 : Math.min(100, Math.max(0, Number(svc.slo_attainment) || 0));
+                        const isHealthy = svc.status === 'operational';
+                        return (
+                          <div key={svc.id} className="fm-list__row" style={{ padding: '10px 0', flexDirection: 'column', alignItems: 'stretch', gap: 6 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                              <div className="fm-list__left">
+                                <span style={{ fontWeight: 600 }}>{svc.name}</span>
+                                <span style={{ fontSize: 12, color: 'var(--fm-muted)' }}>
+                                  {pct(svc.slo_attainment)} SLO · p95:{' '}
+                                  {svc.p95_ms === null ? '—' : `${fmtCount(svc.p95_ms)}ms`}
+                                </span>
+                              </div>
+                              <Badge variant={isHealthy ? 'soft' : 'warn'}>
+                                {label(svc.status)}
+                              </Badge>
+                            </div>
+                            <div
+                              aria-hidden="true"
+                              style={{
+                                height: 6,
+                                borderRadius: 'var(--fm-r-pill)',
+                                background: 'var(--fm-track)',
+                                overflow: 'hidden',
+                              }}
+                            >
+                              <div
+                                style={{
+                                  height: '100%',
+                                  width: '100%',
+                                  borderRadius: 'var(--fm-r-pill)',
+                                  background: isHealthy ? 'var(--fm-green)' : 'var(--fm-amber-ink)',
+                                  transform: `scaleX(${sloNum / 100})`,
+                                  transformOrigin: 'left',
+                                }}
+                              />
+                            </div>
                           </div>
-                          <Badge variant={svc.status === 'operational' ? 'soft' : 'warn'}>
-                            {label(svc.status)}
-                          </Badge>
-                        </div>
-                      ))}
+                        );
+                      })}
                     </div>
                   )}
                 </div>
@@ -593,6 +650,93 @@ function DashboardView() {
                 hint={`${fmtCount(data.kpis.open_tasks_near_sla)} near SLA`}
               />
             </div>
+
+            {/* Row 2B: Queue Load & SLA Risk Graph */}
+            {queues.length > 0 && (
+              <Card>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+                  <div>
+                    <h2 className="fm-section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                      <Icon name="analytics" size={18} />
+                      <span>Queue load &amp; SLA distribution</span>
+                    </h2>
+                    <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--fm-muted)' }}>
+                      Open volume across queues segmented by SLA status
+                    </p>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 14, fontSize: 12, color: 'var(--fm-muted)', flexWrap: 'wrap' }}>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--fm-green)' }} />
+                      On track
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--fm-gold)' }} />
+                      Near SLA
+                    </span>
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                      <span aria-hidden="true" style={{ width: 10, height: 10, borderRadius: 3, background: 'var(--fm-amber-ink)' }} />
+                      Past SLA
+                    </span>
+                  </div>
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                  {queues.map((q) => {
+                    const total = q.count || 0;
+                    const breached = Math.min(total, q.breached || 0);
+                    const atRisk = Math.min(Math.max(0, total - breached), q.at_risk || 0);
+                    const onTrack = Math.max(0, total - breached - atRisk);
+                    const scaleTotal = total / maxQueueCount;
+                    return (
+                      <div key={q.key} style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                        <Link
+                          href={q.link}
+                          style={{ flex: '0 0 185px', fontSize: 13, fontWeight: 600, color: 'var(--fm-ink)' }}
+                        >
+                          {q.label}
+                        </Link>
+                        <div
+                          aria-label={`${q.label}: ${fmtCount(total)} open (${fmtCount(breached)} past SLA, ${fmtCount(atRisk)} near SLA)`}
+                          style={{
+                            flex: '1 1 200px',
+                            height: 12,
+                            borderRadius: 'var(--fm-r-pill)',
+                            background: 'var(--fm-track)',
+                            overflow: 'hidden',
+                            display: 'flex',
+                          }}
+                        >
+                          {total > 0 && (
+                            <div
+                              style={{
+                                display: 'flex',
+                                width: '100%',
+                                height: '100%',
+                                transform: `scaleX(${scaleTotal})`,
+                                transformOrigin: 'left',
+                              }}
+                            >
+                              {onTrack > 0 && (
+                                <div style={{ flex: onTrack, background: 'var(--fm-green)' }} />
+                              )}
+                              {atRisk > 0 && (
+                                <div style={{ flex: atRisk, background: 'var(--fm-gold)' }} />
+                              )}
+                              {breached > 0 && (
+                                <div style={{ flex: breached, background: 'var(--fm-amber-ink)' }} />
+                              )}
+                            </div>
+                          )}
+                        </div>
+                        <span style={{ flex: '0 0 56px', textAlign: 'right', fontSize: 13, fontWeight: 700 }}>
+                          {fmtCount(total)}
+                        </span>
+                      </div>
+                    );
+                  })}
+                </div>
+              </Card>
+            )}
 
             {/* Row 3: Operational Action Queues */}
             <Card>
@@ -858,24 +1002,45 @@ function DashboardView() {
 
             {/* Row 5: Real-Time Administrative Audit Stream */}
             <Card>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 12 }}>
-                <h2 className="fm-section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
-                  <Icon name="runway" size={18} />
-                  <span>
-                    {activity?.scope === 'platform'
-                      ? 'Real-time platform audit stream'
-                      : 'Your recent admin actions'}
-                  </span>
-                </h2>
-                {canOpenAudit && (
-                  <Link href="/admin/audit" className="fm-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
-                    <span>Immutable audit log</span>
-                    <Icon name="next" size={14} />
-                  </Link>
-                )}
+              <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap', marginBottom: 14 }}>
+                <div>
+                  <h2 className="fm-section-title" style={{ margin: 0, display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+                    <Icon name="runway" size={18} />
+                    <span>
+                      {activity?.scope === 'platform'
+                        ? 'Real-time platform audit stream'
+                        : 'Your recent admin actions'}
+                    </span>
+                  </h2>
+                  <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--fm-muted)' }}>
+                    Chronological trail of operator and system actions
+                  </p>
+                </div>
+
+                <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+                  {activityItems.length > 0 && (
+                    <FilterChips
+                      ariaLabel="Filter audit stream"
+                      value={auditFilter}
+                      onChange={setAuditFilter}
+                      options={[
+                        { value: 'all', label: 'All', count: activityItems.length },
+                        { value: 'admin', label: 'Admin', count: auditAdminCount },
+                        { value: 'system', label: 'System', count: auditSystemCount },
+                        { value: 'issues', label: 'Issues', count: auditIssueCount },
+                      ]}
+                    />
+                  )}
+                  {canOpenAudit && (
+                    <Link href="/admin/audit" className="fm-link" style={{ display: 'inline-flex', alignItems: 'center', gap: 4, fontSize: 13 }}>
+                      <span>Immutable audit log</span>
+                      <Icon name="next" size={14} />
+                    </Link>
+                  )}
+                </div>
               </div>
 
-              {!activity || activity.items.length === 0 ? (
+              {!activity || activityItems.length === 0 ? (
                 <EmptyState
                   icon="activity"
                   title="No actions recorded yet"
@@ -887,52 +1052,91 @@ function DashboardView() {
                   actionLabel={canOpenAudit ? 'Open audit log' : 'View queues'}
                   actionHref={canOpenAudit ? '/admin/audit' : '/admin/verifications'}
                 />
+              ) : filteredActivity.length === 0 ? (
+                <EmptyState
+                  icon="filter"
+                  title="No matching audit events"
+                  description="No events in the current stream match this filter."
+                  actionLabel="Show all events"
+                  onAction={() => setAuditFilter('all')}
+                />
               ) : (
                 <div className="fm-list">
-                  {activity.items.map((act) => (
-                    <div key={act.id} className="fm-list__row" style={{ padding: '10px 0' }}>
-                      <div className="fm-list__left" style={{ minWidth: 0, flex: 1 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-                          <span style={{ fontSize: 12, color: 'var(--fm-muted)' }}>#{act.id}</span>
-                          <span style={{ fontWeight: 700 }}>
-                            {act.actor_name || actorRoleLabel(act.actor_role)}
-                          </span>
-                          <Badge variant="soft">{actorRoleLabel(act.actor_role)}</Badge>
-                          {act.outcome !== 'success' && (
-                            <Badge variant="warn">{label(act.outcome)}</Badge>
-                          )}
-                        </div>
-                        <div style={{ fontSize: 13, marginTop: 2 }}>
-                          {actionText(act.action)}
-                          {act.target_type && (
-                            <>
-                              {' — '}
-                              <strong>
-                                {label(act.target_type)} {act.target_id ? shortId(act.target_id) : ''}
-                              </strong>
-                            </>
-                          )}
-                        </div>
-                        <span
-                          style={{ fontSize: 12, color: 'var(--fm-muted)' }}
-                          title={fmtDateTime(act.created_at)}
-                        >
-                          {ago(act.created_at, now)}
-                        </span>
-                      </div>
+                  {filteredActivity.map((act) => {
+                    const actorLabel = act.actor_name || actorRoleLabel(act.actor_role);
+                    const isSuccess = act.outcome === 'success';
+                    return (
+                      <div key={act.id} className="fm-list__row" style={{ padding: '12px 0', alignItems: 'flex-start', gap: 12 }}>
+                        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0, flex: 1 }}>
+                          <div style={{ position: 'relative', flexShrink: 0, marginTop: 2 }}>
+                            <Avatar name={actorLabel} size={34} />
+                            <span
+                              aria-hidden="true"
+                              style={{
+                                position: 'absolute',
+                                right: -1,
+                                bottom: -1,
+                                width: 10,
+                                height: 10,
+                                borderRadius: '50%',
+                                background: isSuccess ? 'var(--fm-green)' : 'var(--fm-amber-ink)',
+                                border: '2px solid var(--fm-surface)',
+                              }}
+                            />
+                          </div>
 
-                      {canOpenAudit && (
-                        <Link
-                          href={act.target_id ? `/admin/audit?target=${act.target_id}` : '/admin/audit'}
-                          className="fm-btn fm-btn--ghost fm-btn--icon"
-                          aria-label={`View audit record ${act.id}`}
-                          title="View audit record"
-                        >
-                          <Icon name="openElsewhere" size={15} />
-                        </Link>
-                      )}
-                    </div>
-                  ))}
+                          <div style={{ minWidth: 0, flex: 1 }}>
+                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                              <span style={{ fontWeight: 700, fontSize: 14 }}>{actorLabel}</span>
+                              <Badge variant="soft">{actorRoleLabel(act.actor_role)}</Badge>
+                              {!isSuccess && (
+                                <Badge variant="warn">{label(act.outcome)}</Badge>
+                              )}
+                              <span style={{ fontSize: 12, color: 'var(--fm-muted)' }}>#{act.id}</span>
+                            </div>
+
+                            <div style={{ fontSize: 13, marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <span>{actionText(act.action)}</span>
+                              {act.target_type && (
+                                <span
+                                  style={{
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    padding: '2px 8px',
+                                    borderRadius: 'var(--fm-r-pill)',
+                                    background: 'var(--fm-track)',
+                                    fontSize: 12,
+                                    fontWeight: 600,
+                                  }}
+                                >
+                                  {label(act.target_type)} {act.target_id ? shortId(act.target_id) : ''}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                          <span
+                            style={{ fontSize: 12, color: 'var(--fm-muted)', whiteSpace: 'nowrap' }}
+                            title={fmtDateTime(act.created_at)}
+                          >
+                            {ago(act.created_at, now)}
+                          </span>
+                          {canOpenAudit && (
+                            <Link
+                              href={act.target_id ? `/admin/audit?target=${act.target_id}` : '/admin/audit'}
+                              className="fm-btn fm-btn--ghost fm-btn--icon"
+                              aria-label={`View audit record ${act.id}`}
+                              title="View audit record"
+                            >
+                              <Icon name="openElsewhere" size={15} />
+                            </Link>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </Card>
