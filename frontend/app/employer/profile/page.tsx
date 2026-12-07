@@ -147,7 +147,7 @@ function CreateOrgInline({
 
 function EmployerProfileContent() {
   const { toast } = useToast();
-  const { user } = useAuth() as { user: AuthUser | null };
+  const { user, logout } = useAuth() as { user: AuthUser | null; logout: () => void };
   const [activeTab, setActiveTab] = useState('company');
   const [orgId, setOrgId] = useState<string | null>(null);
   const [orgStatus, setOrgStatus] = useState<'loading' | 'ready' | 'none' | 'error'>('loading');
@@ -307,26 +307,32 @@ function EmployerProfileContent() {
         title="Company & Recruiter Profile"
         subtitle="Manage your organization identity, hiring overview, and public recruiter details."
         actions={
-          orgStatus === 'ready' ? (
-            <>
-              <Button
-                variant="ghost"
-                onClick={() => {
-                  if (navigator.clipboard) {
-                    navigator.clipboard.writeText(window.location.href);
-                    toast({ title: 'Employer profile link copied to clipboard.' });
-                  }
-                }}
-              >
-                <Icon name="integrations" size={16} />
-                Share Profile
-              </Button>
-              <Link href="/employer/profile/edit" className="fm-btn fm-btn--primary" style={{ color: '#fff' }}>
-                <Icon name="edit" size={16} />
-                Edit Profile
-              </Link>
-            </>
-          ) : undefined
+          <>
+            {orgStatus === 'ready' && (
+              <>
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    if (navigator.clipboard) {
+                      navigator.clipboard.writeText(window.location.href);
+                      toast({ title: 'Employer profile link copied to clipboard.' });
+                    }
+                  }}
+                >
+                  <Icon name="integrations" size={16} />
+                  Share Profile
+                </Button>
+                <Link href="/employer/profile/edit" className="fm-btn fm-btn--primary" style={{ color: '#fff' }}>
+                  <Icon name="edit" size={16} />
+                  Edit Profile
+                </Link>
+              </>
+            )}
+            <Button variant="ghost" onClick={logout} style={{ color: '#B42318' }}>
+              <Icon name="logout" size={16} />
+              <span>Sign out</span>
+            </Button>
+          </>
         }
       />
 
