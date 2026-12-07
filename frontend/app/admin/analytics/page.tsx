@@ -543,9 +543,41 @@ function AnalyticsView({ initialTab = 'overview' }: { initialTab?: string }) {
                       <span>Role-wise funnel progression</span>
                     </h2>
                     <p style={{ margin: '2px 0 0', fontSize: 13, color: 'var(--fm-muted)' }}>
-                      Accounts created in {rangeLabel.toLowerCase()}; first key action counts at any time since.
+                      Accounts created in {rangeLabel.toLowerCase()}; percentages show conversion from registration.
                     </p>
                   </div>
+                </div>
+
+                {/* Per-Role End-to-End Conversion Summary */}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
+                  {FUNNEL_ROLES.map((r) => {
+                    const row = funnelByRole[r.key];
+                    const reg = row?.registered ?? 0;
+                    const act = row?.first_key_action ?? 0;
+                    const convPct = reg > 0 ? Math.round((act * 100) / reg) : null;
+                    return (
+                      <div
+                        key={r.key}
+                        style={{
+                          flex: '1 1 145px',
+                          minWidth: 0,
+                          padding: '10px 12px',
+                          borderRadius: 'var(--fm-r-sm)',
+                          border: '1px solid var(--fm-border)',
+                          background: 'var(--fm-bg)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
+                        }}
+                      >
+                        <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fm-muted)' }}>{r.label}</span>
+                        <Badge variant={convPct !== null && convPct >= 50 ? 'soft' : 'warn'}>
+                          {convPct === null ? '—' : `${convPct}%`}
+                        </Badge>
+                      </div>
+                    );
+                  })}
                 </div>
 
                 {/* Desktop Table (10px row padding, 1px dividers, no zebra stripes) */}
@@ -569,17 +601,51 @@ function AnalyticsView({ initialTab = 'overview' }: { initialTab?: string }) {
                     <tbody>
                       {FUNNEL_STAGES.map((stg) => (
                         <tr key={stg.key} style={{ borderBottom: '1px solid var(--fm-track)' }}>
-                          <td style={{ padding: '10px 12px', fontWeight: 700, whiteSpace: 'nowrap' }}>
+                          <td style={{ padding: '12px', fontWeight: 700, whiteSpace: 'nowrap' }}>
                             {stg.stage}
                           </td>
-                          {FUNNEL_ROLES.map((r) => (
-                            <td
-                              key={r.key}
-                              style={{ padding: '10px 12px', fontWeight: 500, whiteSpace: 'nowrap' }}
-                            >
-                              {fmtCount(funnelByRole[r.key]?.[stg.key] ?? 0)}
-                            </td>
-                          ))}
+                          {FUNNEL_ROLES.map((r) => {
+                            const row = funnelByRole[r.key];
+                            const val = row?.[stg.key] ?? 0;
+                            const reg = row?.registered ?? 0;
+                            const ratio = reg > 0 ? Math.min(1, Math.max(0, val / reg)) : 0;
+                            const stagePct = reg > 0 ? Math.round(ratio * 100) : null;
+                            return (
+                              <td
+                                key={r.key}
+                                style={{ padding: '10px 12px', fontWeight: 500, whiteSpace: 'nowrap', minWidth: 120 }}
+                              >
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                                  <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: 8 }}>
+                                    <span style={{ fontWeight: 700 }}>{fmtCount(val)}</span>
+                                    <span style={{ fontSize: 11, color: 'var(--fm-muted)' }}>
+                                      {stagePct === null ? '—' : `${stagePct}%`}
+                                    </span>
+                                  </div>
+                                  <div
+                                    aria-hidden="true"
+                                    style={{
+                                      height: 6,
+                                      borderRadius: 'var(--fm-r-pill)',
+                                      background: 'var(--fm-track)',
+                                      overflow: 'hidden',
+                                    }}
+                                  >
+                                    <div
+                                      style={{
+                                        height: '100%',
+                                        width: '100%',
+                                        borderRadius: 'var(--fm-r-pill)',
+                                        background: stg.key === 'first_key_action' ? 'var(--fm-gold)' : 'var(--fm-green)',
+                                        transform: `scaleX(${ratio})`,
+                                        transformOrigin: 'left',
+                                      }}
+                                    />
+                                  </div>
+                                </div>
+                              </td>
+                            );
+                          })}
                         </tr>
                       ))}
                     </tbody>
@@ -590,14 +656,48 @@ function AnalyticsView({ initialTab = 'overview' }: { initialTab?: string }) {
                 <div className="md:hidden" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
                   {FUNNEL_STAGES.map((stg) => (
                     <Card key={stg.key} style={{ padding: 14 }}>
-                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 8 }}>{stg.stage}</div>
+                      <div style={{ fontWeight: 700, fontSize: 14, marginBottom: 10 }}>{stg.stage}</div>
                       <div className="fm-list">
-                        {FUNNEL_ROLES.map((r) => (
-                          <div key={r.key} className="fm-list__row" style={{ padding: '6px 0' }}>
-                            <span style={{ color: 'var(--fm-muted)', fontSize: 13 }}>{r.label}</span>
-                            <strong>{fmtCount(funnelByRole[r.key]?.[stg.key] ?? 0)}</strong>
-                          </div>
-                        ))}
+                        {FUNNEL_ROLES.map((r) => {
+                          const row = funnelByRole[r.key];
+                          const val = row?.[stg.key] ?? 0;
+                          const reg = row?.registered ?? 0;
+                          const ratio = reg > 0 ? Math.min(1, Math.max(0, val / reg)) : 0;
+                          const stagePct = reg > 0 ? Math.round(ratio * 100) : null;
+                          return (
+                            <div key={r.key} className="fm-list__row" style={{ padding: '8px 0', flexDirection: 'column', alignItems: 'stretch', gap: 5 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                                <span style={{ color: 'var(--fm-muted)', fontSize: 13 }}>{r.label}</span>
+                                <span style={{ fontSize: 13 }}>
+                                  <strong>{fmtCount(val)}</strong>{' '}
+                                  <span style={{ fontSize: 11, color: 'var(--fm-muted)' }}>
+                                    ({stagePct === null ? '—' : `${stagePct}%`})
+                                  </span>
+                                </span>
+                              </div>
+                              <div
+                                aria-hidden="true"
+                                style={{
+                                  height: 5,
+                                  borderRadius: 'var(--fm-r-pill)',
+                                  background: 'var(--fm-track)',
+                                  overflow: 'hidden',
+                                }}
+                              >
+                                <div
+                                  style={{
+                                    height: '100%',
+                                    width: '100%',
+                                    borderRadius: 'var(--fm-r-pill)',
+                                    background: stg.key === 'first_key_action' ? 'var(--fm-gold)' : 'var(--fm-green)',
+                                    transform: `scaleX(${ratio})`,
+                                    transformOrigin: 'left',
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
                       </div>
                     </Card>
                   ))}
