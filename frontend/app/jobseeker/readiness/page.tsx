@@ -143,8 +143,12 @@ function ReadinessContent() {
                 </div>
 
                 <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 10 }}>
-                  <Link href="/jobseeker/practice/new" className="fm-btn fm-btn--light">
-                    <Icon name="practice" size={16} />
+                  <Link
+                    href="/jobseeker/practice/new"
+                    className="fm-btn fm-btn--light"
+                    style={{ color: 'var(--fm-green-deep)' }}
+                  >
+                    <Icon name="readiness" size={16} />
                     Practice to Boost Score
                   </Link>
                   <Link

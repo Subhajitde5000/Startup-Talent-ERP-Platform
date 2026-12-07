@@ -45,7 +45,7 @@ interface ProfileState {
 }
 
 function JobSeekerProfileContent() {
-  const { user } = useAuth() as { user: UserMeRead | null };
+  const { user, logout } = useAuth() as { user: UserMeRead | null; logout: () => void };
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState('skills');
   const [loadStatus, setLoadStatus] = useState<'loading' | 'ready' | 'error'>('loading');
@@ -183,6 +183,10 @@ function JobSeekerProfileContent() {
                   <Icon name="edit" size={16} />
                   Edit Profile
                 </Link>
+                <Button variant="ghost" onClick={logout} style={{ color: '#B42318' }}>
+                  <Icon name="logout" size={16} />
+                  <span>Sign out</span>
+                </Button>
               </>
             }
           />
