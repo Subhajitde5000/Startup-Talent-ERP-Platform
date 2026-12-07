@@ -440,6 +440,29 @@ class Settings(BaseSettings):
     GEMINI_TTS_MODEL: str = "gemini-2.5-flash-preview-tts"
     GEMINI_TTS_VOICE: str = "Kore"
 
+    # Step 10a-10d: community abuse limits (BUILD_PLAN item 8). Writes are
+    # per user per minute PLUS per user per UTC day; the day budgets are
+    # halved for accounts younger than COMMUNITY_NEW_ACCOUNT_DAYS.
+    COMMUNITY_SPACE_WRITE_LIMIT: int = Field(default=30, ge=1)
+    COMMUNITY_POST_LIMIT: int = Field(default=5, ge=1)
+    COMMUNITY_POST_DAY_LIMIT: int = Field(default=30, ge=2)
+    COMMUNITY_COMMENT_LIMIT: int = Field(default=10, ge=1)
+    COMMUNITY_COMMENT_DAY_LIMIT: int = Field(default=200, ge=2)
+    COMMUNITY_REACTION_LIMIT: int = Field(default=30, ge=1)
+    COMMUNITY_VIEW_LIMIT: int = Field(default=60, ge=1)
+    COMMUNITY_WRITE_WINDOW_SECONDS: int = Field(default=60, ge=1)
+    COMMUNITY_NEW_ACCOUNT_DAYS: int = Field(default=7, ge=0)
+    # Authors may edit their own posts and comments this long (plan D5).
+    COMMUNITY_EDIT_WINDOW_MINUTES: int = Field(default=30, ge=1)
+    # Same author + same normalized title inside this window = duplicate.
+    COMMUNITY_DUPLICATE_WINDOW_SECONDS: int = Field(default=600, ge=1)
+    # A repeat view of the same post inside this window is not logged.
+    COMMUNITY_VIEW_DEDUP_MINUTES: int = Field(default=30, ge=1)
+    # Step 10g/10h: compose-preview scans and moderator actions per
+    # COMMUNITY_WRITE_WINDOW_SECONDS.
+    COMMUNITY_SCAN_LIMIT: int = Field(default=20, ge=1)
+    COMMUNITY_MODERATION_LIMIT: int = Field(default=30, ge=1)
+
     # CORS: explicit allow-list only, never "*" with credentials.
     CORS_ORIGINS: list[str] = Field(default=["http://localhost:3000", "http://127.0.0.1:3000"])
 

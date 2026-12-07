@@ -6,6 +6,16 @@ from app.models.appeal import Dispute, ModerationAppeal
 from app.models.application_note import ApplicationNote
 from app.models.audit import AuditEvent, AuditExportRequest, AuditIntegrityCheck
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
+from app.models.community import (
+    CommunityComment,
+    CommunityPollOption,
+    CommunityPollVote,
+    CommunityPost,
+    CommunityPostView,
+    CommunityReaction,
+    CommunitySpace,
+    CommunitySpaceMember,
+)
 from app.models.compliance import ComplianceVendor, DataProcessingRecord, DpiaAssessment
 from app.models.compliance_ops import (
     ComplianceCalendarItem,
@@ -35,7 +45,7 @@ from app.models.job import Job, JobBenefit, JobSkill
 from app.models.job_alert import AlertFrequency, JobAlert
 from app.models.job_application import ApplicationStageEvent, JobApplication
 from app.models.matching import FairnessMetric, MatchingRule
-from app.models.moderation import ModerationCase, UserReport
+from app.models.moderation import ModerationCase, ModerationScan, UserReport
 from app.models.offer import JobOffer, JobOfferStatus, OfferDeclineReason
 from app.models.opportunities import Opportunity
 from app.models.platform_config import AdminPreferences, FeatureFlag, PlatformLimit
@@ -96,6 +106,7 @@ __all__ = [
     "ContentItem",
     "ContentVersion",
     "ModerationCase",
+    "ModerationScan",
     "UserReport",
     "AdminMember",
     "AuditEvent",
@@ -156,4 +167,12 @@ __all__ = [
     "PracticeTranscriptTurn",
     "Verification",
     "VerificationCheck",
+    "CommunitySpace",
+    "CommunitySpaceMember",
+    "CommunityPost",
+    "CommunityComment",
+    "CommunityPollOption",
+    "CommunityPollVote",
+    "CommunityReaction",
+    "CommunityPostView",
 ]

@@ -7,86 +7,30 @@ import {
   Sparkles,
   ChevronRight,
 } from 'lucide-react';
-import { UPCOMING_AMAS, generateGoogleCalendarUrl } from '../community-data';
 
 export default function CommunityRightRail({
   activePersona,
   roleHelpQuestions,
   spaces,
-  rsvpedAmas,
-  onToggleRsvp,
   onToggleJoinSpace,
   onOpenThread,
 }) {
   return (
     <aside className="space-y-5">
-      {/* Scheduled AMAs Card */}
+      {/* Scheduled AMAs Card — real AMA sessions arrive with a later
+          update (Step 10i); until then the card shows an honest empty
+          state instead of demo events. */}
       <div className="rounded-xl border border-[#E5E1D8] bg-white p-4 shadow-sm">
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-xs font-bold uppercase tracking-wider text-[#0F1B2D] flex items-center gap-1.5">
             <Calendar size={14} className="text-[#B8955A]" />
             Scheduled AMAs
           </h3>
-          <span className="rounded bg-rose-50 px-1.5 py-0.5 text-[9px] font-bold text-rose-700">
-            Live
-          </span>
         </div>
-
-        <div className="space-y-3">
-          {UPCOMING_AMAS.map((ama) => {
-            const isRsvped = Boolean(rsvpedAmas[ama.id]);
-            return (
-              <div
-                key={ama.id}
-                className={`rounded-lg border p-3 text-xs space-y-1.5 transition ${
-                  isRsvped
-                    ? 'border-emerald-300 bg-emerald-50/30'
-                    : 'border-[#E5E1D8] bg-[#FAF8F4]'
-                }`}
-              >
-                <div className="flex items-start justify-between gap-1">
-                  <p className="font-serif font-bold text-[#0F1B2D] leading-snug">
-                    {ama.title}
-                  </p>
-                  {isRsvped && (
-                    <span className="shrink-0 rounded bg-emerald-100 px-1.5 py-0.5 text-[9px] font-bold text-emerald-800">
-                      Attending ✓
-                    </span>
-                  )}
-                </div>
-                <div className="text-[11px] text-[#5A6E85]">
-                  <p className="font-semibold text-[#0F1B2D]">{ama.hostName}</p>
-                  <p className="text-[#7B8CA3]">{ama.hostRole}</p>
-                </div>
-                <div className="flex flex-wrap items-center justify-between gap-1 border-t border-[#E5E1D8] pt-2 text-[10px]">
-                  <span className="text-[#5A6E85]">{ama.date}</span>
-                  <div className="flex items-center gap-1.5">
-                    {isRsvped && (
-                      <a
-                        href={generateGoogleCalendarUrl(ama)}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="text-[10px] font-semibold text-[#B8955A] hover:underline"
-                      >
-                        Add to GCal
-                      </a>
-                    )}
-                    <button
-                      onClick={() => onToggleRsvp(ama)}
-                      className={`rounded px-2 py-0.5 font-semibold transition ${
-                        isRsvped
-                          ? 'border border-emerald-400 bg-white text-emerald-800 hover:bg-emerald-100'
-                          : 'border border-[#0F1B2D] bg-white text-[#0F1B2D] hover:bg-[#0F1B2D] hover:text-white'
-                      }`}
-                    >
-                      {isRsvped ? 'Cancel' : 'RSVP'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
+        <p className="rounded-lg border border-dashed border-[#E5E1D8] bg-[#FAF8F4] p-3 text-[11px] leading-relaxed text-[#7B8CA3]">
+          No AMA sessions are scheduled yet. Live AMA scheduling and RSVPs
+          arrive with an upcoming update.
+        </p>
       </div>
 
       {/* Role-Aware Questions to Help With */}

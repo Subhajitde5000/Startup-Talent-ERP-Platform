@@ -32,6 +32,12 @@ export default function CommunityFeed({
   onRemovePost,
   onShowToast,
   flaggedCount,
+  loading = false,
+  error = null,
+  onRetry,
+  hasMore = false,
+  loadingMore = false,
+  onLoadMore,
 }) {
   const isAdmin = activePersona.roleKey === 'admin';
 
@@ -104,7 +110,11 @@ export default function CommunityFeed({
               ? [
                   {
                     id: 'reported',
-                    label: `Flagged Queue (${flaggedCount})`,
+                    // The count appears only once the queue has loaded.
+                    label:
+                      flaggedCount == null
+                        ? 'Flagged Queue'
+                        : `Flagged Queue (${flaggedCount})`,
                     isAdminTab: true,
                   },
                 ]
@@ -165,8 +175,24 @@ export default function CommunityFeed({
         </div>
       )}
 
-      {/* Post List */}
-      {posts.length === 0 ? (
+      {/* Loading / error states (the feed is a real API call now) */}
+      {loading ? (
+        <div className="rounded-xl border border-[#E5E1D8] bg-white p-12 text-center text-xs text-[#7B8CA3]">
+          Loading the feed…
+        </div>
+      ) : error ? (
+        <div className="rounded-xl border border-red-200 bg-red-50/60 p-8 text-center text-xs">
+          <p className="font-semibold text-red-800">{error}</p>
+          {onRetry && (
+            <button
+              onClick={onRetry}
+              className="mt-3 rounded-lg border border-red-300 bg-white px-4 py-1.5 font-semibold text-[#0F1B2D] hover:bg-red-50 transition"
+            >
+              Try again
+            </button>
+          )}
+        </div>
+      ) : posts.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[#E5E1D8] bg-white p-12 text-center">
           <MessageSquare size={32} className="mx-auto text-[#7B8CA3] mb-3" />
           <h4 className="font-bold text-[#0F1B2D]">
@@ -190,7 +216,7 @@ export default function CommunityFeed({
         <div className="space-y-4">
           {posts.map((post) => (
             <CommunityPostCard
-              key={post.id}
+              key={post.queueMeta ? post.queueMeta.reportId : post.id}
               post={post}
               activePersona={activePersona}
               onOpenThread={onOpenThread}
@@ -203,6 +229,18 @@ export default function CommunityFeed({
               onShowToast={onShowToast}
             />
           ))}
+
+          {hasMore && (
+            <div className="pt-1 text-center">
+              <button
+                onClick={onLoadMore}
+                disabled={loadingMore}
+                className="rounded-lg border border-[#E5E1D8] bg-white px-5 py-2 text-xs font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] hover:bg-[#FAF8F4] transition disabled:opacity-50"
+              >
+                {loadingMore ? 'Loading…' : 'Load more posts'}
+              </button>
+            </div>
+          )}
         </div>
       )}
     </section>

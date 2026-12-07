@@ -125,3 +125,16 @@ INVALID_STATE = "INVALID_STATE"
 NOTIFICATION_MISSING = "NOTIFICATION_MISSING"
 # Step 15l: a feature flag or platform limit key is already used.
 KEY_TAKEN = "KEY_TAKEN"
+# Step 10a-10d community refusals. 409: duplicate post, slug already used,
+# locked post; 403: the edit window has passed (the author may not edit any
+# more, deleting still works).
+DUPLICATE_POST = "DUPLICATE_POST"
+SLUG_TAKEN = "SLUG_TAKEN"
+POST_LOCKED = "POST_LOCKED"
+EDIT_WINDOW_EXPIRED = "EDIT_WINDOW_EXPIRED"
+# Step 10f polls: a vote after the close time / a second vote (votes are
+# final — plan D1).
+POLL_CLOSED = "POLL_CLOSED"
+ALREADY_VOTED = "ALREADY_VOTED"
+# Step 10g: the pre-publication scan refused the content (critical rule).
+CONTENT_BLOCKED = "CONTENT_BLOCKED"
