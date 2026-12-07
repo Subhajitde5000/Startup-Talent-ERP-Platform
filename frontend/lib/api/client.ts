@@ -3380,6 +3380,14 @@ export const api = {
         signal,
       }),
 
+    /** `GET /mentor/availability/slots` — my concrete bookable slots (regardless of handle/visibility). */
+    mySlots: (query: { from?: string; days?: number } = {}, signal?: AbortSignal) =>
+      apiRequest<BookableSlotsRead>("/mentor/availability/slots", {
+        method: "GET",
+        query,
+        signal,
+      }),
+
     /**
      * `PUT /mentor/availability` — atomic weekly replace. `slots: []` clears
      * the week; the overlap checks run before anything is deleted.

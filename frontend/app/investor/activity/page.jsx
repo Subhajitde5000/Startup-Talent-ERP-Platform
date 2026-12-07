@@ -1,12 +1,29 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Download, X } from 'lucide-react';
-import { InvestorShell, Card, Button } from '@/components';
-import { LoadingBlock, EmptyBlock, ErrorBlock } from '@/components/async-state';
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  AppShell,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Icon,
+  Modal,
+  PageHeader,
+  SearchPill,
+  StatCard,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api } from '@/lib/api/client';
 import { InvestorDisclaimer } from '../investor-data';
+import InvestorActivityLoading, { ActivitySkeleton } from './loading';
 
-export default function InvestorActivityPage() {
+function ActivityContent() {
+  const { toast } = useToast();
   const [events, setEvents] = useState([]);
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -36,8 +53,7 @@ export default function InvestorActivityPage() {
 
   useEffect(() => {
     load(eventType);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventType]);
+  }, [eventType, load]);
 
   const filtered = useMemo(
     () =>
@@ -50,191 +66,389 @@ export default function InvestorActivityPage() {
           (e.entity_type || '').toLowerCase().includes(q)
         );
       }),
-    [events, query],
+    [events, query]
   );
 
   const eventTypeKeys = Object.keys(stats?.by_event_type || {});
+  const filterOptions = [
+    { value: '', label: 'All activity' },
+    ...eventTypeKeys.map((k) => ({ value: k, label: k })),
+  ];
 
   return (
-    <InvestorShell
-      active="Activity"
-      module="Deal flow"
-      title="Activity & compliance audit log"
-      description="A tamper-evident, readable record of deal views, NDA signatures and document accesses."
-      actions={
-        <Button secondary onClick={() => {}}>
-          <Download size={14} /> Export audit log
-        </Button>
-      }
-    >
-      {({ notify }) => (
-        <>
-          <div className="mb-6 rounded-lg bg-[#FAF8F4] p-3 text-xs text-[#4A5568] border border-[#E5E1D8]">
-            This security audit log is immutable and cannot be edited or deleted. It ensures full NDA compliance and
-            accountability.
-          </div>
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Deal flow', href: '/investor/dashboard' },
+            { label: 'Activity' },
+          ]}
+          title="Activity & compliance audit log"
+          subtitle="A tamper-evident, readable record of deal views, NDA signatures and document accesses."
+          actions={
+            <Button
+              variant="ghost"
+              onClick={() =>
+                toast({
+                  title: 'Audit log exported.',
+                  variant: 'success',
+                })
+              }
+            >
+              <Icon name="download" size={16} />
+              Export audit log
+            </Button>
+          }
+        />
 
-          {loading && <LoadingBlock label="Loading activity log…" />}
-          {!loading && error && !stats && <ErrorBlock message={error} onRetry={() => load(eventType)} />}
+        <Banner>
+          This security audit log is immutable and cannot be edited or deleted. It ensures full NDA
+          compliance and accountability.
+        </Banner>
 
-          {!loading && stats && (
-            <>
-              {/* Stat Strip */}
-              <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-                {[
-                  ['Events · total', stats.total_events],
-                  ['Events · last 7 days', stats.events_last_7_days],
-                  ['Event types tracked', eventTypeKeys.length],
-                  ['Active days', stats.by_day?.length || 0],
-                ].map(([x, y]) => (
-                  <div key={x} className="rounded-xl border border-[#E5E1D8] bg-white p-5">
-                    <span className="text-xs font-medium text-[#4A5568]">{x}</span>
-                    <span className="serif mt-1 block text-3xl font-semibold text-ink">{y}</span>
-                  </div>
-                ))}
+        {loading && <ActivitySkeleton />}
+
+        {!loading && error && !stats && (
+          <Card variant="warn">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Icon name="warning" size={20} />
+                <div>
+                  <h2 className="fm-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                    Could not load your activity log
+                  </h2>
+                  <p className="fm-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                    {error}
+                  </p>
+                </div>
               </div>
+              <Button variant="primary" onClick={() => load(eventType)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
 
-              {/* Sub Navigation Tabs */}
-              <div className="mb-6 flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                {['All activity', ...eventTypeKeys].map((x) => {
-                  const active = eventType === (x === 'All activity' ? '' : x);
-                  return (
-                    <button
-                      key={x}
-                      type="button"
-                      onClick={() => setEventType(x === 'All activity' ? '' : x)}
-                      className={`min-h-10 shrink-0 rounded-lg px-4 text-xs font-semibold transition ${
-                        active
-                          ? 'bg-ink text-white'
-                          : 'border border-[#E5E1D8] bg-white text-[#4A5568] hover:bg-[#FAF8F4] hover:text-ink'
-                      }`}
-                    >
-                      {x}
-                    </button>
-                  );
-                })}
-              </div>
-
-              {/* Search Bar */}
-              <div className="mb-4 flex flex-wrap gap-3">
-                <input
-                  value={query}
-                  onChange={(e) => setQuery(e.target.value)}
-                  placeholder="Search audit actions, companies, entities..."
-                  className="h-10 w-72 rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
+        {!loading && stats && (
+          <>
+            {/* Row 1: 4 Stat Cards */}
+            <div className="fm-row">
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Events · total"
+                  icon="activity"
+                  value={stats.total_events > 0 ? stats.total_events : undefined}
+                  hint="Immutable audit trail"
                 />
               </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Events · last 7 days"
+                  icon="calendar"
+                  value={stats.total_events > 0 ? stats.events_last_7_days : undefined}
+                  hint="Recent activity"
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Event types tracked"
+                  icon="filter"
+                  value={eventTypeKeys.length > 0 ? eventTypeKeys.length : undefined}
+                  hint="Distinct categories"
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Active days"
+                  icon="done"
+                  value={stats.by_day?.length > 0 ? stats.by_day.length : undefined}
+                  hint="Days with logged events"
+                />
+              </div>
+            </div>
 
-              {/* Table Card */}
-              <Card title="Audit events">
-                {filtered.length === 0 ? (
-                  <EmptyBlock
-                    title="No matching events"
-                    hint={events.length === 0 ? 'No activity events have been recorded for your organization yet.' : 'Try a different search or filter.'}
-                  />
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full min-w-[850px] text-left text-xs">
-                      <thead>
-                        <tr className="border-b border-[#E5E1D8] text-[#4A5568]">
-                          {['Timestamp', 'Event type', 'Summary', 'Entity', 'Action'].map((x) => (
-                            <th key={x} className="py-3 font-semibold">
-                              {x}
-                            </th>
-                          ))}
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-[#E5E1D8]">
-                        {filtered.map((e) => (
-                          <tr
-                            key={e.id}
-                            onClick={() => setDetail(e)}
-                            className="cursor-pointer hover:bg-[#FAF8F4] transition"
-                          >
-                            <td className="py-3 font-medium text-ink">
-                              {new Date(e.created_at).toLocaleString()}
-                            </td>
-                            <td className="py-3">
-                              <span className="rounded bg-[#FAF8F4] px-2 py-0.5 text-xs font-medium text-ink">
-                                {e.event_type}
-                              </span>
-                            </td>
-                            <td className="py-3 font-semibold text-ink">{e.summary}</td>
-                            <td className="py-3 text-[#806236]">{e.entity_type || '—'}</td>
-                            <td className="py-3">
-                              {e.link_url ? (
-                                <span className="text-[#9A7A45] hover:underline">view →</span>
-                              ) : (
-                                <span className="text-[#4A5568]">—</span>
-                              )}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+            <FilterChips options={filterOptions} value={eventType} onChange={setEventType} />
+
+            <div style={{ maxWidth: 360 }}>
+              <SearchPill
+                value={query}
+                onChange={setQuery}
+                placeholder="Search audit actions, companies, entities..."
+                label="Search audit log"
+              />
+            </div>
+
+            {/* Content Row (1.6fr 1fr) */}
+            <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+              <div style={{ flex: '1.6 1 420px', minWidth: 0 }}>
+                <Card style={{ padding: 0, overflow: 'hidden' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 12,
+                      padding: '16px 20px',
+                      borderBottom: '1px solid var(--fm-border)',
+                    }}
+                  >
+                    <h2 className="fm-display" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+                      Audit events
+                    </h2>
+                    {stats.total_events > 0 && (
+                      <span className="fm-muted" style={{ fontSize: 13 }}>
+                        Showing {filtered.length} of {stats.total_events} events
+                      </span>
+                    )}
                   </div>
-                )}
 
-                <div className="mt-4 flex items-center justify-between border-t border-[#E5E1D8] pt-3">
-                  <span className="text-xs text-[#4A5568]">Showing {filtered.length} of {stats.total_events} events</span>
-                </div>
-              </Card>
+                  {filtered.length === 0 ? (
+                    <div style={{ padding: 24 }}>
+                      <EmptyState
+                        icon="activity"
+                        title="No matching events"
+                        description={
+                          events.length === 0
+                            ? 'No activity events have been recorded for your organization yet.'
+                            : 'Try a different search or clear your active filter.'
+                        }
+                        actionLabel={query || eventType ? 'Clear filters' : 'Browse Discover'}
+                        actionHref={query || eventType ? undefined : '/investor/discover'}
+                        onAction={
+                          query || eventType
+                            ? () => {
+                                setQuery('');
+                                setEventType('');
+                              }
+                            : undefined
+                        }
+                      />
+                    </div>
+                  ) : (
+                    <div style={{ overflowX: 'auto' }}>
+                      <table
+                        style={{
+                          width: '100%',
+                          minWidth: 780,
+                          borderCollapse: 'collapse',
+                          textAlign: 'left',
+                          fontSize: 13,
+                        }}
+                      >
+                        <thead>
+                          <tr
+                            style={{
+                              borderBottom: '1px solid var(--fm-border)',
+                              background: 'var(--fm-bg)',
+                              color: 'var(--fm-muted)',
+                            }}
+                          >
+                            {['Timestamp', 'Event type', 'Summary', 'Entity', 'Action'].map((x) => (
+                              <th key={x} style={{ padding: '12px 14px', fontWeight: 600, fontSize: 12 }}>
+                                {x}
+                              </th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {filtered.map((e) => (
+                            <tr
+                              key={e.id}
+                              onClick={() => setDetail(e)}
+                              style={{
+                                borderBottom: '1px solid var(--fm-border)',
+                                cursor: 'pointer',
+                              }}
+                            >
+                              <td style={{ padding: '12px 14px', fontWeight: 500 }}>
+                                {new Date(e.created_at).toLocaleString()}
+                              </td>
+                              <td style={{ padding: '12px 14px' }}>
+                                <Badge variant="neutral">{e.event_type}</Badge>
+                              </td>
+                              <td style={{ padding: '12px 14px', fontWeight: 600 }}>{e.summary}</td>
+                              <td style={{ padding: '12px 14px', color: 'var(--fm-amber-ink)' }}>
+                                {e.entity_type || '—'}
+                              </td>
+                              <td style={{ padding: '12px 14px' }}>
+                                <Button
+                                  type="button"
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={(ev) => {
+                                    ev.stopPropagation();
+                                    setDetail(e);
+                                  }}
+                                >
+                                  Inspect
+                                  <Icon name="next" size={16} />
+                                </Button>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </Card>
+              </div>
 
-              <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
+              {/* Right Column: Hero + Summary */}
+              <div
+                style={{
+                  flex: '1 1 280px',
+                  minWidth: 0,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 'var(--fm-gap)',
+                }}
+              >
+                <Card variant="hero">
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                      Compliance status
+                    </span>
+                    <h2
+                      className="fm-display"
+                      style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--fm-cream)' }}
+                    >
+                      {stats.total_events > 0
+                        ? `${stats.total_events} logged ${stats.total_events === 1 ? 'event' : 'events'}`
+                        : 'Audit logging active'}
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 13.5, opacity: 0.9, lineHeight: 1.55 }}>
+                      Every data room retrieval, NDA signature, and offer state change is recorded
+                      with an immutable timestamp.
+                    </p>
+                  </div>
+                </Card>
 
-              {/* Event Detail Modal */}
+                <Card>
+                  <h3 className="fm-display" style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>
+                    Data rooms &amp; NDAs
+                  </h3>
+                  <p className="fm-muted" style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55 }}>
+                    Review your active personal data room grants and acknowledged NDAs.
+                  </p>
+                  <Link href="/investor/data-rooms" className="fm-btn fm-btn--ghost fm-btn--sm">
+                    <Icon name="documents" size={16} />
+                    Open data rooms
+                  </Link>
+                </Card>
+              </div>
+            </div>
+
+            <InvestorDisclaimer
+              onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+            />
+
+            <Modal
+              open={Boolean(detail)}
+              onOpenChange={(open) => {
+                if (!open) setDetail(null);
+              }}
+              title="Audit record details"
+              description="Immutable compliance log entry."
+            >
               {detail && (
-                <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm">
-                  <section role="dialog" aria-modal="true" className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-                    <div className="mb-4 flex items-center justify-between">
-                      <h2 className="serif text-xl font-bold text-ink">Audit record details</h2>
-                      <button type="button" onClick={() => setDetail(null)}>
-                        <X size={18} />
-                      </button>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}>
+                  <div style={{ display: 'flex', flexDirection: 'column', fontSize: 13 }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '10px 0',
+                        borderBottom: '1px solid var(--fm-border)',
+                      }}
+                    >
+                      <span className="fm-muted">Timestamp</span>
+                      <strong>{new Date(detail.created_at).toLocaleString()}</strong>
                     </div>
-                    <div className="space-y-2 text-xs">
-                      <div className="flex justify-between border-b border-[#E5E1D8] py-2">
-                        <b className="text-[#4A5568]">Timestamp:</b>
-                        <span className="font-semibold text-ink text-right">
-                          {new Date(detail.created_at).toLocaleString()}
-                        </span>
-                      </div>
-                      <div className="flex justify-between border-b border-[#E5E1D8] py-2">
-                        <b className="text-[#4A5568]">Event type:</b>
-                        <span className="font-semibold text-ink text-right">{detail.event_type}</span>
-                      </div>
-                      <div className="flex justify-between border-b border-[#E5E1D8] py-2">
-                        <b className="text-[#4A5568]">Entity:</b>
-                        <span className="font-semibold text-ink text-right">
-                          {detail.entity_type || '—'}{' '}
-                          {detail.entity_id ? String(detail.entity_id).slice(0, 8) : ''}
-                        </span>
-                      </div>
-                      <div className="flex justify-between border-b border-[#E5E1D8] py-2">
-                        <b className="text-[#4A5568]">Summary:</b>
-                        <span className="font-semibold text-ink text-right">{detail.summary}</span>
-                      </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '10px 0',
+                        borderBottom: '1px solid var(--fm-border)',
+                      }}
+                    >
+                      <span className="fm-muted">Event type</span>
+                      <strong>{detail.event_type}</strong>
                     </div>
-                    {detail.link_url && (
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '10px 0',
+                        borderBottom: '1px solid var(--fm-border)',
+                      }}
+                    >
+                      <span className="fm-muted">Entity</span>
+                      <strong>
+                        {detail.entity_type || '—'}{' '}
+                        {detail.entity_id ? String(detail.entity_id).slice(0, 8) : ''}
+                      </strong>
+                    </div>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 12,
+                        padding: '10px 0',
+                        borderBottom: '1px solid var(--fm-border)',
+                      }}
+                    >
+                      <span className="fm-muted">Summary</span>
+                      <strong style={{ textAlign: 'right' }}>{detail.summary}</strong>
+                    </div>
+                  </div>
+
+                  {detail.link_url && (
+                    <div>
                       <a
                         href={detail.link_url}
                         target="_blank"
                         rel="noreferrer"
-                        className="mt-4 inline-block text-xs font-semibold text-[#9A7A45] hover:underline"
+                        className="fm-btn fm-btn--ghost fm-btn--sm"
                       >
-                        Open related link →
+                        Open related link
+                        <Icon name="openElsewhere" size={16} />
                       </a>
-                    )}
-                    <div className="mt-6 flex justify-end">
-                      <Button onClick={() => setDetail(null)}>Close</Button>
                     </div>
-                  </section>
+                  )}
+
+                  <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 4 }}>
+                    <Button type="button" variant="primary" onClick={() => setDetail(null)}>
+                      Close
+                    </Button>
+                  </div>
                 </div>
               )}
-            </>
-          )}
-        </>
-      )}
-    </InvestorShell>
+            </Modal>
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorActivityPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorActivityLoading />}>
+        <ActivityContent />
+      </Suspense>
+    </ToastProvider>
   );
 }

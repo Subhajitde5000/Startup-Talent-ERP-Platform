@@ -1,1 +1,11 @@
-import MentorApp from '../mentors/mentor-app';export default function Page(){return <MentorApp page="sessions"/>}
+import { Suspense } from 'react';
+import StartupSessionsPage from './sessions-page';
+import Loading from './loading';
+
+export default function Page() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <StartupSessionsPage />
+    </Suspense>
+  );
+}

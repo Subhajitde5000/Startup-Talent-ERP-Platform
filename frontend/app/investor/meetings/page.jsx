@@ -1,13 +1,26 @@
 'use client';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Plus, X } from 'lucide-react';
-import { InvestorShell, Card, Button, StatusBadge } from '@/components';
-import { LoadingBlock, EmptyBlock, ErrorBlock } from '@/components/async-state';
+import {
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  Modal,
+  PageHeader,
+  StatCard,
+  Tabs,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api } from '@/lib/api/client';
 import { InvestorDisclaimer } from '../investor-data';
+import InvestorMeetingsLoading, { MeetingsSkeleton } from './loading';
 
-// Demo-friendly meeting-type options mapped to the API enum + duration.
 const MEETING_TYPES = [
   { value: 'intro_call', label: 'Introductory screening', minutes: 30 },
   { value: 'pitch', label: 'Full partner pitch', minutes: 45 },
@@ -18,10 +31,12 @@ const MEETING_TYPES = [
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
+const TAB_ITEMS = ['Upcoming', 'Requests', 'Needs notes', 'Past', 'Calendar'];
+
 function fmtDate(iso) {
   if (!iso) return '';
   const d = new Date(iso);
-  return d.toLocaleDateString(undefined, {
+  return d.toLocaleDateString('en-IN', {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
@@ -36,9 +51,16 @@ function fmtTime(iso) {
   });
 }
 
-export default function InvestorMeetingsPage() {
+function statusBadgeVariant(status) {
+  if (status === 'confirmed' || status === 'completed') return 'green';
+  if (status === 'cancelled' || status === 'declined') return 'warn';
+  return 'neutral';
+}
+
+function MeetingsContent() {
+  const { toast } = useToast();
   const [meetingTab, setMeetingTab] = useState('Upcoming');
-  const [modal, setModal] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
 
   const [meetings, setMeetings] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -81,8 +103,8 @@ export default function InvestorMeetingsPage() {
   // Startups available to schedule a meeting with (discovery module).
   useEffect(() => {
     let active = true;
-    api
-      .investorDiscovery.list({ limit: 50 })
+    api.investorDiscovery
+      .list({ limit: 50 })
       .then((page) => {
         if (active) setStartups(page.items);
       })
@@ -103,10 +125,10 @@ export default function InvestorMeetingsPage() {
         .filter(
           (m) =>
             (m.status === 'proposed' || m.status === 'confirmed') &&
-            new Date(m.scheduled_at).getTime() >= now,
+            new Date(m.scheduled_at).getTime() >= now
         )
         .sort((a, b) => new Date(a.scheduled_at) - new Date(b.scheduled_at)),
-    [meetings, now],
+    [meetings, now]
   );
 
   const completed = useMemo(
@@ -114,7 +136,7 @@ export default function InvestorMeetingsPage() {
       meetings
         .filter((m) => m.status === 'completed')
         .sort((a, b) => new Date(b.scheduled_at) - new Date(a.scheduled_at)),
-    [meetings],
+    [meetings]
   );
 
   const meetingsThisWeek = useMemo(
@@ -123,7 +145,7 @@ export default function InvestorMeetingsPage() {
         const t = new Date(m.scheduled_at).getTime();
         return t >= now && t <= weekEnd;
       }).length,
-    [meetings, now, weekEnd],
+    [meetings, now, weekEnd]
   );
 
   // Calendar: group every meeting by its day.
@@ -159,7 +181,8 @@ export default function InvestorMeetingsPage() {
         agenda: form.agenda || null,
         location: form.location || null,
       });
-      setModal('');
+      toast({ title: 'Meeting invitation sent.', variant: 'success' });
+      setModalOpen(false);
       setForm({
         startup_org_id: '',
         meeting_type: 'intro_call',
@@ -175,326 +198,601 @@ export default function InvestorMeetingsPage() {
     }
   };
 
+  const nextMeeting = upcoming[0] || null;
+
   return (
-    <InvestorShell
-      active="Meetings"
-      module="Deal flow"
-      title="Pitch meetings & calls"
-      description="Schedule, prepare and record decisions for founder pitch discussions."
-      actions={
-        <Button onClick={() => setModal('schedule')}>
-          <Plus size={14} /> Schedule meeting
-        </Button>
-      }
-    >
-      {({ notify }) => (
-        <>
-          {/* Stat Strip */}
-          <div className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
-            {[
-              ['Meetings this week', meetingsThisWeek],
-              ['Requests waiting', pendingCount],
-              ['Meetings without notes', completed.length],
-              ['Avg. days to decision', '—'],
-            ].map(([x, y]) => (
-              <div key={x} className="rounded-xl border border-[#E5E1D8] bg-white p-5">
-                <span className="text-xs font-medium text-[#4A5568]">{x}</span>
-                <span className="serif mt-1 block text-3xl font-semibold text-ink">{y}</span>
-              </div>
-            ))}
-          </div>
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Deal flow', href: '/investor/dashboard' },
+            { label: 'Meetings' },
+          ]}
+          title="Pitch meetings & calls"
+          subtitle="Schedule, prepare and record decisions for founder pitch discussions."
+          actions={
+            <Button variant="primary" onClick={() => setModalOpen(true)}>
+              <Icon name="add" size={16} />
+              Schedule meeting
+            </Button>
+          }
+        />
 
-          {/* Sub Navigation Tabs */}
-          <div className="mb-6 flex gap-2 overflow-x-auto no-scrollbar pb-1">
-            {['Upcoming', 'Requests', 'Needs notes', 'Past', 'Calendar'].map((x) => (
-              <button
-                key={x}
-                type="button"
-                onClick={() => setMeetingTab(x)}
-                className={`min-h-10 shrink-0 rounded-lg px-4 text-xs font-semibold transition ${
-                  meetingTab === x
-                    ? 'bg-ink text-white'
-                    : 'border border-[#E5E1D8] bg-white text-[#4A5568] hover:bg-[#FAF8F4] hover:text-ink'
-                }`}
-              >
-                {x}
-              </button>
-            ))}
-          </div>
+        {loading && <MeetingsSkeleton />}
 
-          {loading && <LoadingBlock label="Loading meetings…" />}
-          {!loading && error && (
-            <ErrorBlock message={error} onRetry={load} />
-          )}
-
-          {!loading && !error && (
-            <>
-              {meetingTab === 'Upcoming' && (
-                <div className="space-y-4">
-                  {upcoming.length === 0 ? (
-                    <EmptyBlock
-                      title="No upcoming meetings"
-                      hint="Schedule a meeting from a startup profile, or send an intro request to start the conversation."
-                    >
-                      <Button onClick={() => setModal('schedule')}>
-                        <Plus size={14} /> Schedule meeting
-                      </Button>
-                    </EmptyBlock>
-                  ) : (
-                    upcoming.map((m) => (
-                      <Card
-                        key={m.id}
-                        title={m.startup_name || 'Unknown startup'}
-                        action={<StatusBadge status={m.status} />}
-                      >
-                        <p className="text-xs font-semibold text-ink">
-                          {fmtDate(m.scheduled_at)} · {fmtTime(m.scheduled_at)}
-                        </p>
-                        <p className="mt-1 text-xs text-[#4A5568]">
-                          {m.meeting_type} · {m.duration_minutes} min
-                        </p>
-                        {m.agenda && (
-                          <p className="mt-2 text-xs text-ink">Agenda: {m.agenda}</p>
-                        )}
-                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-[#E5E1D8] pt-3">
-                          <Link
-                            href={`/investor/startups/${m.startup_slug || m.startup_org_id}`}
-                            className="rounded-lg border border-[#E5E1D8] bg-white px-3 py-1.5 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-                          >
-                            Prepare profile & deck
-                          </Link>
-                          <button
-                            type="button"
-                            onClick={() => notify('Calendar invite (.ics) downloaded.')}
-                            className="rounded-lg border border-[#E5E1D8] bg-white px-3 py-1.5 text-xs font-medium text-ink hover:bg-[#FAF8F4]"
-                          >
-                            Add to calendar
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              notify('Meeting join room opens 10 minutes prior to session.')
-                            }
-                            className="rounded-lg bg-ink px-4 py-1.5 text-xs font-semibold text-white hover:bg-[#1C2B42]"
-                          >
-                            Join video room
-                          </button>
-                        </div>
-                      </Card>
-                    ))
-                  )}
+        {!loading && error && (
+          <Card variant="warn">
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 16,
+                flexWrap: 'wrap',
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                <Icon name="warning" size={20} />
+                <div>
+                  <h2 className="fm-display" style={{ margin: 0, fontSize: 16, fontWeight: 700 }}>
+                    Could not load your meetings
+                  </h2>
+                  <p className="fm-muted" style={{ margin: '4px 0 0', fontSize: 13 }}>
+                    {error}
+                  </p>
                 </div>
-              )}
+              </div>
+              <Button variant="primary" onClick={load}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
 
-              {meetingTab === 'Requests' && (
-                <EmptyBlock
-                  title="No incoming meeting invitations"
-                  hint="Meetings are proposed by investors. Confirmations and reschedule requests from founders appear on the meetings you proposed."
+        {!loading && !error && (
+          <>
+            {/* Row 1: 4 Stat Cards */}
+            <div className="fm-row">
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Meetings this week"
+                  icon="calendar"
+                  value={meetings.length > 0 ? meetingsThisWeek : undefined}
+                  actionLabel={meetings.length === 0 ? 'Schedule meeting' : undefined}
+                  onAction={meetings.length === 0 ? () => setModalOpen(true) : undefined}
+                  hint={meetings.length > 0 ? 'Next 7 days' : undefined}
                 />
-              )}
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Requests waiting"
+                  icon="requests"
+                  value={pendingCount > 0 ? pendingCount : undefined}
+                  actionLabel={pendingCount === 0 ? 'View intro requests' : undefined}
+                  actionHref={pendingCount === 0 ? '/investor/requests' : undefined}
+                  hint={pendingCount > 0 ? 'Pending founder response' : undefined}
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Meetings without notes"
+                  icon="edit"
+                  value={completed.length > 0 ? completed.length : undefined}
+                  hint="Ready for debrief"
+                />
+              </div>
+              <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+                <StatCard
+                  label="Avg. days to decision"
+                  icon="analytics"
+                  hint="Calculated from closed deals"
+                />
+              </div>
+            </div>
 
-              {meetingTab === 'Needs notes' && (
-                <Card title="Completed meetings awaiting debrief notes">
-                  {completed.length === 0 ? (
-                    <EmptyBlock
-                      title="No completed meetings yet"
-                      hint="Completed meetings will appear here for debrief notes."
-                    />
-                  ) : (
-                    <div className="space-y-3">
-                      {completed.map((m) => (
-                        <div
-                          key={m.id}
-                          className="flex items-center justify-between border-b border-[#E5E1D8] pb-3 last:border-0 last:pb-0"
-                        >
-                          <div>
-                            <b className="block text-xs font-semibold text-ink">
-                              {m.startup_name || 'Unknown startup'} · {m.meeting_type}
-                            </b>
-                            <span className="text-xs text-[#4A5568]">
-                              Held {fmtDate(m.scheduled_at)}
-                            </span>
-                          </div>
-                          <Link
-                            href={`/investor/startups/${m.startup_slug || m.startup_org_id}/diligence`}
-                            className="text-xs font-semibold text-[#9A7A45] hover:underline"
-                          >
-                            Add diligence notes →
-                          </Link>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </Card>
-              )}
+            {/* Tabs */}
+            <Tabs
+              value={meetingTab}
+              onValueChange={setMeetingTab}
+              items={TAB_ITEMS.map((t) => ({
+                value: t,
+                label: t,
+                content:
+                  t !== meetingTab ? null : (
+                    <div key={meetingTab} style={{ animation: 'fmTabIn 150ms var(--fm-ease-out)' }}>
+                      <style>{'@keyframes fmTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }'}</style>
 
-              {meetingTab === 'Past' && (
-                <Card title="Past meetings archive">
-                  {completed.length === 0 ? (
-                    <EmptyBlock
-                      title="No past meetings"
-                      hint="Completed meetings will be archived here."
-                    />
-                  ) : (
-                    <div className="space-y-2">
-                      {completed.map((m) => (
-                        <p key={m.id} className="text-xs text-ink">
-                          {fmtDate(m.scheduled_at)} · {m.startup_name || 'Unknown startup'} ·{' '}
-                          {m.meeting_type} · {m.status}
-                        </p>
-                      ))}
-                    </div>
-                  )}
-                </Card>
-              )}
+                      <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+                        {/* Left Column */}
+                        <div style={{ flex: '1.6 1 420px', minWidth: 0 }}>
+                          {meetingTab === 'Upcoming' && (
+                            <Card>
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'space-between',
+                                  gap: 12,
+                                  marginBottom: 14,
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <h2 className="fm-display" style={{ margin: 0, fontSize: 18, fontWeight: 700 }}>
+                                  Upcoming sessions
+                                </h2>
+                                {upcoming.length > 0 && (
+                                  <span className="fm-muted" style={{ fontSize: 13 }}>
+                                    {upcoming.length} scheduled
+                                  </span>
+                                )}
+                              </div>
 
-              {meetingTab === 'Calendar' && (
-                <Card
-                  title={`Meeting calendar · ${new Date().toLocaleDateString(undefined, {
-                    month: 'long',
-                    year: 'numeric',
-                  })}`}
-                >
-                  <div className="grid grid-cols-7 gap-1 text-center text-xs">
-                    {WEEKDAYS.map((d) => (
-                      <span key={d} className="font-semibold text-[#4A5568] p-2">
-                        {d}
-                      </span>
-                    ))}
-                    {Array.from({ length: 30 }, (_, i) => String(i + 1)).map((day) => {
-                      const key = `${new Date().getFullYear()}-${String(
-                        new Date().getMonth() + 1,
-                      ).padStart(2, '0')}-${day.padStart(2, '0')}`;
-                      const dayMeetings = calendar.get(key) || [];
-                      return (
-                        <div
-                          key={day}
-                          className={`rounded-lg p-3 border border-[#E5E1D8] ${
-                            dayMeetings.length > 0
-                              ? 'bg-[#F3EBDD] font-bold text-ink border-[#B8955A]'
-                              : 'bg-white text-[#4A5568]'
-                          }`}
-                        >
-                          {day}
-                          {dayMeetings.length > 0 && (
-                            <span className="block mt-1 text-[10px] text-[#806236]">
-                              {dayMeetings.length} meet
-                            </span>
+                              {upcoming.length === 0 ? (
+                                <EmptyState
+                                  icon="calendar"
+                                  title="No upcoming meetings"
+                                  description="Schedule a meeting from a startup profile, or send an intro request to start the conversation."
+                                  actionLabel="Schedule meeting"
+                                  onAction={() => setModalOpen(true)}
+                                />
+                              ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                                  {upcoming.map((m) => (
+                                    <div
+                                      key={m.id}
+                                      style={{
+                                        border: '1px solid var(--fm-border)',
+                                        borderRadius: 'var(--fm-r-md)',
+                                        padding: 16,
+                                        display: 'flex',
+                                        flexDirection: 'column',
+                                        gap: 10,
+                                      }}
+                                    >
+                                      <div
+                                        style={{
+                                          display: 'flex',
+                                          justifyContent: 'space-between',
+                                          alignItems: 'flex-start',
+                                          gap: 12,
+                                          flexWrap: 'wrap',
+                                        }}
+                                      >
+                                        <div style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0 }}>
+                                          <Avatar name={m.startup_name || 'Startup'} size={40} />
+                                          <div style={{ minWidth: 0 }}>
+                                            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                                              <span className="fm-display" style={{ fontSize: 16, fontWeight: 700 }}>
+                                                {m.startup_name || 'Unknown startup'}
+                                              </span>
+                                              <Badge variant={statusBadgeVariant(m.status)}>
+                                                {m.status}
+                                              </Badge>
+                                            </div>
+                                            <p style={{ margin: '4px 0 0', fontSize: 13, fontWeight: 600 }}>
+                                              {fmtDate(m.scheduled_at)} · {fmtTime(m.scheduled_at)}
+                                            </p>
+                                            <p className="fm-muted" style={{ margin: '2px 0 0', fontSize: 12.5 }}>
+                                              {m.meeting_type} · {m.duration_minutes} min
+                                            </p>
+                                          </div>
+                                        </div>
+                                      </div>
+
+                                      {m.agenda && (
+                                        <p style={{ margin: 0, fontSize: 13, lineHeight: 1.5 }}>
+                                          Agenda: {m.agenda}
+                                        </p>
+                                      )}
+
+                                      <div
+                                        style={{
+                                          display: 'flex',
+                                          flexWrap: 'wrap',
+                                          alignItems: 'center',
+                                          gap: 8,
+                                          paddingTop: 12,
+                                          borderTop: '1px solid var(--fm-border)',
+                                        }}
+                                      >
+                                        <Link
+                                          href={`/investor/startups/${m.startup_slug || m.startup_org_id}`}
+                                          className="fm-btn fm-btn--ghost fm-btn--sm"
+                                        >
+                                          Prepare profile &amp; deck
+                                        </Link>
+                                        <Button
+                                          type="button"
+                                          variant="ghost"
+                                          size="sm"
+                                          onClick={() =>
+                                            toast({
+                                              title: 'Calendar invite (.ics) downloaded.',
+                                              variant: 'success',
+                                            })
+                                          }
+                                        >
+                                          <Icon name="calendar" size={16} />
+                                          Add to calendar
+                                        </Button>
+                                        <Button
+                                          type="button"
+                                          variant="primary"
+                                          size="sm"
+                                          onClick={() =>
+                                            toast({
+                                              title: 'Meeting join room opens 10 minutes prior to session.',
+                                              variant: 'info',
+                                            })
+                                          }
+                                        >
+                                          Join video room
+                                        </Button>
+                                      </div>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </Card>
+                          )}
+
+                          {meetingTab === 'Requests' && (
+                            <Card>
+                              <EmptyState
+                                icon="requests"
+                                title="No incoming meeting invitations"
+                                description="Meetings are proposed by investors. Confirmations and reschedule requests from founders appear on the meetings you proposed."
+                                actionLabel="View upcoming meetings"
+                                onAction={() => setMeetingTab('Upcoming')}
+                              />
+                            </Card>
+                          )}
+
+                          {meetingTab === 'Needs notes' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                                Completed meetings awaiting debrief notes
+                              </h2>
+                              {completed.length === 0 ? (
+                                <EmptyState
+                                  icon="edit"
+                                  title="No completed meetings yet"
+                                  description="Completed meetings will appear here for debrief notes."
+                                  actionLabel="Schedule meeting"
+                                  onAction={() => setModalOpen(true)}
+                                />
+                              ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                                  {completed.map((m) => (
+                                    <div
+                                      key={m.id}
+                                      style={{
+                                        display: 'flex',
+                                        justifyContent: 'space-between',
+                                        alignItems: 'center',
+                                        gap: 12,
+                                        flexWrap: 'wrap',
+                                        padding: '10px 0',
+                                        borderBottom: '1px solid var(--fm-border)',
+                                      }}
+                                    >
+                                      <div>
+                                        <div style={{ fontWeight: 600, fontSize: 13.5 }}>
+                                          {m.startup_name || 'Unknown startup'} · {m.meeting_type}
+                                        </div>
+                                        <div className="fm-muted" style={{ fontSize: 12.5 }}>
+                                          Held {fmtDate(m.scheduled_at)}
+                                        </div>
+                                      </div>
+                                      <Link
+                                        href={`/investor/startups/${m.startup_slug || m.startup_org_id}/diligence`}
+                                        className="fm-btn fm-btn--ghost fm-btn--sm"
+                                      >
+                                        Add diligence notes
+                                        <Icon name="next" size={16} />
+                                      </Link>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </Card>
+                          )}
+
+                          {meetingTab === 'Past' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                                Past meetings archive
+                              </h2>
+                              {completed.length === 0 ? (
+                                <EmptyState
+                                  icon="calendar"
+                                  title="No past meetings"
+                                  description="Completed meetings will be archived here."
+                                  actionLabel="Schedule meeting"
+                                  onAction={() => setModalOpen(true)}
+                                />
+                              ) : (
+                                <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 13.5 }}>
+                                  {completed.map((m) => (
+                                    <div
+                                      key={m.id}
+                                      style={{
+                                        padding: '8px 0',
+                                        borderBottom: '1px solid var(--fm-border)',
+                                      }}
+                                    >
+                                      {fmtDate(m.scheduled_at)} ·{' '}
+                                      <strong>{m.startup_name || 'Unknown startup'}</strong> ·{' '}
+                                      {m.meeting_type} · {m.status}
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </Card>
+                          )}
+
+                          {meetingTab === 'Calendar' && (
+                            <Card>
+                              <h2 className="fm-display" style={{ margin: '0 0 14px', fontSize: 18, fontWeight: 700 }}>
+                                Meeting calendar ·{' '}
+                                {new Date().toLocaleDateString(undefined, {
+                                  month: 'long',
+                                  year: 'numeric',
+                                })}
+                              </h2>
+                              <div
+                                style={{
+                                  display: 'grid',
+                                  gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+                                  gap: 6,
+                                  textAlign: 'center',
+                                  fontSize: 12.5,
+                                }}
+                              >
+                                {WEEKDAYS.map((d) => (
+                                  <span key={d} className="fm-muted" style={{ fontWeight: 600, padding: 6 }}>
+                                    {d}
+                                  </span>
+                                ))}
+                                {Array.from({ length: 30 }, (_, i) => String(i + 1)).map((day) => {
+                                  const key = `${new Date().getFullYear()}-${String(
+                                    new Date().getMonth() + 1
+                                  ).padStart(2, '0')}-${day.padStart(2, '0')}`;
+                                  const dayMeetings = calendar.get(key) || [];
+                                  const hasMeet = dayMeetings.length > 0;
+                                  return (
+                                    <div
+                                      key={day}
+                                      style={{
+                                        borderRadius: 'var(--fm-r-sm)',
+                                        padding: '10px 6px',
+                                        border: `1px solid ${hasMeet ? 'var(--fm-green)' : 'var(--fm-border)'}`,
+                                        background: hasMeet ? 'var(--fm-green-soft)' : 'var(--fm-surface)',
+                                        fontWeight: hasMeet ? 700 : 400,
+                                      }}
+                                    >
+                                      {day}
+                                      {hasMeet && (
+                                        <span
+                                          style={{
+                                            display: 'block',
+                                            marginTop: 4,
+                                            fontSize: 10.5,
+                                            color: 'var(--fm-green)',
+                                          }}
+                                        >
+                                          {dayMeetings.length} meet
+                                        </span>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              {meetings.length === 0 && (
+                                <p className="fm-muted" style={{ margin: '12px 0 0', fontSize: 13 }}>
+                                  No meetings scheduled this month.
+                                </p>
+                              )}
+                            </Card>
                           )}
                         </div>
-                      );
-                    })}
-                  </div>
-                  {meetings.length === 0 && (
-                    <p className="mt-3 text-xs text-[#4A5568]">
-                      No meetings scheduled this month.
-                    </p>
-                  )}
-                </Card>
-              )}
-            </>
-          )}
 
-          <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
+                        {/* Right Column: Hero + Summary */}
+                        <div
+                          style={{
+                            flex: '1 1 280px',
+                            minWidth: 0,
+                            display: 'flex',
+                            flexDirection: 'column',
+                            gap: 'var(--fm-gap)',
+                          }}
+                        >
+                          <Card variant="hero">
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                              <span className="fm-eyebrow" style={{ color: 'var(--fm-gold)' }}>
+                                Next pitch session
+                              </span>
+                              {nextMeeting ? (
+                                <>
+                                  <h2
+                                    className="fm-display"
+                                    style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--fm-cream)' }}
+                                  >
+                                    {nextMeeting.startup_name || 'Upcoming pitch'}
+                                  </h2>
+                                  <p style={{ margin: 0, fontSize: 13.5, opacity: 0.9, lineHeight: 1.55 }}>
+                                    {fmtDate(nextMeeting.scheduled_at)} at {fmtTime(nextMeeting.scheduled_at)} ·{' '}
+                                    {nextMeeting.duration_minutes} min
+                                  </p>
+                                  <div style={{ marginTop: 4 }}>
+                                    <Link
+                                      href={`/investor/startups/${nextMeeting.startup_slug || nextMeeting.startup_org_id}`}
+                                      className="fm-btn fm-btn--light fm-btn--sm"
+                                    >
+                                      Prepare dossier
+                                      <Icon name="next" size={16} />
+                                    </Link>
+                                  </div>
+                                </>
+                              ) : (
+                                <>
+                                  <h2
+                                    className="fm-display"
+                                    style={{ margin: 0, fontSize: 22, fontWeight: 700, color: 'var(--fm-cream)' }}
+                                  >
+                                    No upcoming calls
+                                  </h2>
+                                  <p style={{ margin: 0, fontSize: 13.5, opacity: 0.9, lineHeight: 1.55 }}>
+                                    Propose an introductory screening or full partner pitch with any discoverable startup.
+                                  </p>
+                                  <div style={{ marginTop: 4 }}>
+                                    <Button variant="light" size="sm" onClick={() => setModalOpen(true)}>
+                                      <Icon name="add" size={16} />
+                                      Schedule meeting
+                                    </Button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </Card>
 
-          {/* Schedule Meeting Modal */}
-          {modal === 'schedule' && (
-            <div className="fixed inset-0 z-50 grid place-items-center bg-ink/50 p-4 backdrop-blur-sm">
-              <section
-                role="dialog"
-                aria-modal="true"
-                className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl"
+                          <Card>
+                            <h3 className="fm-display" style={{ margin: '0 0 8px', fontSize: 16, fontWeight: 700 }}>
+                              Meeting workflow
+                            </h3>
+                            <p className="fm-muted" style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55 }}>
+                              After each pitch call, log IC notes in the startup’s diligence workspace and update its pipeline stage.
+                            </p>
+                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                              <Link href="/investor/requests" className="fm-btn fm-btn--ghost fm-btn--sm">
+                                <Icon name="requests" size={16} />
+                                Intro requests
+                              </Link>
+                              <Link href="/investor/pipeline" className="fm-btn fm-btn--ghost fm-btn--sm">
+                                <Icon name="pipeline" size={16} />
+                                Pipeline
+                              </Link>
+                            </div>
+                          </Card>
+                        </div>
+                      </div>
+                    </div>
+                  ),
+              }))}
+            />
+          </>
+        )}
+
+        <InvestorDisclaimer
+          onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+        />
+
+        <Modal
+          open={modalOpen}
+          onOpenChange={setModalOpen}
+          title="Schedule pitch meeting"
+          description="Propose a pitch or diligence call with a founder team."
+        >
+          <form
+            onSubmit={onSchedule}
+            style={{ display: 'flex', flexDirection: 'column', gap: 14, marginTop: 12 }}
+          >
+            <label
+              htmlFor="sched-startup"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+            >
+              Startup
+              <select
+                id="sched-startup"
+                className="fm-select"
+                value={form.startup_org_id}
+                onChange={(e) => setForm({ ...form, startup_org_id: e.target.value })}
               >
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="serif text-xl font-bold text-ink">Schedule pitch meeting</h2>
-                  <button type="button" onClick={() => setModal('')}>
-                    <X size={18} />
-                  </button>
-                </div>
-                <form onSubmit={onSchedule} className="space-y-3">
-                  <div>
-                    <label htmlFor="sched-startup" className="block text-xs font-medium text-ink">
-                      Startup
-                    </label>
-                    <select
-                      id="sched-startup"
-                      value={form.startup_org_id}
-                      onChange={(e) => setForm({ ...form, startup_org_id: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                    >
-                      <option value="">Select a startup…</option>
-                      {startups.map((s) => (
-                        <option key={s.org_id} value={s.org_id}>
-                          {s.name}
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="sched-type" className="block text-xs font-medium text-ink">
-                      Meeting type
-                    </label>
-                    <select
-                      id="sched-type"
-                      value={form.meeting_type}
-                      onChange={(e) => setForm({ ...form, meeting_type: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 text-xs focus:border-ink focus:outline-none"
-                    >
-                      {MEETING_TYPES.map((t) => (
-                        <option key={t.value} value={t.value}>
-                          {t.label} ({t.minutes} min)
-                        </option>
-                      ))}
-                    </select>
-                  </div>
-                  <div>
-                    <label htmlFor="sched-time" className="block text-xs font-medium text-ink">
-                      Proposed time
-                    </label>
-                    <input
-                      id="sched-time"
-                      type="datetime-local"
-                      required
-                      value={form.scheduled_at}
-                      onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
-                      className="mt-1 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 text-xs focus:border-ink focus:outline-none"
-                    />
-                  </div>
-                  <div>
-                    <label htmlFor="sched-agenda" className="block text-xs font-medium text-ink">
-                      Agenda (optional)
-                    </label>
-                    <textarea
-                      id="sched-agenda"
-                      rows={2}
-                      value={form.agenda}
-                      onChange={(e) => setForm({ ...form, agenda: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-[#E5E1D8] p-3 text-xs focus:border-ink focus:outline-none"
-                    />
-                  </div>
-                  {formError && (
-                    <p className="text-xs font-medium text-[#B42318]" role="alert">
-                      {formError}
-                    </p>
-                  )}
-                  <div className="flex justify-end gap-2 pt-3">
-                    <button
-                      type="button"
-                      onClick={() => setModal('')}
-                      className="rounded-lg border px-3 py-2 text-xs font-medium text-[#4A5568]"
-                    >
-                      Cancel
-                    </button>
-                    <Button type="submit" disabled={saving}>
-                      {saving ? 'Sending…' : 'Send invitation'}
-                    </Button>
-                  </div>
-                </form>
-              </section>
+                <option value="">Select a startup…</option>
+                {startups.map((s) => (
+                  <option key={s.org_id} value={s.org_id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label
+              htmlFor="sched-type"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+            >
+              Meeting type
+              <select
+                id="sched-type"
+                className="fm-select"
+                value={form.meeting_type}
+                onChange={(e) => setForm({ ...form, meeting_type: e.target.value })}
+              >
+                {MEETING_TYPES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label} ({t.minutes} min)
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <label
+              htmlFor="sched-time"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+            >
+              Proposed time
+              <input
+                id="sched-time"
+                type="datetime-local"
+                required
+                className="fm-input"
+                value={form.scheduled_at}
+                onChange={(e) => setForm({ ...form, scheduled_at: e.target.value })}
+              />
+            </label>
+
+            <label
+              htmlFor="sched-agenda"
+              style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}
+            >
+              Agenda (optional)
+              <textarea
+                id="sched-agenda"
+                rows={2}
+                className="fm-textarea"
+                value={form.agenda}
+                onChange={(e) => setForm({ ...form, agenda: e.target.value })}
+                placeholder="Topics you want to cover during the call..."
+              />
+            </label>
+
+            {formError && (
+              <p role="alert" style={{ margin: 0, fontSize: 13, fontWeight: 600, color: 'var(--fm-amber-ink)' }}>
+                {formError}
+              </p>
+            )}
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+              <Button type="button" variant="ghost" onClick={() => setModalOpen(false)}>
+                Cancel
+              </Button>
+              <Button type="submit" variant="primary" loading={saving}>
+                {saving ? 'Sending…' : 'Send invitation'}
+              </Button>
             </div>
-          )}
-        </>
-      )}
-    </InvestorShell>
+          </form>
+        </Modal>
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorMeetingsPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorMeetingsLoading />}>
+        <MeetingsContent />
+      </Suspense>
+    </ToastProvider>
   );
 }

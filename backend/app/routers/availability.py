@@ -44,6 +44,28 @@ async def get_my_availability(
     return await availability_service.get_week(db, user)
 
 
+@router.get(
+    "/slots",
+    response_model=BookableSlotsRead,
+    summary="My bookable open slots",
+    description=(
+        "Concrete free instants for the signed-in mentor over the requested "
+        "window, regardless of handle or public directory visibility."
+    ),
+)
+async def get_my_slots(
+    db: Annotated[AsyncSession, Depends(get_db)],
+    user: Annotated[User, Depends(get_current_user)],
+    from_date: Annotated[date | None, Query(alias="from")] = None,
+    days: Annotated[int, Query(ge=1, le=availability_service.MAX_RANGE_DAYS)] = (
+        availability_service.DEFAULT_RANGE_DAYS
+    ),
+) -> BookableSlotsRead:
+    return await availability_service.bookable_slots(
+        db, user.id, user.handle or "", from_date=from_date, days=days
+    )
+
+
 @router.put(
     "",
     response_model=AvailabilityWeekRead,

@@ -42,3 +42,36 @@
 .startup-sidebar-scrollbar::-webkit-scrollbar-track{background:transparent}
 .startup-sidebar-scrollbar::-webkit-scrollbar-thumb{border-radius:999px;background:rgba(255,255,255,.28)}
 .startup-sidebar-scrollbar::-webkit-scrollbar-thumb:hover{background:rgba(255,255,255,.48)}
+
+/* Forma Warm Bento UI tokens (namespaced --fm-*) */
+:root {
+  --fm-bg: #F5F1EA;
+  --fm-surface: #FFFDF9;
+  --fm-border: #E6DFD2;
+  --fm-track: #EFE8DA;
+  --fm-ink: #1D1B16;
+  --fm-muted: #6B665B;
+  --fm-faint: #8A8374;
+  --fm-green: #1F5C46;
+  --fm-green-deep: #1F3D33;
+  --fm-green-soft: #DCEBE3;
+  --fm-gold: #E9B44C;
+  --fm-amber-bg: #FBEBD0;
+  --fm-amber-border: #F0D8AE;
+  --fm-amber-ink: #7A4B00;
+  --fm-cream: #F6F1E7;
+  --fm-font-display: "Plus Jakarta Sans", Inter, system-ui, sans-serif;
+  --fm-font-ui: Inter, system-ui, sans-serif;
+  --fm-r-sm: 10px;
+  --fm-r-md: 20px;
+  --fm-r-lg: 24px;
+  --fm-r-pill: 999px;
+  --fm-gap: 16px;
+  --fm-tap: 44px;
+  --fm-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --fm-ease-in: cubic-bezier(0.4, 0, 1, 1);
+  --fm-dur-press: 80ms;
+  --fm-dur-fast: 120ms;
+  --fm-dur-base: 200ms;
+  --fm-dur-slow: 300ms;
+}

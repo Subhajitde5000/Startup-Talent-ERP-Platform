@@ -1,25 +1,42 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Suspense, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Search, MapPin, Table2, Grid2X2 } from 'lucide-react';
-import MentorPageShell from '../mentor-page-shell';
-import { Card } from '../mentor-data';
-import { api, ApiError } from '@/lib/api/client';
-import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
 import {
-  MENTORSHIP_STATUS_CHIP,
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Icon,
+  PageHeader,
+  SearchPill,
+  StatCard,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
+import { api, ApiError } from '@/lib/api/client';
+import {
   MENTORSHIP_STATUS_LABEL,
   STAGE_LABEL,
   formatDate,
   formatInstant,
 } from '@/lib/mentorship-labels';
+import { MentorStartupsSkeleton } from './loading';
 
 /** Statuses that mean "this engagement has not ended". */
 const OPEN_STATUSES = ['active', 'paused'];
 
-export default function MentorStartupsPage() {
-  const [toast, setToast] = useState('');
+function statusBadgeVariant(status) {
+  if (status === 'active' || status === 'completed') return 'green';
+  if (status === 'requested' || status === 'paused') return 'warn';
+  return 'neutral';
+}
+
+function MentorStartupsContent() {
+  const { toast } = useToast();
   const [statusFilter, setStatusFilter] = useState('Active');
   const [view, setView] = useState('Cards');
   const [search, setSearch] = useState('');
@@ -28,11 +45,6 @@ export default function MentorStartupsPage() {
   const [phase, setPhase] = useState('loading'); // loading|ready|error
   const [loadError, setLoadError] = useState('');
   const [reload, setReload] = useState(0);
-
-  const notify = useCallback((x) => {
-    setToast(x);
-    setTimeout(() => setToast(''), 2600);
-  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -61,9 +73,7 @@ export default function MentorStartupsPage() {
     const open = mentorships.filter((m) => OPEN_STATUSES.includes(m.status));
     const active = open.filter((m) => m.status === 'active');
     const paused = open.filter((m) => m.status === 'paused');
-    const past = mentorships.filter(
-      (m) => !OPEN_STATUSES.includes(m.status),
-    );
+    const past = mentorships.filter((m) => !OPEN_STATUSES.includes(m.status));
     return { open, active, paused, past };
   }, [mentorships]);
 
@@ -84,161 +94,176 @@ export default function MentorStartupsPage() {
   const startupCard = (m) => {
     const s = m.startup;
     return (
-      <article
+      <Card
         key={m.id}
-        className="rounded-xl border border-[#E5E1D8] bg-white p-5 transition hover:border-[#A0A7B4]"
+        style={{ display: 'flex', flexDirection: 'column', justifyContent: 'space-between', gap: 12 }}
       >
-        <div className="flex items-start gap-3">
-          <span className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-[#F3EBDD] font-serif text-lg font-semibold text-[#806236]">
-            {s.avatar_initials || '–'}
-          </span>
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="font-semibold text-[#0F1B2D]">{s.display_name}</h2>
+        <div>
+          <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12, minWidth: 0 }}>
+              <Avatar name={s.display_name || 'Startup'} size={46} />
+              <div style={{ minWidth: 0 }}>
+                <h2 style={{ margin: 0, fontWeight: 700, fontSize: 16, color: 'var(--fm-ink)' }}>
+                  {s.display_name}
+                </h2>
+                <p className="fm-muted" style={{ margin: '4px 0 0', fontSize: 12 }}>
+                  {s.tagline || 'No tagline added yet.'}
+                </p>
+              </div>
             </div>
-            <p className="mt-1 text-xs text-[#4A5568]">
-              {s.tagline || 'No tagline added yet.'}
-            </p>
+            <Badge variant={statusBadgeVariant(m.status)}>
+              {MENTORSHIP_STATUS_LABEL[m.status] || m.status}
+            </Badge>
           </div>
-          <span
-            className={`rounded-full px-2 py-1 text-xs font-semibold ${
-              MENTORSHIP_STATUS_CHIP[m.status] || ''
-            }`}
-          >
-            {MENTORSHIP_STATUS_LABEL[m.status] || m.status}
-          </span>
-        </div>
-        <div className="mt-3 flex flex-wrap gap-2 text-xs text-[#4A5568]">
-          <span className="rounded-full bg-[#F3EBDD] px-2.5 py-1 font-medium text-[#806236]">
-            Stage: {s.stage ? STAGE_LABEL[s.stage] || s.stage : 'Not set'}
-          </span>
-          {s.sector && <span>{s.sector}</span>}
-          {s.city && (
-            <span>
-              <MapPin className="mr-1 inline" size={11} />
-              {s.city}
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+            <Badge variant="warn">
+              Stage: {s.stage ? STAGE_LABEL[s.stage] || s.stage : 'Not set'}
+            </Badge>
+            {s.sector && <Badge variant="neutral">{s.sector}</Badge>}
+            {s.city && <Badge variant="neutral">{s.city}</Badge>}
+          </div>
+
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, marginTop: 12, fontSize: 12 }}>
+            <Badge variant="neutral">
+              {m.fee_amount
+                ? 'Fee terms agreed'
+                : m.cadence
+                  ? `Cadence: ${m.cadence}`
+                  : 'No cadence set'}
+            </Badge>
+            <span className="fm-muted">
+              Next session: {formatInstant(m.next_session_at) || 'not scheduled'}
             </span>
-          )}
+          </div>
         </div>
-        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <span className="rounded-full bg-[#F3F4F6] px-2.5 py-1 text-xs text-[#4A5568]">
-            {m.fee_amount
-              ? 'Fee terms agreed'
-              : m.cadence
-                ? `Cadence: ${m.cadence}`
-                : 'No cadence set'}
-          </span>
-          <span className="text-xs text-[#4A5568]">
-            Next session:{' '}
-            {formatInstant(m.next_session_at) || 'not scheduled'}
-          </span>
-        </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#E5E1D8] pt-3">
-          <small className="text-xs text-[#4A5568]">
+
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, borderTop: '1px solid var(--fm-border)', paddingTop: 12 }}>
+          <span className="fm-muted" style={{ fontSize: 12 }}>
             Started {formatDate(m.started_on) || '—'} · Needs:{' '}
             {m.needs.length ? m.needs.join(', ') : 'not specified'}
-          </small>
-          <div className="flex gap-2">
+          </span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <Button
+              variant="sm"
+              onClick={() =>
+                toast({
+                  title: 'Messaging arrives in a later step — nothing was sent.',
+                  variant: 'info',
+                })
+              }
+            >
+              <Icon name="message" size={14} />
+              Message
+            </Button>
             <Link
               href={`/mentor/startups/${m.id}`}
-              className="inline-flex min-h-9 items-center rounded-lg border border-[#E5E1D8] px-3 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
+              className="fm-btn fm-btn--dark"
+              style={{ minHeight: 36, padding: '0 14px', fontSize: 12, color: 'var(--fm-cream)' }}
             >
-              Open workspace
+              <span>Open workspace</span>
+              <Icon name="dashboard" size={14} />
             </Link>
-            <button
-              type="button"
-              onClick={() =>
-                notify('Messaging arrives in a later step — nothing was sent.')
-              }
-              className="text-xs font-semibold text-[#9A7A45]"
-            >
-              Message
-            </button>
           </div>
         </div>
-      </article>
+      </Card>
     );
   };
 
   const renderList = () => {
-    if (phase === 'loading') return <LoadingBlock label="Loading your startups…" rows={2} />;
-    if (phase === 'error')
-      return <ErrorBlock message={loadError} onRetry={() => setReload((n) => n + 1)} />;
+    if (phase === 'loading') return <MentorStartupsSkeleton />;
+    if (phase === 'error') {
+      return (
+        <Card variant="warn">
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Icon name="warning" size={18} />
+              <span>{loadError}</span>
+            </div>
+            <Button variant="sm" onClick={() => setReload((n) => n + 1)}>
+              Retry
+            </Button>
+          </div>
+        </Card>
+      );
+    }
     if (visible.length === 0) {
       return (
-        <EmptyBlock
-          title={
-            search
-              ? 'No startups match that search'
-              : statusFilter === 'Active'
-                ? 'No active mentorships'
-                : statusFilter === 'Paused'
-                  ? 'No paused mentorships'
-                  : 'No past mentorships'
-          }
-          hint={
-            search
-              ? 'Clear the search to see every startup in this tab.'
-              : statusFilter === 'Active'
-                ? 'Accept a request from the Requests page to start a mentorship.'
-                : statusFilter === 'Paused'
-                  ? 'Mentorships you pause will be listed here.'
-                  : 'Completed, declined and cancelled mentorships are kept here.'
-          }
-        >
-          {statusFilter === 'Active' && !search && (
-            <Link
-              href="/mentor/requests"
-              className="rounded-lg bg-[#0F1B2D] px-3 py-2 text-xs font-semibold text-white hover:bg-[#1C2B42]"
-            >
-              Review requests
-            </Link>
-          )}
-        </EmptyBlock>
+        <Card variant="lg">
+          <EmptyState
+            icon={search ? 'search' : 'team'}
+            title={
+              search
+                ? 'No startups match that search'
+                : statusFilter === 'Active'
+                  ? 'No active mentorships'
+                  : statusFilter === 'Paused'
+                    ? 'No paused mentorships'
+                    : 'No past mentorships'
+            }
+            description={
+              search
+                ? 'Clear the search to see every startup in this tab.'
+                : statusFilter === 'Active'
+                  ? 'Accept a request from the Requests page to start a mentorship.'
+                  : statusFilter === 'Paused'
+                    ? 'Mentorships you pause will be listed here.'
+                    : 'Completed, declined and cancelled mentorships are kept here.'
+            }
+            action={
+              search ? (
+                <Button variant="ghost" onClick={() => setSearch('')}>
+                  Clear search
+                </Button>
+              ) : statusFilter === 'Active' ? (
+                <Link href="/mentor/requests" className="fm-btn fm-btn--primary">
+                  Review requests
+                </Link>
+              ) : undefined
+            }
+          />
+        </Card>
       );
     }
 
     if (statusFilter === 'Active' && view === 'Table') {
       return (
-        <Card title="Active mentorships">
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[750px] text-left text-xs">
-              <thead className="border-b border-[#E5E1D8] text-[#4A5568]">
-                <tr>
-                  {['Startup', 'Stage', 'Status', 'Started', 'Next session', ''].map((x) => (
-                    <th key={x} className="py-3 font-medium">
-                      {x}
-                    </th>
-                  ))}
+        <Card variant="lg">
+          <h2 className="fm-section-title" style={{ marginBottom: 12 }}>Active mentorships</h2>
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+              <thead>
+                <tr style={{ borderBottom: '1px solid var(--fm-border)', color: 'var(--fm-muted)', fontSize: 12 }}>
+                  <th style={{ padding: '10px 8px', fontWeight: 600 }}>Startup</th>
+                  <th style={{ padding: '10px 8px', fontWeight: 600 }}>Stage</th>
+                  <th style={{ padding: '10px 8px', fontWeight: 600 }}>Status</th>
+                  <th style={{ padding: '10px 8px', fontWeight: 600 }}>Started</th>
+                  <th style={{ padding: '10px 8px', fontWeight: 600 }}>Next session</th>
+                  <th style={{ padding: '10px 8px', fontWeight: 600, textAlign: 'right' }}>Action</th>
                 </tr>
               </thead>
               <tbody>
                 {visible.map((m) => (
-                  <tr key={m.id} className="border-b border-[#E5E1D8]">
-                    <td className="py-3 font-semibold text-[#0F1B2D]">
+                  <tr key={m.id} style={{ borderBottom: '1px solid var(--fm-border)' }}>
+                    <td style={{ padding: '12px 8px', fontWeight: 700, color: 'var(--fm-ink)' }}>
                       {m.startup.display_name}
                     </td>
-                    <td className="text-[#4A5568]">
+                    <td style={{ padding: '12px 8px' }} className="fm-muted">
                       {m.startup.stage ? STAGE_LABEL[m.startup.stage] || m.startup.stage : '—'}
                     </td>
-                    <td>
-                      <span
-                        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${
-                          MENTORSHIP_STATUS_CHIP[m.status] || ''
-                        }`}
-                      >
+                    <td style={{ padding: '12px 8px' }}>
+                      <Badge variant={statusBadgeVariant(m.status)}>
                         {MENTORSHIP_STATUS_LABEL[m.status] || m.status}
-                      </span>
+                      </Badge>
                     </td>
-                    <td className="text-[#4A5568]">{formatDate(m.started_on) || '—'}</td>
-                    <td className="text-[#4A5568]">
+                    <td style={{ padding: '12px 8px' }} className="fm-muted">
+                      {formatDate(m.started_on) || '—'}
+                    </td>
+                    <td style={{ padding: '12px 8px' }} className="fm-muted">
                       {formatInstant(m.next_session_at) || 'Not scheduled'}
                     </td>
-                    <td>
-                      <Link
-                        href={`/mentor/startups/${m.id}`}
-                        className="font-semibold text-[#9A7A45]"
-                      >
+                    <td style={{ padding: '12px 8px', textAlign: 'right' }}>
+                      <Link href={`/mentor/startups/${m.id}`} className="fm-link">
                         Open
                       </Link>
                     </td>
@@ -251,77 +276,113 @@ export default function MentorStartupsPage() {
       );
     }
 
-    return <div className="grid gap-4 lg:grid-cols-2">{visible.map(startupCard)}</div>;
+    return (
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 16 }}>
+        {visible.map(startupCard)}
+      </div>
+    );
   };
 
   return (
-    <MentorPageShell active="My startups" toast={toast} notify={notify}>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <p className="text-sm text-[#4A5568]">
-            Mentor workspace <span className="mx-2 text-[#B8955A]">·</span> Forma
-          </p>
-          <h1 className="serif mt-1 text-[30px] font-semibold text-[#0F1B2D]">My startups</h1>
-          <p className="mt-1 text-sm text-[#4A5568]">
-            Manage active mentorships and keep each startup moving.
-          </p>
-        </div>
-      </div>
+    <AppShell role="mentor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'My startups' },
+          ]}
+          title="My startups"
+          subtitle="Manage active mentorships and keep each startup moving."
+          actions={
+            <Link href="/mentor/discover" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
+              <Icon name="search" size={16} />
+              <span>Discover startups</span>
+            </Link>
+          }
+        />
 
-      <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          ['Active', buckets.active.length],
-          ['Paused', buckets.paused.length],
-          ['Past', buckets.past.length],
-          ['Total', mentorships.length],
-        ].map(([x, v]) => (
-          <div key={x} className="rounded-xl border border-[#E5E1D8] bg-white p-4">
-            <p className="text-xs text-[#4A5568]">{x}</p>
-            <b className="serif mt-1 block text-2xl text-[#0F1B2D]">
-              {phase === 'ready' ? String(v) : '—'}
-            </b>
+        {/* KPI Stat Row */}
+        <div className="fm-row">
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <StatCard
+              label="Active"
+              icon="team"
+              value={phase === 'ready' ? buckets.active.length : undefined}
+              hint="Current engagements"
+            />
           </div>
-        ))}
-      </div>
-
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <div className="flex gap-1 rounded-lg border border-[#E5E1D8] bg-white p-1">
-          {['Active', 'Paused', 'Past'].map((x) => (
-            <button
-              type="button"
-              onClick={() => setStatusFilter(x)}
-              key={x}
-              className={`rounded-md px-3 py-2 text-xs font-medium transition-colors ${
-                statusFilter === x
-                  ? 'bg-[#0F1B2D] text-white'
-                  : 'text-[#4A5568] hover:text-[#0F1B2D]'
-              }`}
-            >
-              {x}
-            </button>
-          ))}
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <StatCard
+              label="Paused"
+              icon="runway"
+              value={phase === 'ready' ? buckets.paused.length : undefined}
+              hint="Temporarily on hold"
+            />
+          </div>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <StatCard
+              label="Past"
+              icon="deliverables"
+              value={phase === 'ready' ? buckets.past.length : undefined}
+              hint="Completed or closed"
+            />
+          </div>
+          <div style={{ flex: '1 1 180px', minWidth: 0 }}>
+            <StatCard
+              label="Total"
+              icon="startupProfile"
+              value={phase === 'ready' ? mentorships.length : undefined}
+              actionLabel="Review requests"
+              actionHref="/mentor/requests"
+            />
+          </div>
         </div>
-        <div className="relative min-w-[170px] flex-1">
-          <Search size={15} className="absolute left-3 top-3 text-[#A0A7B4]" />
-          <input
-            aria-label="Search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search startups"
-            className="h-10 w-full rounded-lg border border-[#E5E1D8] bg-white pl-9 text-xs focus:border-[#0F1B2D] focus:outline-none"
-          />
-        </div>
-        <button
-          type="button"
-          onClick={() => setView(view === 'Cards' ? 'Table' : 'Cards')}
-          className="grid h-10 w-10 place-items-center rounded-lg border border-[#E5E1D8] bg-white text-[#4A5568] hover:text-[#0F1B2D]"
-          aria-label="Toggle view"
-        >
-          {view === 'Cards' ? <Table2 size={16} /> : <Grid2X2 size={16} />}
-        </button>
-      </div>
 
-      {renderList()}
-    </MentorPageShell>
+        {/* Filter & Search Bar */}
+        <Card>
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+            <FilterChips
+              value={statusFilter}
+              onChange={setStatusFilter}
+              options={[
+                { value: 'Active', label: 'Active' },
+                { value: 'Paused', label: 'Paused' },
+                { value: 'Past', label: 'Past' },
+              ]}
+            />
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flex: '1 1 240px', justifyContent: 'flex-end' }}>
+              <div style={{ minWidth: 200, flex: '1 1 200px', maxWidth: 320 }}>
+                <SearchPill
+                  value={search}
+                  onChange={setSearch}
+                  placeholder="Search startups"
+                />
+              </div>
+              <Button
+                variant="ghost"
+                aria-label={view === 'Cards' ? 'Switch to table view' : 'Switch to cards view'}
+                onClick={() => setView(view === 'Cards' ? 'Table' : 'Cards')}
+              >
+                <Icon name={view === 'Cards' ? 'tasks' : 'dashboard'} size={16} />
+                <span>{view === 'Cards' ? 'Table' : 'Cards'}</span>
+              </Button>
+            </div>
+          </div>
+        </Card>
+
+        {renderList()}
+      </div>
+    </AppShell>
+  );
+}
+
+export default function MentorStartupsPage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorStartupsSkeleton />}>
+        <MentorStartupsContent />
+      </Suspense>
+    </ToastProvider>
   );
 }

@@ -1,1 +1,11 @@
-import InvestorApp from '../investor-app';export default function Page(){return <InvestorApp page="discover"/>}
+import { Suspense } from 'react';
+import DiscoverInvestorsPage from './discover-page';
+import Loading from './loading';
+
+export default function Page() {
+  return (
+    <Suspense fallback={<Loading />}>
+      <DiscoverInvestorsPage />
+    </Suspense>
+  );
+}

@@ -1,35 +1,22 @@
 'use client';
 
-import React, { useState, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import {
-  Camera,
-  Upload,
-  User,
-  Building2,
-  MapPin,
-  Mail,
-  Phone,
-  GraduationCap,
-  Briefcase,
-  FileText,
-  Linkedin,
-  Twitter,
-  Github,
-  Globe,
-  CheckCircle2,
-  ArrowLeft,
-  Save,
-  Trash2,
-  Sparkles,
-  ShieldCheck,
-  Eye,
-  Scale,
-} from 'lucide-react';
-import { StartupShell } from '@/components';
 import { useAuth } from '@/lib/auth-context';
 import { api, ApiError } from '@/lib/api/client';
+import {
+  AppShell,
+  Badge,
+  Button,
+  Card,
+  Icon,
+  PageHeader,
+  ProgressBar,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
+import { EditUserProfileSkeleton } from './loading';
 
 function initialsFrom(name) {
   return (name || '?')
@@ -40,53 +27,164 @@ function initialsFrom(name) {
     .join('');
 }
 
-export default function StartupUserProfileEditPage() {
+function parseEditLines(value) {
+  const lines = String(value || '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter(Boolean);
+  return lines.length > 0 ? lines : [''];
+}
+
+function joinLines(items) {
+  return (items || [])
+    .map((item) => String(item || '').trim())
+    .filter(Boolean)
+    .join('\n');
+}
+
+const PRESET_COLORS = [
+  { hex: '#1F3D33', name: 'Deep forest' },
+  { hex: '#1F5C46', name: 'Forest' },
+  { hex: '#1D1B16', name: 'Ink' },
+  { hex: '#7A4B00', name: 'Amber' },
+  { hex: '#6B665B', name: 'Warm slate' },
+];
+
+const inputStyle = {
+  width: '100%',
+  height: 44,
+  borderRadius: 12,
+  border: '1px solid var(--fm-border)',
+  background: 'var(--fm-surface)',
+  padding: '0 12px',
+  fontSize: 14,
+  color: 'var(--fm-ink)',
+};
+
+const disabledInputStyle = {
+  ...inputStyle,
+  background: 'var(--fm-bg)',
+  color: 'var(--fm-muted)',
+  cursor: 'not-allowed',
+};
+
+const textareaStyle = {
+  width: '100%',
+  borderRadius: 12,
+  border: '1px solid var(--fm-border)',
+  background: 'var(--fm-surface)',
+  padding: 12,
+  fontSize: 14,
+  lineHeight: 1.5,
+  color: 'var(--fm-ink)',
+};
+
+const labelStyle = {
+  display: 'flex',
+  flexDirection: 'column',
+  gap: 6,
+  fontSize: 13,
+  fontWeight: 600,
+};
+
+function StartupUserProfileEditInner() {
   const router = useRouter();
-  const { user, refreshUser } = useAuth();
+  const { user, loading, refreshUser } = useAuth();
+  const { toast } = useToast();
   const fileInputRef = useRef(null);
-  const [toast, setToast] = useState('');
   const [saving, setSaving] = useState(false);
 
-  const notify = (msg) => {
-    setToast(msg);
-    setTimeout(() => setToast(''), 3000);
-  };
-
-  // Form state seeded from the session user (RoleGuard guarantees it is loaded).
   const [formData, setFormData] = useState(() => ({
     name: user?.display_name || '',
     title: user?.headline || '',
-    company: '', // derived from the user's organization (Step 3b)
+    company: '',
     dinNumber: user?.din_number || '',
     location: user?.region || '',
     email: user?.email || '',
     phone: user?.phone || '',
-    education: user?.education || '',
-    priorRole: user?.prior_role || '',
+    educations: parseEditLines(user?.education),
+    priorRoles: parseEditLines(user?.prior_role),
     bio: user?.bio || '',
     founderVision: user?.founder_vision || '',
     avatarUrl: user?.avatar_url || '',
     avatarInitials: user?.avatar_initials || initialsFrom(user?.display_name),
     avatarBg:
       (typeof window !== 'undefined' && window.localStorage.getItem('forma.avatar_bg')) ||
-      '#0F1B2D',
+      '#1F3D33',
     linkedin: user?.linkedin_url || '',
     twitter: user?.twitter_url || '',
     github: user?.github_url || '',
     personalSite: user?.website_url || '',
   }));
 
-  // File uploads need signed URLs (Step 4) — kept inert rather than faked.
-  const handleImageUpload = () => {
-    notify('Photo upload arrives with file storage (Step 4). Add an image URL instead.');
-  };
+  useEffect(() => {
+    if (!user) return;
+    setFormData((prev) => ({
+      ...prev,
+      name: user.display_name || '',
+      title: user.headline || '',
+      dinNumber: user.din_number || '',
+      location: user.region || '',
+      email: user.email || '',
+      phone: user.phone || '',
+      educations: parseEditLines(user.education),
+      priorRoles: parseEditLines(user.prior_role),
+      bio: user.bio || '',
+      founderVision: user.founder_vision || '',
+      avatarUrl: user.avatar_url || '',
+      avatarInitials: user.avatar_initials || initialsFrom(user.display_name),
+      linkedin: user.linkedin_url || '',
+      twitter: user.twitter_url || '',
+      github: user.github_url || '',
+      personalSite: user.website_url || '',
+    }));
 
-  // Preset Avatars (monogram color is display-only, kept in local storage)
-  const presetColors = ['#0F1B2D', '#1E3A8A', '#065F46', '#7C2D12', '#4C1D95', '#831843'];
+    let active = true;
+    api.organizations
+      .mine()
+      .then((orgs) => {
+        if (!active || !Array.isArray(orgs)) return;
+        const startupOrg = orgs.find((o) => o.kind === 'startup') || orgs[0];
+        if (startupOrg?.name) {
+          setFormData((prev) => ({ ...prev, company: startupOrg.name }));
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [user]);
+
+  const handleImageUpload = () => {
+    toast({
+      title: 'Photo upload arrives with file storage (Step 4). Add an image URL instead.',
+    });
+  };
 
   const pickAvatarBg = (col) => {
     setFormData((prev) => ({ ...prev, avatarBg: col }));
     if (typeof window !== 'undefined') window.localStorage.setItem('forma.avatar_bg', col);
+  };
+
+  const updateListField = (key, index, value) => {
+    setFormData((prev) => ({
+      ...prev,
+      [key]: prev[key].map((item, i) => (i === index ? value : item)),
+    }));
+  };
+
+  const addListField = (key) => {
+    setFormData((prev) => ({
+      ...prev,
+      [key]: [...prev[key], ''],
+    }));
+  };
+
+  const removeListField = (key, index) => {
+    setFormData((prev) => {
+      const next = prev[key].filter((_, i) => i !== index);
+      return { ...prev, [key]: next.length > 0 ? next : [''] };
+    });
   };
 
   const handleSave = async (e) => {
@@ -100,8 +198,8 @@ export default function StartupUserProfileEditPage() {
         din_number: formData.dinNumber || null,
         region: formData.location || null,
         phone: formData.phone || null,
-        education: formData.education || null,
-        prior_role: formData.priorRole || null,
+        education: joinLines(formData.educations) || null,
+        prior_role: joinLines(formData.priorRoles) || null,
         bio: formData.bio || null,
         founder_vision: formData.founderVision || null,
         avatar_url: formData.avatarUrl || null,
@@ -112,407 +210,560 @@ export default function StartupUserProfileEditPage() {
         website_url: formData.personalSite || null,
       });
       await refreshUser();
-      notify('Founder profile changes saved successfully.');
+      toast({ title: 'Founder profile changes saved successfully.' });
       setTimeout(() => {
         router.push('/startup/user-profile');
       }, 1200);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not save your profile. Please try again.');
+      toast({
+        title: err instanceof ApiError ? err.message : 'Could not save your profile. Please try again.',
+        variant: 'warn',
+      });
     } finally {
       setSaving(false);
     }
   };
 
+  const trackedFields = [
+    formData.name,
+    formData.title,
+    formData.location,
+    formData.bio,
+    formData.founderVision,
+    joinLines(formData.educations),
+    joinLines(formData.priorRoles),
+    formData.linkedin || formData.personalSite,
+  ];
+  const filledCount = trackedFields.filter((v) => String(v || '').trim().length > 0).length;
+  const completionPct = Math.round((filledCount / trackedFields.length) * 100);
+
   return (
-    <StartupShell
-      active="Founder Profile"
-      title="Edit Founder Personal Profile"
-      description="Update your founder personal bio, profile picture (DP), executive credentials, and public visibility."
-      backHref="/startup/user-profile"
-      backLabel="← Personal Profile"
-    >
-      <div className="mx-auto max-w-4xl px-4 py-8 sm:px-6">
-        {toast && (
-          <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2 rounded-lg bg-[#0F1B2D] px-4 py-3 text-xs font-semibold text-white shadow-xl animate-in fade-in">
-            <CheckCircle2 size={16} className="text-[#B8955A]" />
-            <span>{toast}</span>
-          </div>
-        )}
+    <AppShell role="startup" userName={formData.name || user?.display_name} userAvatarUrl={formData.avatarUrl || user?.avatar_url}>
+      {loading ? (
+        <EditUserProfileSkeleton />
+      ) : (
+        <>
+          <PageHeader
+            breadcrumbs={[
+              { label: 'Personal Profile', href: '/startup/user-profile' },
+              { label: 'Edit' },
+            ]}
+            title="Edit Founder Personal Profile"
+            subtitle="Update your founder bio, monogram or photo, credentials, and verification links."
+            actions={
+              <>
+                <Link href="/startup/user-profile" className="fm-btn fm-btn--ghost">
+                  Cancel
+                </Link>
+                <Button type="submit" form="founder-edit-form" variant="dark" loading={saving}>
+                  <Icon name="done" size={16} />
+                  {saving ? 'Saving…' : 'Save profile'}
+                </Button>
+              </>
+            }
+          />
 
-        {/* Back Link & Header */}
-        <div className="mb-6 flex items-center justify-between border-b border-[#E5E1D8] pb-4">
-          <div>
-            <Link
-              href="/startup/user-profile"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#5A6E85] hover:text-[#0F1B2D] transition mb-1"
-            >
-              <ArrowLeft size={14} /> Back to Personal Profile
-            </Link>
-            <h1 className="font-serif text-2xl font-bold text-[#0F1B2D]">
-              Edit Founder Personal Profile
-            </h1>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Link href="/startup/user-profile">
-              <button
-                type="button"
-                className="rounded-lg border border-[#E5E1D8] bg-white px-4 py-2 text-xs font-semibold text-[#5A6E85] hover:bg-[#FAF8F4] transition shadow-xs"
-              >
-                Cancel
-              </button>
-            </Link>
-            <button
-              type="submit"
-              form="founder-edit-form"
-              disabled={saving}
-              className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs disabled:opacity-60"
-            >
-              <Save size={14} className="text-[#B8955A]" />
-              {saving ? 'Saving…' : 'Save Profile'}
-            </button>
-          </div>
-        </div>
-
-        <form id="founder-edit-form" onSubmit={handleSave} className="space-y-8">
-          {/* SECTION 1: PROFILE PICTURE (DP) */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Camera size={18} className="text-[#B8955A]" />
-              Profile Picture (Display Picture)
-            </h2>
-            <p className="text-xs text-[#5A6E85] mb-5">
-              Upload a high-resolution headshot or customize your monogram avatar. Appears on your founder profile, community answers, and deals.
-            </p>
-
-            <div className="flex flex-col sm:flex-row items-center gap-6">
-              {/* DP Preview */}
-              <div className="relative group">
-                <div
-                  className="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-full font-serif text-2xl font-bold text-white shadow-md border-2 border-white ring-2 ring-[#B8955A]/40"
-                  style={{ backgroundColor: formData.avatarBg }}
-                >
-                  {formData.avatarUrl ? (
-                    <img
-                      src={formData.avatarUrl}
-                      alt={formData.name}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <span>{formData.avatarInitials || 'AK'}</span>
-                  )}
-                </div>
-
-                {/* Overlay trigger */}
-                <button
-                  type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="absolute inset-0 flex items-center justify-center rounded-full bg-black/40 opacity-0 group-hover:opacity-100 transition-opacity text-white"
-                  title="Upload new photo"
-                >
-                  <Camera size={22} />
-                </button>
+          <div style={{ maxWidth: 880, width: '100%', marginInline: 'auto', display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+            <Card>
+              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 8 }}>
+                <span style={{ fontWeight: 600 }}>Profile completeness</span>
+                <span style={{ color: 'var(--fm-muted)' }}>{completionPct}%</span>
               </div>
+              <ProgressBar value={completionPct} label="Founder profile completeness" />
+            </Card>
 
-              {/* Upload Controls */}
-              <div className="space-y-3 text-center sm:text-left">
-                <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2.5">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/png, image/jpeg, image/webp"
-                    disabled
-                    className="hidden"
-                  />
-                  <button
-                    type="button"
-                    onClick={handleImageUpload}
-                    className="flex items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3.5 py-1.5 text-xs font-bold text-[#7B8CA3] cursor-not-allowed"
-                    title="File uploads arrive with Step 4"
-                  >
-                    <Upload size={13} />
-                    Upload New Photo
-                  </button>
-
-                  {formData.avatarUrl && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setFormData((prev) => ({ ...prev, avatarUrl: '' }));
-                        notify('Custom photo removed. Reverted to monogram.');
-                      }}
-                      className="flex items-center gap-1 rounded-lg border border-rose-200 px-3 py-1.5 text-xs font-semibold text-rose-700 hover:bg-rose-50 transition"
-                    >
-                      <Trash2 size={13} />
-                      Remove Photo
-                    </button>
-                  )}
-                </div>
-                <p className="text-[11px] text-[#7B8CA3]">
-                  Recommended: Square JPG or PNG, at least 400x400px (Max 5MB).
+            <form
+              id="founder-edit-form"
+              onSubmit={handleSave}
+              style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}
+            >
+              {/* Section 1: Profile Picture / Monogram */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name="users" size={18} />
+                  Profile Picture (Display Picture)
+                </h2>
+                <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--fm-muted)' }}>
+                  Customize your monogram avatar. Appears on your founder profile, community answers, and deals.
                 </p>
 
-                {/* Avatar Color Palette (when photo is not active) */}
-                <div className="flex items-center justify-center sm:justify-start gap-1.5 pt-1">
-                  <span className="text-[11px] font-semibold text-[#5A6E85] mr-1">Monogram Color:</span>
-                  {presetColors.map((col) => (
-                    <button
-                      key={col}
-                      type="button"
-                      onClick={() => pickAvatarBg(col)}
-                      className={`h-5 w-5 rounded-full border-2 transition ${
-                        formData.avatarBg === col ? 'border-[#0F1B2D] scale-110' : 'border-white'
-                      }`}
-                      style={{ backgroundColor: col }}
-                      title={`Select ${col}`}
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20 }}>
+                  <div
+                    style={{
+                      width: 88,
+                      height: 88,
+                      borderRadius: '50%',
+                      overflow: 'hidden',
+                      display: 'grid',
+                      placeItems: 'center',
+                      backgroundColor: formData.avatarBg,
+                      color: '#fff',
+                      fontFamily: 'var(--fm-font-display)',
+                      fontSize: 26,
+                      fontWeight: 700,
+                      border: '2px solid var(--fm-border)',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {formData.avatarUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={formData.avatarUrl}
+                        alt={formData.name || 'Founder avatar'}
+                        style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                      />
+                    ) : (
+                      <span>{formData.avatarInitials || '?'}</span>
+                    )}
+                  </div>
+
+                  <div style={{ flex: '1 1 260px', display: 'flex', flexDirection: 'column', gap: 10 }}>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+                      <input
+                        ref={fileInputRef}
+                        type="file"
+                        accept="image/png, image/jpeg, image/webp"
+                        disabled
+                        style={{ display: 'none' }}
+                      />
+                      <Button
+                        variant="ghost"
+                        onClick={handleImageUpload}
+                        title="File uploads arrive with Step 4"
+                      >
+                        <Icon name="upload" size={16} />
+                        Upload New Photo
+                      </Button>
+
+                      {formData.avatarUrl && (
+                        <Button
+                          variant="ghost"
+                          onClick={() => {
+                            setFormData((prev) => ({ ...prev, avatarUrl: '' }));
+                            toast({ title: 'Custom photo removed. Reverted to monogram.' });
+                          }}
+                        >
+                          <Icon name="delete" size={16} />
+                          Remove Photo
+                        </Button>
+                      )}
+                    </div>
+
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 10 }}>
+                      <label style={labelStyle}>
+                        <span>Avatar Image URL</span>
+                        <input
+                          type="url"
+                          value={formData.avatarUrl}
+                          onChange={(e) => setFormData({ ...formData, avatarUrl: e.target.value })}
+                          placeholder="https://..."
+                          style={inputStyle}
+                        />
+                      </label>
+                      <label style={labelStyle}>
+                        <span>Monogram Initials</span>
+                        <input
+                          type="text"
+                          maxLength={3}
+                          value={formData.avatarInitials}
+                          onChange={(e) => setFormData({ ...formData, avatarInitials: e.target.value.toUpperCase() })}
+                          placeholder="e.g. AK"
+                          style={inputStyle}
+                        />
+                      </label>
+                    </div>
+
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                      <span style={{ fontSize: 12, fontWeight: 600, color: 'var(--fm-muted)' }}>Monogram Color:</span>
+                      {PRESET_COLORS.map((col) => (
+                        <button
+                          key={col.hex}
+                          type="button"
+                          onClick={() => pickAvatarBg(col.hex)}
+                          aria-label={`Select ${col.name} monogram color`}
+                          aria-pressed={formData.avatarBg === col.hex}
+                          style={{
+                            width: 24,
+                            height: 24,
+                            borderRadius: '50%',
+                            backgroundColor: col.hex,
+                            border: formData.avatarBg === col.hex ? '2px solid var(--fm-ink)' : '2px solid var(--fm-surface)',
+                            cursor: 'pointer',
+                            transform: formData.avatarBg === col.hex ? 'scale(1.12)' : 'none',
+                          }}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              </Card>
+
+              {/* Section 2: Founder Information */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name="startupProfile" size={18} />
+                  Founder Information
+                </h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                  <label style={labelStyle}>
+                    <span>Full Name *</span>
+                    <input
+                      type="text"
+                      required
+                      value={formData.name}
+                      onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                      style={inputStyle}
                     />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Executive Role / Title</span>
+                    <input
+                      type="text"
+                      value={formData.title}
+                      onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Associated Company</span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                      <input
+                        type="text"
+                        disabled
+                        value={formData.company}
+                        placeholder="Managed in Startup Profile"
+                        style={disabledInputStyle}
+                      />
+                      <Link href="/startup/profile" className="fm-link" style={{ fontSize: 12, whiteSpace: 'nowrap' }}>
+                        Company Profile
+                      </Link>
+                    </div>
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Phone Number</span>
+                    <input
+                      type="tel"
+                      value={formData.phone}
+                      onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
+                      placeholder="e.g. +91 98765 43210"
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Location (City &amp; Base)</span>
+                    <input
+                      type="text"
+                      value={formData.location}
+                      onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Primary Email</span>
+                    <input
+                      type="email"
+                      disabled
+                      value={formData.email}
+                      style={disabledInputStyle}
+                    />
+                  </label>
+                </div>
+              </Card>
+
+              {/* Section 3: Bio & Founder Vision */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name="readiness" size={18} />
+                  Founder Biography &amp; Vision
+                </h2>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                  <label style={labelStyle}>
+                    <span>Personal Bio &amp; Background</span>
+                    <textarea
+                      rows={5}
+                      value={formData.bio}
+                      onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
+                      style={textareaStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Why I Built This Company (Founder Vision)</span>
+                    <textarea
+                      rows={4}
+                      value={formData.founderVision}
+                      onChange={(e) => setFormData({ ...formData, founderVision: e.target.value })}
+                      style={textareaStyle}
+                    />
+                  </label>
+                </div>
+              </Card>
+
+              {/* Section 4: Education & Track Record */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name="documents" size={18} />
+                  Education &amp; Track Record
+                </h2>
+                <p style={{ margin: '0 0 18px', fontSize: 13, color: 'var(--fm-muted)' }}>
+                  Your career timeline shown to mentors and investors.
+                </p>
+
+                <div style={{ position: 'relative', paddingLeft: 24, display: 'flex', flexDirection: 'column', gap: 18 }}>
+                  <div
+                    aria-hidden="true"
+                    style={{
+                      position: 'absolute',
+                      left: 7,
+                      top: 8,
+                      bottom: 18,
+                      width: 2,
+                      background: 'var(--fm-border)',
+                    }}
+                  />
+
+                  <div style={{ position: 'relative' }}>
+                    <span
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        left: -24,
+                        top: 4,
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        background: 'var(--fm-forest)',
+                        border: '3px solid var(--fm-surface)',
+                        boxShadow: '0 0 0 1px var(--fm-forest)',
+                      }}
+                    />
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+                      <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--fm-ink)' }}>
+                        {formData.title || 'Founder'}
+                      </span>
+                      <Badge variant="ok">Current</Badge>
+                    </div>
+                    <div style={{ fontSize: 12, color: 'var(--fm-muted)', marginTop: 2 }}>
+                      {formData.company ? `${formData.company} · ` : ''}Synced from Founder Information above
+                    </div>
+                  </div>
+
+                  {formData.priorRoles.map((role, idx) => (
+                    <div key={`prior-${idx}`} style={{ position: 'relative' }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: -24,
+                          top: 4,
+                          width: 16,
+                          height: 16,
+                          borderRadius: '50%',
+                          background: 'var(--fm-surface)',
+                          border: '3px solid var(--fm-ink)',
+                        }}
+                      />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {idx === 0 && (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <span style={{ fontSize: 13, fontWeight: 600 }}>Prior Key Experience / Ex-Company</span>
+                            <Button type="button" variant="ghost" onClick={() => addListField('priorRoles')} style={{ height: 30, padding: '0 10px', fontSize: 12 }}>
+                              + Add experience
+                            </Button>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="text"
+                            aria-label={`Prior Key Experience ${idx + 1}`}
+                            value={role}
+                            onChange={(e) => updateListField('priorRoles', idx, e.target.value)}
+                            placeholder="e.g. Ex-Lead PM @ Razorpay"
+                            style={inputStyle}
+                          />
+                          {formData.priorRoles.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              aria-label={`Remove experience ${idx + 1}`}
+                              onClick={() => removeListField('priorRoles', idx)}
+                              style={{ height: 44, padding: '0 12px', flexShrink: 0 }}
+                            >
+                              <Icon name="delete" size={16} />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+
+                  {formData.educations.map((edu, idx) => (
+                    <div key={`edu-${idx}`} style={{ position: 'relative' }}>
+                      <span
+                        aria-hidden="true"
+                        style={{
+                          position: 'absolute',
+                          left: -24,
+                          top: 4,
+                          width: 16,
+                          height: 16,
+                          borderRadius: '50%',
+                          background: 'var(--fm-surface)',
+                          border: '3px solid var(--fm-muted)',
+                        }}
+                      />
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                        {idx === 0 && (
+                          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                            <span style={{ fontSize: 13, fontWeight: 600 }}>Highest Degree &amp; Alma Mater</span>
+                            <Button type="button" variant="ghost" onClick={() => addListField('educations')} style={{ height: 30, padding: '0 10px', fontSize: 12 }}>
+                              + Add education
+                            </Button>
+                          </div>
+                        )}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <input
+                            type="text"
+                            aria-label={`Education ${idx + 1}`}
+                            value={edu}
+                            onChange={(e) => updateListField('educations', idx, e.target.value)}
+                            placeholder="e.g. B.Tech Computer Science, IIT Bombay (2018)"
+                            style={inputStyle}
+                          />
+                          {formData.educations.length > 1 && (
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              aria-label={`Remove education ${idx + 1}`}
+                              onClick={() => removeListField('educations', idx)}
+                              style={{ height: 44, padding: '0 12px', flexShrink: 0 }}
+                            >
+                              <Icon name="delete" size={16} />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </div>
                   ))}
                 </div>
-              </div>
-            </div>
-          </div>
+              </Card>
 
-          {/* SECTION 2: BASIC FOUNDER DETAILS */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <User size={18} className="text-[#B8955A]" />
-              Founder Information
-            </h2>
+              {/* Section 5: Governance & Directorships */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 6px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name="policies" size={18} />
+                  Governance &amp; Directorships
+                </h2>
+                <p style={{ margin: '0 0 16px', fontSize: 13, color: 'var(--fm-muted)' }}>
+                  Your MCA Director Identification Number (DIN) for board &amp; compliance verification.
+                </p>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                  <label style={labelStyle}>
+                    <span>MCA Director Identification Number (DIN)</span>
+                    <input
+                      type="text"
+                      value={formData.dinNumber}
+                      onChange={(e) => setFormData({ ...formData, dinNumber: e.target.value })}
+                      placeholder="e.g. DIN: 08942119"
+                      style={inputStyle}
+                    />
+                  </label>
+                </div>
+              </Card>
 
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Executive Role / Title *
-                </label>
-                <input
-                  type="text"
-                  value={formData.title}
-                  onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Associated Company
-                </label>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    disabled
-                    value={formData.company}
-                    className="w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs font-semibold text-[#0F1B2D] cursor-not-allowed"
-                  />
-                  <Link href="/startup/profile" className="text-xs text-[#B8955A] hover:underline whitespace-nowrap">
-                    Company Profile →
+              {/* Section 6: Equity & Cap Table */}
+              <Card variant="soft">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+                  <div>
+                    <h2 className="fm-display" style={{ margin: '0 0 4px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <Icon name="investors" size={18} />
+                      Equity &amp; Cap Table
+                    </h2>
+                    <p style={{ margin: 0, fontSize: 13, color: 'var(--fm-muted)' }}>
+                      Shareholding, vesting schedule, and cap table records are managed in Rounds.
+                    </p>
+                  </div>
+                  <Link href="/startup/rounds" className="fm-btn fm-btn--ghost">
+                    Open rounds
+                    <Icon name="next" size={14} />
                   </Link>
                 </div>
-              </div>
+              </Card>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  MCA Director Identification Number (DIN)
-                </label>
-                <input
-                  type="text"
-                  value={formData.dinNumber}
-                  onChange={(e) => setFormData({ ...formData, dinNumber: e.target.value })}
-                  placeholder="e.g. DIN: 08942119"
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
+              {/* Section 7: Social Channels */}
+              <Card>
+                <h2 className="fm-display" style={{ margin: '0 0 16px', fontSize: 16, fontWeight: 700, display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <Icon name="openElsewhere" size={18} />
+                  Public Verification Links
+                </h2>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 14 }}>
+                  <label style={labelStyle}>
+                    <span>LinkedIn URL</span>
+                    <input
+                      type="url"
+                      value={formData.linkedin}
+                      onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Twitter / X Profile</span>
+                    <input
+                      type="url"
+                      value={formData.twitter}
+                      onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>GitHub Profile</span>
+                    <input
+                      type="url"
+                      value={formData.github}
+                      onChange={(e) => setFormData({ ...formData, github: e.target.value })}
+                      style={inputStyle}
+                    />
+                  </label>
+                  <label style={labelStyle}>
+                    <span>Personal Website / Blog</span>
+                    <input
+                      type="url"
+                      value={formData.personalSite}
+                      onChange={(e) => setFormData({ ...formData, personalSite: e.target.value })}
+                      style={inputStyle}
+                    />
+                  </label>
+                </div>
+              </Card>
 
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Location (City & Base)
-                </label>
-                <input
-                  type="text"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Primary Email
-                </label>
-                <input
-                  type="email"
-                  disabled
-                  value={formData.email}
-                  className="w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs font-semibold text-[#0F1B2D] cursor-not-allowed"
-                />
-              </div>
-            </div>
+              {/* Save Footer */}
+              <Card variant="soft">
+                <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 14 }}>
+                  <span style={{ fontSize: 13, color: 'var(--fm-muted)' }}>
+                    Changes are saved to your personal founder record and reflected across verified role lounges.
+                  </span>
+                  <div style={{ display: 'flex', gap: 10 }}>
+                    <Link href="/startup/user-profile" className="fm-btn fm-btn--ghost">
+                      Cancel
+                    </Link>
+                    <Button type="submit" variant="primary" loading={saving}>
+                      <Icon name="done" size={16} />
+                      {saving ? 'Saving…' : 'Save Changes'}
+                    </Button>
+                  </div>
+                </div>
+              </Card>
+            </form>
           </div>
+        </>
+      )}
+    </AppShell>
+  );
+}
 
-          {/* SECTION 3: BIO & FOUNDER VISION */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Sparkles size={18} className="text-[#B8955A]" />
-              Founder Biography & Vision
-            </h2>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Personal Bio & Background
-              </label>
-              <textarea
-                rows={5}
-                value={formData.bio}
-                onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
-                className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                Why I Built This Company (Founder Vision)
-              </label>
-              <textarea
-                rows={4}
-                value={formData.founderVision}
-                onChange={(e) => setFormData({ ...formData, founderVision: e.target.value })}
-                className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] leading-relaxed focus:border-[#0F1B2D] focus:outline-none"
-              />
-            </div>
-          </div>
-
-          {/* SECTION 4: EDUCATION & PRIOR EXPERIENCE */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <GraduationCap size={18} className="text-[#B8955A]" />
-              Alumni Networks & Prior Track Record
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Highest Degree & Alma Mater
-                </label>
-                <input
-                  type="text"
-                  value={formData.education}
-                  onChange={(e) => setFormData({ ...formData, education: e.target.value })}
-                  placeholder="e.g. B.Tech Computer Science, IIT Bombay (2018)"
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Prior Key Experience / Ex-Company
-                </label>
-                <input
-                  type="text"
-                  value={formData.priorRole}
-                  onChange={(e) => setFormData({ ...formData, priorRole: e.target.value })}
-                  placeholder="e.g. Ex-Lead PM @ Razorpay"
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SECTION 5: SOCIAL CHANNELS */}
-          <div className="rounded-2xl border border-[#E5E1D8] bg-white p-6 shadow-sm space-y-4">
-            <h2 className="font-serif text-base font-bold text-[#0F1B2D] mb-1 flex items-center gap-2">
-              <Globe size={18} className="text-[#B8955A]" />
-              Public Verification Links
-            </h2>
-
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  LinkedIn URL
-                </label>
-                <input
-                  type="url"
-                  value={formData.linkedin}
-                  onChange={(e) => setFormData({ ...formData, linkedin: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Twitter / X Profile
-                </label>
-                <input
-                  type="url"
-                  value={formData.twitter}
-                  onChange={(e) => setFormData({ ...formData, twitter: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  GitHub Profile
-                </label>
-                <input
-                  type="url"
-                  value={formData.github}
-                  onChange={(e) => setFormData({ ...formData, github: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
-                  Personal Website / Blog
-                </label>
-                <input
-                  type="url"
-                  value={formData.personalSite}
-                  onChange={(e) => setFormData({ ...formData, personalSite: e.target.value })}
-                  className="w-full rounded-lg border border-[#E5E1D8] px-3 py-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* SAVE BUTTON FOOTER */}
-          <div className="flex items-center justify-between rounded-2xl border border-[#E5E1D8] bg-white p-4 shadow-sm">
-            <span className="text-xs text-[#5A6E85]">
-              Changes are saved to your personal founder record and reflected across verified role lounges.
-            </span>
-            <div className="flex items-center gap-2">
-              <Link href="/startup/user-profile">
-                <button
-                  type="button"
-                  className="rounded-lg border border-[#E5E1D8] px-4 py-2 text-xs font-semibold text-[#5A6E85] hover:bg-[#FAF8F4]"
-                >
-                  Cancel
-                </button>
-              </Link>
-              <button
-                type="submit"
-                disabled={saving}
-                className="flex items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-6 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] transition shadow-xs disabled:opacity-60"
-              >
-                <Save size={14} className="text-[#B8955A]" />
-                {saving ? 'Saving…' : 'Save Changes'}
-              </button>
-            </div>
-          </div>
-        </form>
-      </div>
-    </StartupShell>
+export default function StartupUserProfileEditPage() {
+  return (
+    <ToastProvider>
+      <StartupUserProfileEditInner />
+    </ToastProvider>
   );
 }

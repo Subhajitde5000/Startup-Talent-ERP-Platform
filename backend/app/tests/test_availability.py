@@ -516,3 +516,30 @@ async def test_a_booked_session_is_not_offered(client: AsyncClient) -> None:
     )
     assert after.status_code == 200, after.text
     assert after.json()["total"] == 0, after.text
+
+
+@pytest.mark.asyncio
+async def test_my_slots_works_even_when_private_or_no_handle(client: AsyncClient) -> None:
+    """GET /mentor/availability/slots returns the mentor's own open slots
+    even if their profile is private or they have no public handle."""
+    mentor = await _mentor(client, "m-priv@c8.dev", "priv_mentor")
+    await client.patch(
+        "/api/v1/users/me",
+        json={"profile_public": False, "handle": None},
+        headers=mentor["headers"],
+    )
+    target = datetime.now(UTC).date() + timedelta(days=3)
+    put_res = await client.put(
+        "/api/v1/mentor/availability",
+        json={"slots": [_slot(target.weekday(), "10:00", "11:00")]},
+        headers=mentor["headers"],
+    )
+    assert put_res.status_code == 200, put_res.text
+
+    mine = await client.get(
+        "/api/v1/mentor/availability/slots",
+        params={"from": target.isoformat(), "days": 1},
+        headers=mentor["headers"],
+    )
+    assert mine.status_code == 200, mine.text
+    assert mine.json()["total"] == 1, mine.text

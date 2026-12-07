@@ -1,765 +1,906 @@
 'use client';
-import { useCallback, useEffect, useState } from 'react';
+
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
-import { Bookmark, Send, Check, X } from 'lucide-react';
-import { InvestorShell, Card, Button } from '@/components';
+import { useParams, useSearchParams } from 'next/navigation';
+import {
+  AppShell,
+  Avatar,
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  Icon,
+  Modal,
+  PageHeader,
+  ProgressBar,
+  Tabs,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
+import { api } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
-import { api, ApiError } from '@/lib/api/client';
-import { LoadingBlock, EmptyBlock, ErrorBlock } from '@/components/async-state';
+import { InvestorDisclaimer } from '../../investor-data';
 import { PublicDocumentsPanel } from '@/components/data-room/shared';
-import { InvestorBadge, InvestorDisclaimer } from '../../investor-data';
+import InvestorStartupDetailLoading from './loading';
+
+const TABS = [
+  'Overview',
+  'Traction',
+  'Round',
+  'Mentors and readiness',
+  'Team',
+  'Documents',
+  'Updates',
+];
 
 const STAGE_LABELS = {
   idea: 'Idea',
-  prototype: 'Prototype',
-  early_revenue: 'Early revenue',
+  mvp: 'MVP',
+  pre_seed: 'Pre-Seed',
+  seed: 'Seed',
+  series_a: 'Series A',
   growth: 'Growth',
-  mature: 'Mature',
 };
 
 const ROUND_TYPE_LABELS = {
   pre_seed: 'Pre-Seed',
   seed: 'Seed',
   series_a: 'Series A',
-  series_b: 'Series B',
-  growth: 'Growth',
-  grant: 'Grant',
   bridge: 'Bridge',
 };
 
 const INSTRUMENT_LABELS = {
-  equity: 'Priced Equity',
   safe: 'SAFE',
+  ccps: 'CCPS',
   convertible_note: 'Convertible Note',
-  debt: 'Venture Debt',
+  equity: 'Priced Equity',
 };
 
-function stageLabel(stage) {
-  return STAGE_LABELS[stage] || stage;
+function formatMoney(amount, currency = 'INR') {
+  if (amount == null) return '—';
+  const num = Number(amount);
+  if (!Number.isFinite(num)) return String(amount);
+  if (currency === 'INR') {
+    if (num >= 1e7) return `₹${(num / 1e7).toFixed(2)} Cr`;
+    if (num >= 1e5) return `₹${(num / 1e5).toFixed(1)} L`;
+    return `₹${num.toLocaleString('en-IN')}`;
+  }
+  return `${currency} ${num.toLocaleString('en-US')}`;
 }
 
-function formatMoney(value, currency = 'INR') {
-  if (value === null || value === undefined || value === '') return '—';
-  const num = Number(value);
-  if (Number.isNaN(num)) return '—';
-  const sym = currency === 'INR' ? '₹' : currency + ' ';
-  if (num >= 1e7) return sym + (num / 1e7).toFixed(2).replace(/\.?0+$/, '') + ' Cr';
-  if (num >= 1e5) return sym + (num / 1e5).toFixed(2).replace(/\.?0+$/, '') + ' L';
-  return sym + num.toLocaleString('en-IN');
+function commitPct(round) {
+  if (!round || !round.target_amount) return 0;
+  const target = Number(round.target_amount);
+  const committed = Number(round.committed_amount || 0);
+  if (!target) return 0;
+  return Math.min(100, Math.round((committed / target) * 100));
 }
 
-function commitPct(target, committed) {
-  if (target == null || target === 0 || committed == null) return '—';
-  return Math.round((Number(committed) / Number(target)) * 100) + '%';
-}
-
-export default function InvestorStartupProfilePage({ params }) {
-  const startupId = params?.startupId || 'acme';
-  const { user } = useAuth();
+function InvestorStartupProfileContent() {
+  const params = useParams();
   const searchParams = useSearchParams();
+  const { user } = useAuth();
+  const { toast } = useToast();
+  const startupId = params?.startupId || 'acme';
 
-  const [phase, setPhase] = useState('loading'); // loading|ready|error|none
   const [startup, setStartup] = useState(null);
   const [rounds, setRounds] = useState([]);
-  const [error, setError] = useState('');
-  const [tab, setTab] = useState(() => {
-    const qTab = searchParams?.get('tab');
-    if (!qTab) return 'Overview';
-    const match = ['Overview', 'Traction', 'Round', 'Mentors and readiness', 'Team', 'Documents', 'Updates'].find(
-      (t) => t.toLowerCase() === qTab.toLowerCase()
-    );
-    return match || 'Overview';
-  });
-  const [shortlisted, setShortlisted] = useState(false);
   const [shortlistEntryId, setShortlistEntryId] = useState(null);
-  const [shortlistPhase, setShortlistPhase] = useState('loading');
-  const [shortlistError, setShortlistError] = useState('');
+  const [introPending, setIntroPending] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
-  const [introModalOpen, setIntroModalOpen] = useState(false);
+  const initialTab = searchParams?.get('tab');
+  const [tab, setTab] = useState(TABS.includes(initialTab) ? initialTab : 'Overview');
+  const [introOpen, setIntroOpen] = useState(false);
   const [introKind, setIntroKind] = useState('intro');
-  const [introAsk, setIntroAsk] = useState('Introductory discussion & thesis alignment');
+  const [introAsk, setIntroAsk] = useState('Introduction + 30-min founder call');
   const [introMessage, setIntroMessage] = useState('');
-  const [introSending, setIntroSending] = useState(false);
-  const [introSent, setIntroSent] = useState(false);
-  const [introError, setIntroError] = useState('');
+  const [submittingIntro, setSubmittingIntro] = useState(false);
+  const [togglingSave, setTogglingSave] = useState(false);
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      setPhase('loading');
-      setError('');
-      try {
-        const detail = await api.investorDiscovery.get(startupId);
-        if (cancelled) return;
-        setStartup(detail);
-        setShortlisted(false);
-        setShortlistEntryId(null);
-        setShortlistPhase('loading');
-        try {
-          const entries = await api.investorShortlist.list();
-          if (cancelled) return;
-          const target = entries.find((entry) => entry.startup_org_id === detail.org_id);
-          setShortlisted(Boolean(target));
-          setShortlistEntryId(target?.id || null);
-        } catch {
-          // Shortlist status is supplementary; discovery remains usable if it fails.
-        } finally {
-          if (!cancelled) setShortlistPhase('idle');
-        }
-        // Best-effort check if an intro request is already pending or active.
-        try {
-          const reqList = await api.engagement.listRequests({ status: 'pending', limit: 50 });
-          if (cancelled) return;
-          const found = reqList.items?.some((r) => r.startup_org_id === detail.org_id);
-          setIntroSent(Boolean(found));
-        } catch {
-          // Supplementary check
-        }
-        // Best-effort rounds for the "Round" tab.
-        try {
-          const roundList = await api.investorDiscovery.rounds(startupId);
-          if (cancelled) return;
-          setRounds(roundList.items || roundList);
-        } catch {
-          setRounds([]);
-        }
-        setPhase('ready');
-      } catch (err) {
-        if (cancelled) return;
-        setPhase(err instanceof ApiError && err.status === 404 ? 'none' : 'error');
-        setError(err instanceof ApiError ? err.message : 'Could not load this startup.');
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [startupId, user?.id]);
-
-  const toggleSave = async () => {
-    if (!startup || shortlistPhase === 'loading' || shortlistPhase === 'saving') return;
-    setShortlistPhase('saving');
-    setShortlistError('');
+  const loadStartupData = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
-      if (shortlisted) {
-        if (!shortlistEntryId) throw new Error('SHORTLIST_ENTRY_MISSING');
-        await api.investorShortlist.remove(shortlistEntryId);
-        setShortlisted(false);
-        setShortlistEntryId(null);
-      } else {
-        const entry = await api.investorShortlist.add({ startup_org_id: startup.org_id });
-        setShortlisted(true);
-        setShortlistEntryId(entry.id);
+      const [detailRes, shortlistRes, reqRes, roundsRes] = await Promise.allSettled([
+        api.investorDiscovery.get(startupId),
+        api.investorShortlist.list(),
+        api.engagement.listRequests({ status: 'pending', limit: 50 }),
+        api.investorDiscovery.rounds(startupId),
+      ]);
+
+      if (detailRes.status === 'rejected') {
+        throw detailRes.reason;
+      }
+
+      const detail = detailRes.value;
+      setStartup(detail);
+
+      if (roundsRes.status === 'fulfilled') {
+        const list = Array.isArray(roundsRes.value?.items)
+          ? roundsRes.value.items
+          : Array.isArray(roundsRes.value)
+            ? roundsRes.value
+            : [];
+        setRounds(list);
+      }
+
+      if (shortlistRes.status === 'fulfilled') {
+        const items = shortlistRes.value?.items || shortlistRes.value || [];
+        const match = Array.isArray(items)
+          ? items.find(
+              (entry) =>
+                entry.startup_org_id === detail?.org_id ||
+                entry.startup_id === startupId ||
+                entry.startup_slug === startupId,
+            )
+          : null;
+        setShortlistEntryId(match?.id || null);
+      }
+
+      if (reqRes.status === 'fulfilled') {
+        const reqs = reqRes.value?.items || reqRes.value || [];
+        const hasPending = Array.isArray(reqs)
+          ? reqs.some(
+              (r) =>
+                r.startup_org_id === detail?.org_id ||
+                r.startup_id === startupId ||
+                (user?.id && r.investor_user_id === user.id && r.startup_org_id === detail?.org_id),
+            )
+          : false;
+        setIntroPending(hasPending);
       }
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        try {
-          const entries = await api.investorShortlist.list();
-          const target = entries.find((entry) => entry.startup_org_id === startup.org_id);
-          setShortlisted(Boolean(target));
-          setShortlistEntryId(target?.id || null);
-        } catch {
-          setShortlistError('Could not verify the shortlist status.');
-        }
-      } else if (err?.message === 'SHORTLIST_ENTRY_MISSING') {
-        setShortlistError('The saved shortlist entry could not be found. Refresh and try again.');
-      } else {
-        setShortlistError(
-          err instanceof ApiError ? err.message : 'Could not update the shortlist.'
-        );
-      }
+      setLoadError(err?.message || 'Unable to load startup profile.');
     } finally {
-      setShortlistPhase('idle');
+      setLoading(false);
+    }
+  }, [startupId, user?.id]);
+
+  useEffect(() => {
+    loadStartupData();
+  }, [loadStartupData]);
+
+  const loadPublicDocs = useCallback(
+    (signal) => {
+      if (!startup?.org_id) return Promise.resolve({ items: [] });
+      return api.dataRooms.startupPublicDocuments(startup.org_id, { limit: 20 }, signal);
+    },
+    [startup?.org_id],
+  );
+
+  const loadPublicDocContent = useCallback(
+    (docId, signal) => {
+      if (!startup?.org_id) return Promise.resolve(null);
+      return api.dataRooms.startupPublicContent(startup.org_id, docId, signal);
+    },
+    [startup?.org_id],
+  );
+
+  const toggleSave = async () => {
+    if (!startup?.org_id || togglingSave) return;
+    setTogglingSave(true);
+    try {
+      if (shortlistEntryId) {
+        await api.investorShortlist.remove(shortlistEntryId);
+        setShortlistEntryId(null);
+        toast({ title: 'Removed from your shortlist.', variant: 'info' });
+      } else {
+        const created = await api.investorShortlist.add({ startup_org_id: startup.org_id });
+        setShortlistEntryId(created?.id || 'saved');
+        toast({ title: 'Saved to your shortlist.', variant: 'success' });
+      }
+    } catch (err) {
+      toast({ title: err?.message || 'Could not update shortlist.', variant: 'error' });
+    } finally {
+      setTogglingSave(false);
     }
   };
 
   const handleSendIntro = async (e) => {
-    e?.preventDefault?.();
-    if (!startup || introSending) return;
-    if (!introAsk.trim()) {
-      setIntroError('Please specify the focus or ask for the request.');
-      return;
-    }
-    setIntroSending(true);
-    setIntroError('');
+    e.preventDefault();
+    if (!startup?.org_id || !introMessage.trim() || submittingIntro) return;
+    setSubmittingIntro(true);
     try {
       await api.engagement.createRequest({
         startup_org_id: startup.org_id,
         kind: introKind,
-        ask: introAsk.trim(),
-        message: introMessage.trim() || null,
+        ask: introAsk.trim() || undefined,
+        message: introMessage.trim(),
       });
-      setIntroSent(true);
-      setIntroModalOpen(false);
+      setIntroPending(true);
+      setIntroOpen(false);
       setIntroMessage('');
+      toast({ title: 'Introduction request sent to founder.', variant: 'success' });
     } catch (err) {
-      setIntroError(err instanceof ApiError ? err.message : (err?.message || 'Could not send intro request.'));
+      toast({ title: err?.message || 'Failed to send introduction request.', variant: 'error' });
     } finally {
-      setIntroSending(false);
+      setSubmittingIntro(false);
     }
   };
 
-  const loadPublicDocs = useCallback(
-    (signal) => api.dataRooms.startupPublicDocuments(startup.org_id, { limit: 20 }, signal),
-    [startup?.org_id]
-  );
-  const loadPublicDocContent = useCallback(
-    (docId, signal) => api.dataRooms.startupPublicContent(startup.org_id, docId, signal),
-    [startup?.org_id]
-  );
+  const activeRound = useMemo(() => {
+    if (rounds.length > 0) return rounds[0];
+    return startup?.active_round || null;
+  }, [rounds, startup?.active_round]);
 
-  const tabs = [
-    'Overview',
-    'Traction',
-    'Round',
-    'Mentors and readiness',
-    'Team',
-    'Documents',
-    'Updates',
-  ];
+  const tabOptions = useMemo(() => TABS.map((t) => ({ value: t, label: t })), []);
 
-  return (
-    <InvestorShell
-      active="Discover startups"
-      module="Deal flow"
-      title={startup ? startup.name : 'Startup profile'}
-      description={startup ? startup.tagline : 'Loading…'}
-      backHref="/investor/discover"
-      backLabel="← Back to Discover"
-      actions={
-        <div className="flex flex-wrap items-center gap-2">
-          <Link
-            href="/investor/discover"
-            className="inline-flex min-h-10 items-center rounded-lg border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-ink hover:bg-[#FAF8F4]"
-          >
-            ← Discover
-          </Link>
-          <Button
-            secondary
-            onClick={toggleSave}
-            disabled={shortlistPhase === 'loading' || shortlistPhase === 'saving'}
-          >
-            <Bookmark size={14} fill={shortlisted ? 'currentColor' : 'none'} />
-            {shortlistPhase === 'saving' ? 'Saving…' : shortlisted ? 'Saved' : 'Save to shortlist'}
-          </Button>
-          {introSent ? (
-            <span className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#A6F4C5] bg-[#ECFDF3] px-3.5 text-xs font-semibold text-[#027A48]">
-              <Check size={14} /> Request sent
-            </span>
-          ) : (
-            <Button
-              onClick={() => {
-                setIntroError('');
-                setIntroModalOpen(true);
-              }}
-              disabled={phase !== 'ready' || !startup}
-            >
-              <Send size={14} /> Request intro
-            </Button>
-          )}
-          {shortlistError && (
-            <span className="max-w-48 text-right text-[11px] text-[#B42318]" role="alert">
-              {shortlistError}
-            </span>
-          )}
-        </div>
-      }
-    >
-      {({ notify }) => (
-        <>
-          {phase === 'loading' && <LoadingBlock label="Loading startup profile…" />}
+  const stageLabel = STAGE_LABELS[startup?.stage] || startup?.stage || 'Seed';
+  const saved = Boolean(shortlistEntryId);
 
-          {phase === 'none' && (
-            <EmptyBlock
-              title="Startup not found"
-              description="No opted-in startup matches this profile link. It may have been removed from investor discovery."
+  if (loading) {
+    return <InvestorStartupDetailLoading />;
+  }
+
+  if (loadError || !startup) {
+    return (
+      <AppShell role="investor">
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+          <PageHeader
+            breadcrumbs={[
+              { label: 'Discover', href: '/investor/discover' },
+              { label: 'Startup profile' },
+            ]}
+            title="Startup unavailable"
+            subtitle="We could not load this startup profile right now."
+            actions={
+              <Link href="/investor/discover" className="fm-btn fm-btn--light">
+                Back to discover
+              </Link>
+            }
+          />
+          <Card>
+            <EmptyState
+              icon="stageToolkit"
+              title="Profile could not be loaded"
+              description={loadError || 'This startup may not be visible or does not exist.'}
               action={
-                <Link
-                  href="/investor/discover"
-                  className="rounded-lg bg-ink px-4 py-2 text-xs font-semibold text-white hover:bg-[#1C2B42]"
-                >
-                  Back to Discover
-                </Link>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <Button variant="primary" onClick={loadStartupData}>
+                    Try again
+                  </Button>
+                  <Link href="/investor/discover" className="fm-btn fm-btn--light">
+                    Browse startups
+                  </Link>
+                </div>
               }
             />
-          )}
+          </Card>
+        </div>
+      </AppShell>
+    );
+  }
 
-          {phase === 'error' && <ErrorBlock message={error} />}
+  const readinessScore = startup.readiness_score ?? startup.mentor_readiness_score;
+  const founders = Array.isArray(startup.founders) ? startup.founders : [];
+  const teamMembers = Array.isArray(startup.team) ? startup.team : founders;
+  const updates = Array.isArray(startup.updates) ? startup.updates : [];
+  const milestones = Array.isArray(startup.milestones) ? startup.milestones : [];
+  const mentorSignoffs = Array.isArray(startup.mentor_signoffs) ? startup.mentor_signoffs : [];
+  const thesisReasons = Array.isArray(startup.thesis_match_reasons) ? startup.thesis_match_reasons : [];
 
-          {phase === 'ready' && startup && (
-            <>
-              {/* Header Banner */}
-              <div className="mb-6 h-28 rounded-2xl bg-ink p-6 text-white relative overflow-hidden">
-                <div className="absolute top-0 left-0 right-0 h-1 bg-[#B8955A]" />
-                <div className="flex items-center gap-4">
-                  <span className="grid h-16 w-16 place-items-center rounded-2xl bg-[#F3EBDD] text-2xl font-bold text-ink">
-                    {(startup.name || '?').charAt(0).toUpperCase()}
-                  </span>
-                  <div>
-                    <h1 className="serif text-2xl font-bold">{startup.name}</h1>
-                    <p className="text-xs text-white/70">
-                      {startup.sector || 'Sector not shared'} · {startup.city || 'Location not shared'}
-                    </p>
+  return (
+    <AppShell role="investor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Discover', href: '/investor/discover' },
+            { label: startup.name || 'Startup profile' },
+          ]}
+          title={startup.name || 'Startup profile'}
+          subtitle={startup.tagline || startup.one_liner || 'Verified startup investment dossier'}
+          actions={
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+              <Link href="/investor/discover" className="fm-btn fm-btn--light">
+                Discover
+              </Link>
+              <Button
+                variant="light"
+                onClick={toggleSave}
+                disabled={togglingSave}
+                loading={togglingSave}
+                style={{ color: 'var(--fm-green-deep)' }}
+              >
+                {!togglingSave && <Icon name={saved ? 'done' : 'shortlist'} size={16} />}
+                {togglingSave ? 'Saving...' : saved ? 'Saved to shortlist' : 'Save to shortlist'}
+              </Button>
+              {introPending ? (
+                <Badge variant="soft" aria-live="polite">
+                  <Icon name="done" size={16} />
+                  Request sent
+                </Badge>
+              ) : (
+                <Button variant="primary" onClick={() => setIntroOpen(true)}>
+                  <Icon name="message" size={16} />
+                  Request intro
+                </Button>
+              )}
+            </div>
+          }
+        />
+
+        {/* Hero Row (2:1) */}
+        <div className="fm-row">
+          <div style={{ flex: '2 1 380px', minWidth: 0 }}>
+          <Card variant="hero">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: 16, flexWrap: 'wrap' }}>
+                <Avatar name={startup.name || 'Startup'} src={startup.logo_url} size={60} />
+                <div style={{ flex: 1, minWidth: 220 }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                    <h2 className="fm-display" style={{ margin: 0, fontSize: 22 }}>{startup.name}</h2>
+                    {startup.is_verified ? (
+                      <Badge variant="green">
+                        <Icon name="trust" size={16} />
+                        Verified
+                      </Badge>
+                    ) : null}
+                    <Badge variant="neutral">{stageLabel}</Badge>
+                    {startup.sector ? <Badge variant="neutral">{startup.sector}</Badge> : null}
                   </div>
+                  <p className="fm-muted" style={{ margin: '6px 0 0' }}>
+                    {startup.tagline || startup.description || 'Building high-conviction solutions for their target market.'}
+                  </p>
                 </div>
               </div>
 
-              {/* Badges & Meta strip */}
-              <div className="mb-5 flex flex-wrap items-center gap-2">
-                <span className="rounded-full bg-[#F3F4F6] px-3 py-1 text-xs font-semibold text-ink">
-                  {stageLabel(startup.stage)}
-                </span>
-                {startup.sector && (
-                  <span className="text-xs font-medium text-[#4A5568]">{startup.sector}</span>
-                )}
-                {startup.mentor_verified && <InvestorBadge>Verified startup</InvestorBadge>}
-                {startup.investment_ready && <InvestorBadge gold>Investment Ready</InvestorBadge>}
-                {startup.founded_year && (
-                  <span className="text-xs text-[#4A5568]">· Founded {startup.founded_year}</span>
-                )}
-              </div>
-
-              <div className="mb-6 rounded-lg bg-[#FAF8F4] p-3 text-xs text-[#4A5568] border border-[#E5E1D8]">
-                Showing data {startup.name} elected to share with verified investors.
-                {startup.updated_at
-                  ? ` Last updated ${new Date(startup.updated_at).toLocaleDateString()}.`
-                  : ''}
-              </div>
-
-              {/* Tab Strip (Responsive Scroll) */}
-              <div className="mb-6 flex gap-2 overflow-x-auto no-scrollbar pb-1">
-                {tabs.map((x) => (
-                  <button
-                    key={x}
-                    type="button"
-                    onClick={() => setTab(x)}
-                    className={`min-h-10 shrink-0 rounded-lg px-4 text-xs font-semibold transition ${
-                      tab === x
-                        ? 'bg-ink text-white'
-                        : 'border border-[#E5E1D8] bg-white text-[#4A5568] hover:bg-[#FAF8F4] hover:text-ink'
-                    }`}
+              <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 13 }}>
+                {startup.country || startup.city ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--fm-muted)' }}>
+                    <Icon name="openElsewhere" size={14} />
+                    {[startup.city, startup.country].filter(Boolean).join(', ')}
+                  </span>
+                ) : null}
+                {startup.founded_year ? (
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--fm-muted)' }}>
+                    <Icon name="runway" size={14} />
+                    Founded {startup.founded_year}
+                  </span>
+                ) : null}
+                {startup.website_url ? (
+                  <a
+                    href={startup.website_url}
+                    target="_blank"
+                    rel="noreferrer"
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--fm-ink)', fontWeight: 500 }}
                   >
-                    {x}
-                  </button>
-                ))}
+                    <Icon name="openElsewhere" size={14} />
+                    Website
+                  </a>
+                ) : null}
               </div>
+            </div>
+          </Card>
+          </div>
 
-              {/* Main 2-column layout */}
-              <div className="grid items-start gap-6 xl:grid-cols-3">
-                <div className="space-y-6 xl:col-span-2">
-                  {tab === 'Overview' && (
-                    <>
-                      <Card title="Pitch summary">
-                        <p className="text-sm leading-relaxed text-ink">
-                          {startup.summary || 'No summary shared.'}
-                        </p>
-                      </Card>
-                      <div className="grid gap-4 md:grid-cols-3">
-                        <Card title="Problem">
-                          <p className="text-xs leading-relaxed text-ink">
-                            {startup.problem || 'Not shared.'}
-                          </p>
-                        </Card>
-                        <Card title="Solution">
-                          <p className="text-xs leading-relaxed text-ink">
-                            {startup.solution || 'Not shared.'}
-                          </p>
-                        </Card>
-                        <Card title="Market">
-                          <p className="text-xs leading-relaxed text-ink">
-                            {startup.market || 'Not shared.'}
-                          </p>
-                        </Card>
-                      </div>
-                      <Card title="Traction highlights">
-                        <p className="text-xs leading-relaxed text-ink">
-                          {startup.traction_summary ||
-                            'Traction metrics are not shared in this profile.'}
-                        </p>
-                      </Card>
-                      <Card title="Business model">
-                        <p className="text-xs text-ink">
-                          {startup.business_model || 'Not shared.'}
-                        </p>
-                      </Card>
-                    </>
-                  )}
-
-                  {tab === 'Traction' && (
-                    <Card title="Shared traction metrics">
-                      <p className="text-sm leading-relaxed text-ink">
-                        {startup.traction_summary ||
-                          'Traction metrics are not shared in this profile.'}
-                      </p>
-                    </Card>
-                  )}
-
-                  {tab === 'Round' && (
-                    <>
-                      <Card title="Fundraising round terms">
-                        {startup.round_visible ? (
-                          <>
-                            <p className="text-xs text-ink font-medium">
-                              Target {formatMoney(startup.round_target, startup.round_currency)} ·{' '}
-                              {formatMoney(startup.round_committed, startup.round_currency)} committed
-                              ({commitPct(startup.round_target, startup.round_committed)})
-                            </p>
-                            <div className="mt-3 h-2.5 rounded-full bg-[#E5E1D8] overflow-hidden">
-                              <div
-                                className="h-full rounded-full bg-[#B8955A]"
-                                style={{
-                                  width: `${
-                                    (commitPct(startup.round_target, startup.round_committed) || '0%') ===
-                                    '—'
-                                      ? 0
-                                      : Math.min(
-                                          100,
-                                          Number(
-                                            commitPct(
-                                              startup.round_target,
-                                              startup.round_committed
-                                            ).replace('%', '')
-                                          )
-                                        )
-                                  }%`,
-                                }}
-                              />
-                            </div>
-                          </>
-                        ) : (
-                          <div className="rounded-lg bg-[#FAF8F4] p-4 border border-[#E5E1D8] text-xs text-[#4A5568]">
-                            <p className="font-semibold text-ink mb-1">Terms not shared publicly</p>
-                            <p>
-                              This startup has chosen to keep round details confidential. You can request an introduction using the button above to request round terms.
-                            </p>
-                          </div>
-                        )}
-                      </Card>
-
-                      {startup.round_visible && rounds.length > 0 && (
-                        <div className="space-y-4">
-                          {rounds.map((r) => {
-                            const pct =
-                              r.target_amount && Number(r.target_amount) > 0
-                                ? Math.min(
-                                    100,
-                                    Math.max(
-                                      0,
-                                      Math.round(
-                                        (Number(r.committed_amount || 0) /
-                                          Number(r.target_amount)) *
-                                          100
-                                      )
-                                    )
-                                  )
-                                : 0;
-                            return (
-                              <Card
-                                key={r.id}
-                                title={r.name || 'Fundraising round'}
-                                action={
-                                  <span className="rounded-full bg-[#FAF4E8] px-2.5 py-0.5 text-xs font-semibold capitalize text-[#806236] border border-[#ECD9BA]">
-                                    {r.status || 'Active'}
-                                  </span>
-                                }
-                              >
-                                <div className="mb-4">
-                                  <div className="flex justify-between text-xs text-[#4A5568]">
-                                    <span>
-                                      Committed{' '}
-                                      <strong className="text-ink">
-                                        {formatMoney(r.committed_amount, r.currency)}
-                                      </strong>{' '}
-                                      of {formatMoney(r.target_amount, r.currency)}
-                                    </span>
-                                    <span>{pct}% allocated</span>
-                                  </div>
-                                  <div className="mt-2 h-2 rounded-full bg-[#E5E1D8] overflow-hidden">
-                                    <div
-                                      className="h-full rounded-full bg-[#B8955A]"
-                                      style={{ width: `${pct}%` }}
-                                    />
-                                  </div>
-                                </div>
-
-                                <div className="grid gap-3 sm:grid-cols-4 rounded-lg bg-[#FAF8F4] p-3 text-xs border border-[#E5E1D8]">
-                                  <div>
-                                    <span className="text-[#4A5568] block">Round type</span>
-                                    <strong className="text-ink font-semibold mt-0.5 block">
-                                      {ROUND_TYPE_LABELS[r.round_type] || r.round_type || '—'}
-                                    </strong>
-                                  </div>
-                                  <div>
-                                    <span className="text-[#4A5568] block">Instrument</span>
-                                    <strong className="text-ink font-semibold mt-0.5 block">
-                                      {INSTRUMENT_LABELS[r.instrument] || r.instrument || 'Priced Equity'}
-                                    </strong>
-                                  </div>
-                                  <div>
-                                    <span className="text-[#4A5568] block">Pre-money valuation</span>
-                                    <strong className="text-ink font-semibold mt-0.5 block">
-                                      {formatMoney(r.pre_money_valuation, r.currency) !== '—'
-                                        ? formatMoney(r.pre_money_valuation, r.currency)
-                                        : 'Negotiable'}
-                                    </strong>
-                                  </div>
-                                  <div>
-                                    <span className="text-[#4A5568] block">Min ticket</span>
-                                    <strong className="text-ink font-semibold mt-0.5 block">
-                                      {formatMoney(r.min_ticket, r.currency) !== '—'
-                                        ? formatMoney(r.min_ticket, r.currency)
-                                        : '—'}
-                                    </strong>
-                                  </div>
-                                </div>
-
-                                <div className="mt-3 flex flex-wrap items-center justify-between text-[11px] text-[#4A5568]">
-                                  <span>
-                                    {r.closes_on ? `Target close: ${r.closes_on}` : 'Rolling close'}
-                                  </span>
-                                  <span className="text-[#806236]">
-                                    Read-only terms for verified investors
-                                  </span>
-                                </div>
-                              </Card>
-                            );
-                          })}
-                        </div>
-                      )}
-                    </>
-                  )}
-
-                  {tab === 'Mentors and readiness' && (
-                    <Card title="Investment Ready · Mentor-verified">
-                      <b className="serif text-4xl font-bold text-ink">
-                        {startup.readiness_score != null ? startup.readiness_score : '—'} / 100
-                      </b>
-                      <p className="mt-2 text-xs text-[#4A5568]">
-                        {startup.investment_ready
-                          ? 'This profile carries the Investment Ready badge, verified through the platform readiness checklist.'
-                          : 'Readiness score has not been published for this startup.'}
-                      </p>
-                    </Card>
-                  )}
-
-                  {tab === 'Team' && (
-                    <EmptyBlock
-                      title="Team details arrive in a later step"
-                      description="Founder identities and team details are revealed after an accepted introduction."
-                    />
-                  )}
-
-                  {tab === 'Documents' && (
-                    <div className="space-y-4">
-                      <Card title="Public documents">
-                        <PublicDocumentsPanel
-                          loadList={loadPublicDocs}
-                          loadContent={loadPublicDocContent}
-                          emptyHint="This startup has not shared any public documents yet."
-                        />
-                      </Card>
-                      <Card title="Confidential data room">
-                        <p className="text-xs text-[#4A5568]">
-                          Private and investor-only documents require an approved data-room access request.
-                        </p>
-                        <Link
-                          href="/investor/data-rooms"
-                          className="mt-3 inline-block text-xs font-semibold text-[#9A7A45] hover:underline"
-                        >
-                          Manage data-room access requests →
-                        </Link>
-                      </Card>
-                    </div>
-                  )}
-
-                  {tab === 'Updates' && (
-                    <EmptyBlock
-                      title="Updates arrive in a later step"
-                      description="Startup profile updates and the activity timeline are surfaced in a later step."
-                    />
-                  )}
+          <div style={{ flex: '1 1 260px', minWidth: 0 }}>
+          <Card variant="lg">
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 14, height: '100%', justifyContent: 'space-between' }}>
+              <div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                  <span className="fm-eyebrow">Active Round</span>
+                  {activeRound ? (
+                    <Badge variant="green">
+                      {ROUND_TYPE_LABELS[activeRound.round_type] || activeRound.round_type || stageLabel}
+                    </Badge>
+                  ) : null}
                 </div>
-
-                {/* Right Sticky Sidebar */}
-                <aside className="space-y-6">
-                  <Card title="Thesis fit summary">
-                    <p className="text-xs text-[#4A5568]">
-                      Deal-fit scoring and your team&apos;s thesis notes are computed in a later step.
-                    </p>
-                  </Card>
-
-                  <Card title="Quick facts">
-                    <dl className="space-y-2 text-xs">
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Stage</dt>
-                        <dd className="font-semibold text-ink">{stageLabel(startup.stage)}</dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Sector</dt>
-                        <dd className="font-semibold text-ink">{startup.sector || '—'}</dd>
-                      </div>
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Location</dt>
-                        <dd className="font-semibold text-ink">{startup.city || '—'}</dd>
-                      </div>
-                      {startup.founded_year && (
-                        <div className="flex justify-between">
-                          <dt className="text-[#4A5568]">Founded</dt>
-                          <dd className="font-semibold text-ink">{startup.founded_year}</dd>
-                        </div>
-                      )}
-                      <div className="flex justify-between">
-                        <dt className="text-[#4A5568]">Readiness</dt>
-                        <dd className="font-semibold text-ink">
-                          {startup.readiness_score != null
-                            ? `${startup.readiness_score}/100`
-                            : '—'}
-                        </dd>
-                      </div>
-                      {startup.website && (
-                        <div className="flex justify-between">
-                          <dt className="text-[#4A5568]">Website</dt>
-                          <dd className="font-semibold text-ink">
-                            <a
-                              href={startup.website}
-                              target="_blank"
-                              rel="noreferrer noopener"
-                              className="text-[#9A7A45] hover:underline"
-                            >
-                              Visit
-                            </a>
-                          </dd>
-                        </div>
-                      )}
-                    </dl>
-                  </Card>
-
-                  <Card title="Private team notes">
-                    <p className="text-xs text-[#4A5568]">
-                      Private notes for your investment team are stored in a later step.
-                    </p>
-                  </Card>
-                </aside>
+                <div style={{ fontSize: 26, fontWeight: 700, marginTop: 6 }}>
+                  {activeRound ? formatMoney(activeRound.target_amount, activeRound.currency) : 'Not raising'}
+                </div>
+                {activeRound ? (
+                  <div style={{ marginTop: 10 }}>
+                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, marginBottom: 6 }}>
+                      <span className="fm-muted">Committed</span>
+                      <span style={{ fontWeight: 600 }}>
+                        {formatMoney(activeRound.committed_amount, activeRound.currency)} ({commitPct(activeRound)}%)
+                      </span>
+                    </div>
+                    <ProgressBar value={commitPct(activeRound)} />
+                  </div>
+                ) : (
+                  <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 0' }}>
+                    {readinessScore != null
+                      ? `Mentor readiness score: ${readinessScore}/100`
+                      : 'No active fundraising round disclosed.'}
+                  </p>
+                )}
               </div>
 
-              <InvestorDisclaimer onLearnMore={() => notify('Platform disclaimer opened.')} />
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                <Link href={`/investor/startups/${startupId}/diligence`} className="fm-btn fm-btn--dark fm-btn--sm">
+                  <Icon name="done" size={16} />
+                  Open diligence
+                </Link>
+                <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--light fm-btn--sm">
+                  <Icon name="documents" size={16} />
+                  Data room
+                </Link>
+              </div>
+            </div>
+          </Card>
+          </div>
+        </div>
 
-              {introModalOpen && (
+        {/* Sharing notice */}
+        <Card variant="soft">
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <Icon name="trust" size={16} />
+              <span style={{ fontSize: 13 }}>
+                {startup.sharing_note ||
+                  'Public dossier shown below. Sensitive financials, cap table, and full data room require founder-approved access.'}
+              </span>
+            </div>
+            {readinessScore != null ? (
+              <Badge variant="green">
+                <Icon name="readiness" size={16} />
+                Readiness {readinessScore}/100
+              </Badge>
+            ) : null}
+          </div>
+        </Card>
+
+        {/* Tabs */}
+        <Tabs
+          value={tab}
+          onValueChange={setTab}
+          items={tabOptions.map((opt) => ({ value: opt.value, label: opt.label, content: null }))}
+        />
+
+        {/* Main Bento (1.5fr 1fr) */}
+        <div className="fm-row" style={{ alignItems: 'flex-start' }}>
+          <div
+            key={tab}
+            style={{
+              flex: '1.5 1 380px',
+              minWidth: 0,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'var(--fm-gap)',
+              animation: 'fmTabIn 180ms ease-out',
+            }}
+          >
+            <style>{'@keyframes fmTabIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }'}</style>
+            {tab === 'Overview' && (
+              <>
+                <Card>
+                  <h3 className="fm-h3" style={{ marginTop: 0 }}>Executive summary</h3>
+                  <p style={{ margin: 0, lineHeight: 1.65 }}>
+                    {startup.description || startup.summary || 'No detailed executive summary has been provided yet.'}
+                  </p>
+                  {startup.problem || startup.solution ? (
+                    <div
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))',
+                        gap: 12,
+                        marginTop: 16,
+                      }}
+                    >
+                      {startup.problem ? (
+                        <div className="fm-card fm-card--soft" style={{ padding: 14 }}>
+                          <div className="fm-eyebrow" style={{ marginBottom: 6 }}>Problem</div>
+                          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>{startup.problem}</p>
+                        </div>
+                      ) : null}
+                      {startup.solution ? (
+                        <div className="fm-card fm-card--soft" style={{ padding: 14 }}>
+                          <div className="fm-eyebrow" style={{ marginBottom: 6 }}>Solution</div>
+                          <p style={{ margin: 0, fontSize: 13.5, lineHeight: 1.55 }}>{startup.solution}</p>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                </Card>
+
+                {milestones.length > 0 ? (
+                  <Card>
+                    <h3 className="fm-h3" style={{ marginTop: 0 }}>Recent milestones</h3>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      {milestones.map((m, idx) => (
+                        <div
+                          key={m.id || idx}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: 12,
+                            padding: '10px 12px',
+                            borderRadius: 'var(--fm-r-md)',
+                            background: 'var(--fm-surface-2)',
+                          }}
+                        >
+                          <div>
+                            <div style={{ fontWeight: 600, fontSize: 14 }}>{m.title || m.name}</div>
+                            {m.description ? (
+                              <div className="fm-muted" style={{ fontSize: 12.5, marginTop: 2 }}>{m.description}</div>
+                            ) : null}
+                          </div>
+                          {m.date || m.target_date ? (
+                            <Badge variant="neutral">{m.date || m.target_date}</Badge>
+                          ) : null}
+                        </div>
+                      ))}
+                    </div>
+                  </Card>
+                ) : null}
+              </>
+            )}
+
+            {tab === 'Traction' && (
+              <Card>
+                <h3 className="fm-h3" style={{ marginTop: 0 }}>Traction & key metrics</h3>
                 <div
-                  className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1B2D]/45 p-4 backdrop-blur-sm"
-                  onClick={(e) => {
-                    if (e.target === e.currentTarget && !introSending) setIntroModalOpen(false);
+                  style={{
+                    display: 'grid',
+                    gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+                    gap: 12,
+                    marginBottom: 16,
                   }}
                 >
-                  <section
-                    role="dialog"
-                    aria-modal="true"
-                    aria-labelledby="intro-dialog-title"
-                    className="flex max-h-[90vh] w-full max-w-lg flex-col rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto"
-                  >
-                    <div className="mb-4 flex items-center justify-between">
-                      <div>
-                        <h2 id="intro-dialog-title" className="serif text-xl font-semibold text-ink">
-                          Request an introduction
-                        </h2>
-                        <p className="mt-0.5 text-xs text-[#5A6679]">
-                          Connect directly with {startup?.name || 'the founders'}.
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => !introSending && setIntroModalOpen(false)}
-                        className="rounded-lg p-1.5 text-[#5A6679] hover:bg-[#FAF8F4] hover:text-ink"
-                        aria-label="Close dialog"
-                      >
-                        <X size={18} />
-                      </button>
+                  <div className="fm-card fm-card--soft" style={{ padding: 14 }}>
+                    <div className="fm-eyebrow">ARR / MRR</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>
+                      {startup.arr != null
+                        ? formatMoney(startup.arr, startup.currency)
+                        : startup.mrr != null
+                          ? `${formatMoney(startup.mrr, startup.currency)}/mo`
+                          : '—'}
                     </div>
-
-                    <form onSubmit={handleSendIntro} className="space-y-4">
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-ink">
-                          Request kind
-                        </label>
-                        <select
-                          className="w-full rounded-lg border border-[#E5E1D8] bg-white px-3 py-2 text-xs font-medium text-ink focus:border-[#0F1B2D] focus:outline-none"
-                          value={introKind}
-                          onChange={(e) => setIntroKind(e.target.value)}
-                          disabled={introSending}
-                        >
-                          <option value="intro">Introduction / thesis match</option>
-                          <option value="meeting">Meeting / pitch conversation</option>
-                          <option value="information">Information / materials request</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-ink">
-                          Focus / Subject <span className="text-[#B42318]">*</span>
-                        </label>
-                        <input
-                          type="text"
-                          required
-                          maxLength={200}
-                          value={introAsk}
-                          onChange={(e) => setIntroAsk(e.target.value)}
-                          disabled={introSending}
-                          className="w-full rounded-lg border border-[#E5E1D8] bg-white px-3 py-2 text-xs text-ink focus:border-[#0F1B2D] focus:outline-none"
-                          placeholder="e.g. Introductory discussion & thesis alignment"
-                        />
-                        <span className="mt-1 block text-[11px] text-[#5A6679]">
-                          Brief title or main question (up to 200 characters).
-                        </span>
-                      </div>
-
-                      <div>
-                        <label className="mb-1 block text-xs font-semibold text-ink">
-                          Message / Context <span className="font-normal text-[#5A6679]">(optional)</span>
-                        </label>
-                        <textarea
-                          rows={4}
-                          value={introMessage}
-                          onChange={(e) => setIntroMessage(e.target.value)}
-                          disabled={introSending}
-                          className="w-full rounded-lg border border-[#E5E1D8] bg-white px-3 py-2 text-xs text-ink focus:border-[#0F1B2D] focus:outline-none"
-                          placeholder="Introduce your investment firm, check size, or specific areas of interest..."
-                        />
-                      </div>
-
-                      <div className="rounded-lg bg-[#FAF8F4] border border-[#E5E1D8] p-3 text-[11px] text-[#5A6679]">
-                        Intro requests are founder-controlled and limited to 5 per day per investor organization to maintain high inbox quality.
-                      </div>
-
-                      {introError && (
-                        <div className="rounded-lg bg-[#FEF3F2] border border-[#FECDCA] p-2.5 text-xs text-[#B42318]" role="alert">
-                          {introError}
-                        </div>
-                      )}
-
-                      <div className="flex items-center justify-end gap-2 pt-2">
-                        <Button
-                          secondary
-                          type="button"
-                          onClick={() => setIntroModalOpen(false)}
-                          disabled={introSending}
-                        >
-                          Cancel
-                        </Button>
-                        <Button
-                          type="submit"
-                          disabled={introSending || !introAsk.trim()}
-                        >
-                          {introSending ? 'Sending…' : 'Send request'}
-                        </Button>
-                      </div>
-                    </form>
-                  </section>
+                  </div>
+                  <div className="fm-card fm-card--soft" style={{ padding: 14 }}>
+                    <div className="fm-eyebrow">Active users</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>
+                      {startup.active_users != null ? Number(startup.active_users).toLocaleString() : '—'}
+                    </div>
+                  </div>
+                  <div className="fm-card fm-card--soft" style={{ padding: 14 }}>
+                    <div className="fm-eyebrow">MoM growth</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, marginTop: 6 }}>
+                      {startup.mom_growth_pct != null ? `${startup.mom_growth_pct}%` : '—'}
+                    </div>
+                  </div>
                 </div>
+                <p className="fm-muted" style={{ margin: 0, fontSize: 13.5, lineHeight: 1.6 }}>
+                  {startup.traction_summary || 'Detailed cohort retention and unit economics are available in the startup data room once access is granted.'}
+                </p>
+              </Card>
+            )}
+
+            {tab === 'Round' && (
+              <Card>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <h3 className="fm-h3" style={{ margin: 0 }}>Fundraising rounds</h3>
+                  {activeRound ? (
+                    <Badge variant="green">{INSTRUMENT_LABELS[activeRound.instrument] || activeRound.instrument || 'SAFE'}</Badge>
+                  ) : null}
+                </div>
+                {rounds.length === 0 && !activeRound ? (
+                  <EmptyState
+                    icon="revenue"
+                    title="No active round listed"
+                    description="This startup has not published fundraising terms yet. Request an intro to connect with the founders."
+                  />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {(rounds.length > 0 ? rounds : [activeRound]).map((r, idx) => (
+                      <div
+                        key={r.id || idx}
+                        className="fm-card fm-card--soft"
+                        style={{ padding: 16, display: 'flex', flexDirection: 'column', gap: 10 }}
+                      >
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                          <div style={{ fontWeight: 700, fontSize: 15 }}>
+                            {ROUND_TYPE_LABELS[r.round_type] || r.round_type || 'Current Round'}
+                          </div>
+                          <Badge variant="neutral">
+                            {INSTRUMENT_LABELS[r.instrument] || r.instrument || 'Instrument TBD'}
+                          </Badge>
+                        </div>
+                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 10, fontSize: 13 }}>
+                          <div>
+                            <div className="fm-muted">Target</div>
+                            <div style={{ fontWeight: 600 }}>{formatMoney(r.target_amount, r.currency)}</div>
+                          </div>
+                          <div>
+                            <div className="fm-muted">Committed</div>
+                            <div style={{ fontWeight: 600 }}>{formatMoney(r.committed_amount, r.currency)}</div>
+                          </div>
+                          <div>
+                            <div className="fm-muted">Min cheque</div>
+                            <div style={{ fontWeight: 600 }}>{formatMoney(r.min_ticket_amount, r.currency)}</div>
+                          </div>
+                          <div>
+                            <div className="fm-muted">Valuation cap</div>
+                            <div style={{ fontWeight: 600 }}>{formatMoney(r.valuation_cap, r.currency)}</div>
+                          </div>
+                        </div>
+                        <ProgressBar value={commitPct(r)} />
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {tab === 'Mentors and readiness' && (
+              <Card>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
+                  <h3 className="fm-h3" style={{ margin: 0 }}>Mentors & readiness sign-off</h3>
+                  {readinessScore != null ? (
+                    <Badge variant="green">Score: {readinessScore}/100</Badge>
+                  ) : null}
+                </div>
+                {mentorSignoffs.length === 0 ? (
+                  <EmptyState
+                    icon="readiness"
+                    title="No mentor endorsements published"
+                    description={
+                      readinessScore != null
+                        ? `Current platform readiness score is ${readinessScore}/100.`
+                        : 'Mentor sign-offs and readiness evaluations will appear here once completed.'
+                    }
+                  />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {mentorSignoffs.map((s, idx) => (
+                      <div key={s.id || idx} className="fm-card fm-card--soft" style={{ padding: 14 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                          <span style={{ fontWeight: 600 }}>{s.mentor_name || 'Program Mentor'}</span>
+                          <Badge variant="green">{s.status || 'Cleared'}</Badge>
+                        </div>
+                        {s.summary ? (
+                          <p className="fm-muted" style={{ margin: '6px 0 0', fontSize: 13 }}>{s.summary}</p>
+                        ) : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {tab === 'Team' && (
+              <Card>
+                <h3 className="fm-h3" style={{ marginTop: 0 }}>Founders & leadership team</h3>
+                {teamMembers.length === 0 ? (
+                  <EmptyState
+                    icon="users"
+                    title="Team details not listed"
+                    description="Founder profiles will appear here once published by the startup."
+                  />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {teamMembers.map((member, idx) => (
+                      <div
+                        key={member.id || idx}
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 12,
+                          padding: 12,
+                          borderRadius: 'var(--fm-r-md)',
+                          background: 'var(--fm-surface-2)',
+                        }}
+                      >
+                        <Avatar name={member.name || 'Founder'} src={member.avatar_url} size={42} />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div style={{ fontWeight: 600 }}>{member.name || 'Team member'}</div>
+                          <div className="fm-muted" style={{ fontSize: 13 }}>
+                            {member.role || member.title || 'Co-Founder'}
+                          </div>
+                          {member.bio ? (
+                            <div style={{ fontSize: 12.5, marginTop: 4 }}>{member.bio}</div>
+                          ) : null}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
+
+            {tab === 'Documents' && (
+              <Card>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 8 }}>
+                  <h3 className="fm-h3" style={{ margin: 0 }}>Public documents</h3>
+                  <Link href={`/investor/data-rooms/${startupId}`} className="fm-btn fm-btn--light fm-btn--sm">
+                    <Icon name="documents" size={16} />
+                    Open full data room
+                  </Link>
+                </div>
+                <PublicDocumentsPanel
+                  loadList={loadPublicDocs}
+                  loadContent={loadPublicDocContent}
+                  emptyHint="This startup has not shared any public documents yet."
+                />
+              </Card>
+            )}
+
+            {tab === 'Updates' && (
+              <Card>
+                <h3 className="fm-h3" style={{ marginTop: 0 }}>Founder updates</h3>
+                {updates.length === 0 ? (
+                  <EmptyState
+                    icon="message"
+                    title="No updates posted yet"
+                    description="Periodic founder updates and investor memos will appear here."
+                  />
+                ) : (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                    {updates.map((u, idx) => (
+                      <div key={u.id || idx} className="fm-card fm-card--soft" style={{ padding: 14 }}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                          <span style={{ fontWeight: 600 }}>{u.title || 'Monthly update'}</span>
+                          <span className="fm-muted" style={{ fontSize: 12 }}>{u.published_at || u.created_at || ''}</span>
+                        </div>
+                        <p style={{ margin: '6px 0 0', fontSize: 13.5, lineHeight: 1.55 }}>{u.body || u.summary}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </Card>
+            )}
+          </div>
+
+          {/* Right column */}
+          <div style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+            <Card>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+                <Icon name="readiness" size={16} />
+                <h3 className="fm-h3" style={{ margin: 0 }}>Thesis fit summary</h3>
+              </div>
+              {startup.thesis_fit_score != null ? (
+                <div style={{ marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13, marginBottom: 6 }}>
+                    <span className="fm-muted">Match score</span>
+                    <span style={{ fontWeight: 700 }}>{startup.thesis_fit_score}%</span>
+                  </div>
+                  <ProgressBar value={Number(startup.thesis_fit_score) || 0} />
+                </div>
+              ) : null}
+              {thesisReasons.length > 0 ? (
+                <ul style={{ margin: 0, paddingLeft: 18, display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+                  {thesisReasons.map((reason, idx) => (
+                    <li key={idx}>{reason}</li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="fm-muted" style={{ margin: 0, fontSize: 13, lineHeight: 1.55 }}>
+                  Matches your stage and sector criteria ({stageLabel}{startup.sector ? ` · ${startup.sector}` : ''}).
+                </p>
               )}
-            </>
-          )}
-        </>
-      )}
-    </InvestorShell>
+            </Card>
+
+            <Card>
+              <h3 className="fm-h3" style={{ marginTop: 0 }}>Quick facts</h3>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10, fontSize: 13.5 }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="fm-muted">Stage</span>
+                  <span style={{ fontWeight: 600 }}>{stageLabel}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="fm-muted">Sector</span>
+                  <span style={{ fontWeight: 600 }}>{startup.sector || '—'}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="fm-muted">Team size</span>
+                  <span style={{ fontWeight: 600 }}>{startup.team_size ?? (teamMembers.length || '—')}</span>
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                  <span className="fm-muted">Location</span>
+                  <span style={{ fontWeight: 600 }}>
+                    {[startup.city, startup.country].filter(Boolean).join(', ') || '—'}
+                  </span>
+                </div>
+              </div>
+            </Card>
+
+            <Card>
+              <h3 className="fm-h3" style={{ marginTop: 0 }}>Private team notes</h3>
+              <p className="fm-muted" style={{ margin: '0 0 12px', fontSize: 13, lineHeight: 1.55 }}>
+                Record internal investment committee notes, scorecard ratings, and diligence findings in your private workspace.
+              </p>
+              <Link href={`/investor/startups/${startupId}/diligence?tab=Notes`} className="fm-btn fm-btn--light fm-btn--sm">
+                <Icon name="documents" size={16} />
+                Open private notes
+              </Link>
+            </Card>
+          </div>
+        </div>
+
+        <InvestorDisclaimer
+          onLearnMore={() => toast({ title: 'Platform disclaimer opened.', variant: 'info' })}
+        />
+
+        <Modal
+          open={introOpen}
+          onOpenChange={setIntroOpen}
+          title="Request an introduction"
+          description={`Send a warm introduction request to ${startup.name}.`}
+        >
+          <form onSubmit={handleSendIntro} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'flex-start',
+                gap: 8,
+                padding: 12,
+                borderRadius: 'var(--fm-r-sm)',
+                background: 'var(--fm-green-soft)',
+                color: 'var(--fm-green-deep)',
+                fontSize: 13,
+              }}
+            >
+              <Icon name="info" size={16} />
+              <span>Share why you are interested and what you would like to discuss with the founders.</span>
+            </div>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+              Request type
+              <select
+                className="fm-select"
+                value={introKind}
+                onChange={(e) => setIntroKind(e.target.value)}
+              >
+                <option value="intro">Founder introduction</option>
+                <option value="data_room">Data room access + intro</option>
+                <option value="pitch_call">30-minute pitch call</option>
+              </select>
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+              Primary ask
+              <input
+                className="fm-input"
+                type="text"
+                value={introAsk}
+                onChange={(e) => setIntroAsk(e.target.value)}
+                placeholder="e.g. Introduction + 30-min founder call"
+              />
+            </label>
+
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13, fontWeight: 600 }}>
+              Note to founders
+              <textarea
+                className="fm-textarea"
+                rows={4}
+                required
+                value={introMessage}
+                onChange={(e) => setIntroMessage(e.target.value)}
+                placeholder="Share why your fund is a strong fit and what you would like to cover..."
+              />
+            </label>
+
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
+              <Button type="button" variant="light" onClick={() => setIntroOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="primary"
+                loading={submittingIntro}
+                disabled={submittingIntro || !introMessage.trim()}
+              >
+                {!submittingIntro && <Icon name="message" size={16} />}
+                {submittingIntro ? 'Sending...' : 'Send request'}
+              </Button>
+            </div>
+          </form>
+        </Modal>
+      </div>
+    </AppShell>
+  );
+}
+
+export default function InvestorStartupProfilePage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<InvestorStartupDetailLoading />}>
+        <InvestorStartupProfileContent />
+      </Suspense>
+    </ToastProvider>
   );
 }

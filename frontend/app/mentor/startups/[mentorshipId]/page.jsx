@@ -1,21 +1,23 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
 import {
-  CalendarDays,
-  MessageCircle,
-  ArrowRight,
-  LockKeyhole,
-  FileText,
-  CheckCircle2,
-  Clock,
-} from 'lucide-react';
-import MentorPageShell from '../../mentor-page-shell';
-import { Card } from '../../mentor-data';
+  AppShell,
+  Avatar,
+  Badge,
+  Banner,
+  Button,
+  Card,
+  EmptyState,
+  FilterChips,
+  Icon,
+  PageHeader,
+  ToastProvider,
+  useToast,
+} from '@/components/ui/index';
 import { api, ApiError } from '@/lib/api/client';
-import { ErrorBlock, LoadingBlock } from '@/components/async-state';
 import {
   AgreementTermsDialog,
   agreementEquityText,
@@ -24,18 +26,24 @@ import {
 } from '@/components/agreement-ui';
 import {
   MENTORSHIP_STATUS_LABEL,
-  SESSION_STATUS_CHIP,
   SESSION_STATUS_LABEL,
   STAGE_LABEL,
   formatDate,
   formatInstant,
 } from '@/lib/mentorship-labels';
+import { MentorshipWorkspaceSkeleton } from './loading';
 
-export default function MentorshipWorkspacePage() {
+function sessionBadgeVariant(status) {
+  if (status === 'completed' || status === 'confirmed' || status === 'live') return 'green';
+  if (status === 'scheduled' || status === 'rescheduled') return 'warn';
+  return 'neutral';
+}
+
+function MentorshipWorkspaceContent() {
   const params = useParams();
+  const { toast } = useToast();
   const mentorshipId = params?.mentorshipId;
 
-  const [toast, setToast] = useState('');
   const [workspaceTab, setWorkspaceTab] = useState('Overview');
   const [modal, setModal] = useState('');
 
@@ -51,9 +59,8 @@ export default function MentorshipWorkspacePage() {
   const [reload, setReload] = useState(0);
   const [actionBusy, setActionBusy] = useState(false);
 
-  const notify = (x) => {
-    setToast(x);
-    setTimeout(() => setToast(''), 2600);
+  const notify = (x, variant = 'success') => {
+    toast({ title: x, variant });
   };
 
   useEffect(() => {
@@ -83,13 +90,21 @@ export default function MentorshipWorkspacePage() {
         if (sessionsRes.status === 'fulfilled') {
           setSessions(sessionsRes.value.items || []);
           setSessionTotal(sessionsRes.value.total);
-        } else { throw sessionsRes.reason; }
+        } else {
+          throw sessionsRes.reason;
+        }
         if (tasksRes.status === 'fulfilled') {
           setTasks(tasksRes.value.items || []);
-        } else { throw tasksRes.reason; }
+        } else {
+          throw tasksRes.reason;
+        }
         if (readinessRes.status === 'fulfilled' && readinessRes.value) {
-          setReadiness(readinessRes.value); setReadinessError('');
-        } else { setReadiness(null); setReadinessError('Readiness is unavailable for this mentorship.'); }
+          setReadiness(readinessRes.value);
+          setReadinessError('');
+        } else {
+          setReadiness(null);
+          setReadinessError('Readiness is unavailable for this mentorship.');
+        }
 
         setPhase('ready');
       } catch (err) {
@@ -104,7 +119,9 @@ export default function MentorshipWorkspacePage() {
       }
     })();
 
-    return () => { alive = false; };
+    return () => {
+      alive = false;
+    };
   }, [mentorshipId, reload]);
 
   const handlePause = async () => {
@@ -113,9 +130,9 @@ export default function MentorshipWorkspacePage() {
     try {
       await api.mentorships.pause(mentorship.id);
       notify('Mentorship paused.');
-      setReload(n => n + 1);
+      setReload((n) => n + 1);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not pause mentorship.');
+      notify(err instanceof ApiError ? err.message : 'Could not pause mentorship.', 'error');
     } finally {
       setActionBusy(false);
     }
@@ -127,9 +144,9 @@ export default function MentorshipWorkspacePage() {
     try {
       await api.mentorships.resume(mentorship.id);
       notify('Mentorship resumed.');
-      setReload(n => n + 1);
+      setReload((n) => n + 1);
     } catch (err) {
-      notify(err instanceof ApiError ? err.message : 'Could not resume mentorship.');
+      notify(err instanceof ApiError ? err.message : 'Could not resume mentorship.', 'error');
     } finally {
       setActionBusy(false);
     }
@@ -137,13 +154,13 @@ export default function MentorshipWorkspacePage() {
 
   const startup = mentorship?.startup;
   const startupName = startup?.display_name || 'Startup';
-  const startupStage = startup?.stage ? (STAGE_LABEL[startup.stage] || startup.stage) : 'Stage not specified';
-  const statusText = mentorship ? (MENTORSHIP_STATUS_LABEL[mentorship.status] || mentorship.status) : '';
+  const startupStage = startup?.stage ? STAGE_LABEL[startup.stage] || startup.stage : 'Stage not specified';
+  const statusText = mentorship ? MENTORSHIP_STATUS_LABEL[mentorship.status] || mentorship.status : '';
   const startedText = mentorship?.started_on ? ` · Started ${formatDate(mentorship.started_on)}` : '';
   const cadenceText = mentorship?.cadence ? ` · ${mentorship.cadence}` : '';
 
   const upcoming = sessions
-    .filter(s => s.status === 'scheduled' && new Date(s.scheduled_at) > new Date())
+    .filter((s) => s.status === 'scheduled' && new Date(s.scheduled_at) > new Date())
     .sort((a, b) => new Date(a.scheduled_at).getTime() - new Date(b.scheduled_at).getTime());
   const nextSession = upcoming[0] || null;
 
@@ -151,452 +168,537 @@ export default function MentorshipWorkspacePage() {
   const readinessTotal = readiness?.summary?.criteria_total ?? '—';
 
   return (
-    <MentorPageShell
-      active="My startups"
-      backHref="/mentor/startups"
-      backLabel="← My startups"
-      toast={toast}
-      notify={notify}
-    >
-      {phase === 'loading' && (
-        <LoadingBlock label="Loading mentorship workspace..." rows={4} />
-      )}
-
-      {phase === 'notfound' && (
-        <Card title="Mentorship not found">
-          <p className="text-xs text-[#4A5568]">
-            This mentorship engagement does not exist or you do not have permission to access it.
-          </p>
-          <Link href="/mentor/startups" className="mt-4 inline-flex items-center gap-1.5 text-xs font-semibold text-[#9A7A45]">
-            <ArrowRight className="rotate-180" size={13} /> Return to my startups
-          </Link>
-        </Card>
-      )}
-
-      {phase === 'error' && (
-        <ErrorBlock
-          message={error || 'Could not load mentorship workspace.'}
-          onRetry={() => setReload(n => n + 1)}
-        />
-      )}
-
-      {phase === 'ready' && mentorship && (
-        <>
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-            <div>
-              <p className="text-sm text-[#4A5568]">
-                Mentor workspace <span className="mx-2 text-[#B8955A]">·</span> {startupName}
-              </p>
-              <h1 className="serif mt-1 text-[30px] font-semibold text-[#0F1B2D]">
-                {startupName} mentorship
-              </h1>
-              <p className="mt-1 text-sm text-[#4A5568]">
-                {startupStage} · {statusText}{startedText}{cadenceText}
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href={`/mentor/startups/${mentorship.id}/startup`}
-                className="inline-flex min-h-10 items-center rounded-lg border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-              >
-                View startup
-              </Link>
-              <Link
-                href={`/mentor/sessions?mentorship_id=${mentorship.id}`}
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-white px-3.5 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-              >
-                <CalendarDays size={14} /> Sessions
-              </Link>
-              <Link
-                href="/messages"
-                className="inline-flex min-h-10 items-center gap-1.5 rounded-lg bg-[#0F1B2D] px-3.5 text-xs font-semibold text-white hover:bg-[#1C2B42]"
-              >
-                <MessageCircle size={14} /> Message
-              </Link>
-            </div>
-          </div>
-
-          {mentorship.status === 'paused' && (
-            <div className="mb-4 rounded-lg bg-[#F3F4F6] p-3 text-sm text-[#4A5568]">
-              This mentorship is currently paused. Workspace records remain visible.
-            </div>
-          )}
-
-          {/* Tabs */}
-          <div className="mb-5 flex gap-1 overflow-x-auto rounded-xl border border-[#E5E1D8] bg-white p-1">
-            {['Overview', 'Plan', 'Sessions', 'Deliverables', 'Readiness', 'Notes', 'Files'].map(
-              (x) => (
-                <button
-                  type="button"
-                  onClick={() => setWorkspaceTab(x)}
-                  key={x}
-                  className={`min-h-10 shrink-0 rounded-lg px-3 text-xs font-medium transition-colors ${
-                    workspaceTab === x ? 'bg-[#0F1B2D] text-white' : 'text-[#4A5568] hover:text-[#0F1B2D]'
-                  }`}
+    <AppShell role="mentor">
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
+        <PageHeader
+          breadcrumbs={[
+            { label: 'Mentor workspace', href: '/mentor/dashboard' },
+            { label: 'My startups', href: '/mentor/startups' },
+            { label: startupName },
+          ]}
+          title={phase === 'ready' ? `${startupName} mentorship` : 'Mentorship workspace'}
+          subtitle={phase === 'ready' ? `${startupStage} · ${statusText}${startedText}${cadenceText}` : undefined}
+          actions={
+            phase === 'ready' && mentorship ? (
+              <>
+                <Link
+                  href={`/mentor/startups/${mentorship.id}/startup`}
+                  className="fm-btn fm-btn--ghost"
                 >
-                  {x}
-                </button>
-              )
+                  View startup
+                </Link>
+                <Link
+                  href={`/mentor/sessions?mentorship_id=${mentorship.id}`}
+                  className="fm-btn fm-btn--ghost"
+                >
+                  <Icon name="calendar" size={16} />
+                  <span>Sessions</span>
+                </Link>
+                <Link href="/messages" className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
+                  <Icon name="message" size={16} />
+                  <span>Message</span>
+                </Link>
+              </>
+            ) : (
+              <Link href="/mentor/startups" className="fm-btn fm-btn--ghost">
+                Back to my startups
+              </Link>
+            )
+          }
+        />
+
+        {phase === 'loading' && <MentorshipWorkspaceSkeleton />}
+
+        {phase === 'notfound' && (
+          <Card variant="lg">
+            <EmptyState
+              icon="team"
+              title="Mentorship not found"
+              description="This mentorship engagement does not exist or you do not have permission to access it."
+              action={
+                <Link href="/mentor/startups" className="fm-btn fm-btn--primary">
+                  Return to my startups
+                </Link>
+              }
+            />
+          </Card>
+        )}
+
+        {phase === 'error' && (
+          <Card variant="warn">
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <Icon name="warning" size={18} />
+                <span>{error || 'Could not load mentorship workspace.'}</span>
+              </div>
+              <Button variant="sm" onClick={() => setReload((n) => n + 1)}>
+                Retry
+              </Button>
+            </div>
+          </Card>
+        )}
+
+        {phase === 'ready' && mentorship && (
+          <>
+            {mentorship.status === 'paused' && (
+              <Banner>
+                This mentorship is currently paused. Workspace records remain visible.
+              </Banner>
             )}
-          </div>
 
-          {/* Main workspace layout */}
-          <div className="grid items-start gap-5 xl:grid-cols-3">
-            <div className="space-y-5 xl:col-span-2">
-              <Card title={workspaceTab}>
-                {workspaceTab === 'Overview' ? (
-                  <>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div className="rounded-lg bg-[#F3EBDD] p-4">
-                        <p className="text-xs font-medium text-[#806236]">Readiness sign-off</p>
-                        <b className="serif mt-1 block text-2xl text-[#806236]">
-                          {readinessSigned} of {readinessTotal} items
-                        </b>
-                        <Link
-                          href={`/mentor/startups/${mentorship.id}/readiness`}
-                          className="mt-2 inline-block text-xs font-semibold text-[#9A7A45]"
-                        >
-                          Review readiness sign-off <ArrowRight className="inline" size={12} />
-                        </Link>
-                      </div>
-                      <div className="rounded-lg bg-[#FAF8F4] p-4">
-                        <p className="text-xs text-[#4A5568]">Next session</p>
-                        {nextSession ? (
-                          <>
-                            <b className="mt-1 block text-sm text-[#0F1B2D]">
-                              {formatInstant(nextSession.scheduled_at)}
-                            </b>
-                            <small className="text-xs text-[#4A5568]">{nextSession.topic || 'Mentoring Session'}</small>
-                          </>
-                        ) : (
-                          <>
-                            <b className="mt-1 block text-sm text-[#0F1B2D]">No session scheduled</b>
-                            <Link
-                              href={`/mentor/sessions?mentorship_id=${mentorship.id}`}
-                              className="mt-1 inline-block text-xs text-[#9A7A45]"
-                            >
-                              Schedule session →
-                            </Link>
-                          </>
-                        )}
-                      </div>
-                    </div>
+            {/* Tabs */}
+            <Card>
+              <FilterChips
+                value={workspaceTab}
+                onChange={setWorkspaceTab}
+                options={['Overview', 'Plan', 'Sessions', 'Deliverables', 'Readiness', 'Notes', 'Files'].map(
+                  (x) => ({ value: x, label: x }),
+                )}
+              />
+            </Card>
 
-                    <h3 className="mt-5 text-sm font-semibold text-[#0F1B2D]">Mentorship Goals & Needs</h3>
-                    {mentorship.goal ? (
-                      <div className="mt-3 rounded-lg border border-[#E5E1D8] p-4">
-                        <p className="text-xs font-medium text-[#4A5568]">Primary Goal</p>
-                        <p className="mt-1 text-sm font-semibold text-[#0F1B2D]">{mentorship.goal}</p>
-                      </div>
-                    ) : null}
+            {/* Main workspace layout (1.5 : 1) */}
+            <div className="fm-row">
+              <div style={{ flex: '1.5 1 400px', minWidth: 0 }}>
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ marginBottom: 14 }}>{workspaceTab}</h2>
 
-                    {mentorship.needs && mentorship.needs.length > 0 ? (
-                      <div className="mt-3 flex flex-wrap gap-2">
-                        {mentorship.needs.map(need => (
-                          <span key={need} className="rounded-full bg-[#FAF8F4] border border-[#E5E1D8] px-3 py-1 text-xs text-[#4A5568]">
-                            {need}
-                          </span>
-                        ))}
-                      </div>
-                    ) : null}
+                  {workspaceTab === 'Overview' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 18 }}>
+                      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 12 }}>
+                        <div style={{ padding: 16, borderRadius: 'var(--fm-r-sm)', background: 'var(--fm-amber-bg)', border: '1px solid var(--fm-amber-border)' }}>
+                          <div className="fm-eyebrow" style={{ color: 'var(--fm-amber-ink)' }}>Readiness sign-off</div>
+                          <div className="fm-display" style={{ fontSize: 24, fontWeight: 800, marginTop: 6, color: 'var(--fm-amber-ink)' }}>
+                            {readinessSigned !== '—' && readinessTotal !== '—'
+                              ? `${readinessSigned} of ${readinessTotal} items`
+                              : 'Pending review'}
+                          </div>
+                          <Link
+                            href={`/mentor/startups/${mentorship.id}/readiness`}
+                            className="fm-link"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: 6, marginTop: 8, fontSize: 12 }}
+                          >
+                            <span>Review readiness sign-off</span>
+                            <Icon name="next" size={14} />
+                          </Link>
+                        </div>
 
-                    {!mentorship.goal && (!mentorship.needs || mentorship.needs.length === 0) && (
-                      <p className="mt-2 text-xs text-[#4A5568]">No goals or needs listed for this mentorship yet.</p>
-                    )}
-
-                    <h3 className="mb-2 mt-5 text-sm font-semibold text-[#0F1B2D]">Engagement Timeline</h3>
-                    <p className="text-xs text-[#4A5568]">
-                      Created on {formatDate(mentorship.created_at)}
-                      {mentorship.last_session_at ? ` · Last session: ${formatInstant(mentorship.last_session_at)}` : ' · No sessions held yet'}
-                    </p>
-                  </>
-                ) : workspaceTab === 'Plan' ? (
-                  <div className="space-y-4">
-                    <div className="rounded-lg border border-[#E5E1D8] p-4">
-                      <p className="text-xs font-medium text-[#4A5568]">Cadence & Meeting Format</p>
-                      <p className="mt-1 text-sm font-semibold text-[#0F1B2D]">{mentorship.cadence || 'Flexible'}</p>
-                      <p className="mt-2 text-xs text-[#4A5568]">
-                        Fee: {mentorship.fee_amount ? `${mentorship.currency} ${mentorship.fee_amount} per session` : 'Unpaid / standard terms'}
-                      </p>
-                      {mentorship.equity_pct ? (
-                        <p className="text-xs text-[#4A5568]">Equity advisory: {mentorship.equity_pct}%</p>
-                      ) : null}
-                    </div>
-
-                    {mentorship.terms && (
-                      <div className="rounded-lg border border-[#E5E1D8] p-4">
-                        <p className="text-xs font-medium text-[#4A5568]">Terms & Details</p>
-                        <p className="mt-1 text-xs whitespace-pre-wrap text-[#4A5568]">{mentorship.terms}</p>
-                      </div>
-                    )}
-
-                    {mentorship.needs && mentorship.needs.length > 0 && (
-                      <div className="rounded-lg border border-[#E5E1D8] p-4">
-                        <p className="text-xs font-medium text-[#4A5568]">Focus Areas</p>
-                        <div className="mt-2 flex flex-wrap gap-1.5">
-                          {mentorship.needs.map(n => (
-                            <span key={n} className="rounded-md bg-[#FAF8F4] border border-[#E5E1D8] px-2.5 py-1 text-xs text-[#0F1B2D]">
-                              {n}
-                            </span>
-                          ))}
+                        <div style={{ padding: 16, borderRadius: 'var(--fm-r-sm)', background: 'var(--fm-bg)', border: '1px solid var(--fm-border)' }}>
+                          <div className="fm-eyebrow">Next session</div>
+                          {nextSession ? (
+                            <>
+                              <div style={{ fontWeight: 700, fontSize: 14, marginTop: 6 }}>
+                                {formatInstant(nextSession.scheduled_at)}
+                              </div>
+                              <div className="fm-muted" style={{ fontSize: 12, marginTop: 4 }}>
+                                {nextSession.topic || 'Mentoring Session'}
+                              </div>
+                            </>
+                          ) : (
+                            <>
+                              <div style={{ fontWeight: 700, fontSize: 14, marginTop: 6 }}>No session scheduled</div>
+                              <Link
+                                href={`/mentor/sessions?mentorship_id=${mentorship.id}`}
+                                className="fm-link"
+                                style={{ display: 'inline-block', marginTop: 8, fontSize: 12 }}
+                              >
+                                Schedule session
+                              </Link>
+                            </>
+                          )}
                         </div>
                       </div>
-                    )}
-                  </div>
-                ) : workspaceTab === 'Sessions' ? (
-                  <>
-                    <div className="mb-3 flex items-center justify-between text-xs">
-                      <p className="text-[#4A5568]">
-                        {sessionTotal} total session{sessionTotal === 1 ? '' : 's'} recorded.
-                      </p>
-                      <Link href={`/mentor/sessions?mentorship_id=${mentorship.id}`} className="font-semibold text-[#9A7A45]">
-                        View in session calendar →
-                      </Link>
-                    </div>
-                    {sessions.length === 0 ? (
-                      <div className="py-8 text-center text-xs text-[#4A5568]">
-                        <p>No sessions recorded for this mentorship yet.</p>
+
+                      <div>
+                        <h3 style={{ margin: '0 0 8px', fontSize: 15, fontWeight: 700 }}>Mentorship Goals &amp; Needs</h3>
+                        {mentorship.goal && (
+                          <div style={{ padding: 14, borderRadius: 'var(--fm-r-sm)', border: '1px solid var(--fm-border)', marginBottom: 10 }}>
+                            <div className="fm-eyebrow">Primary Goal</div>
+                            <p style={{ margin: '6px 0 0', fontSize: 14, fontWeight: 600 }}>{mentorship.goal}</p>
+                          </div>
+                        )}
+                        {mentorship.needs && mentorship.needs.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            {mentorship.needs.map((need) => (
+                              <Badge key={need} variant="neutral">{need}</Badge>
+                            ))}
+                          </div>
+                        )}
+                        {!mentorship.goal && (!mentorship.needs || mentorship.needs.length === 0) && (
+                          <p className="fm-muted" style={{ fontSize: 13, margin: 0 }}>
+                            No goals or needs listed for this mentorship yet.
+                          </p>
+                        )}
                       </div>
-                    ) : (
-                      <div className="divide-y divide-[#E5E1D8]">
-                        {sessions.map(s => (
-                          <div key={s.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs">
-                            <div className="flex items-center gap-3">
-                              <CalendarDays size={16} className="text-[#9A7A45]" />
-                              <div>
-                                <b className="text-[#0F1B2D]">{s.topic || 'Mentoring Session'}</b>
-                                <p className="text-[11px] text-[#4A5568]">
-                                  {formatInstant(s.scheduled_at)} · {s.duration_min} minutes
-                                </p>
+
+                      <div style={{ borderTop: '1px solid var(--fm-border)', paddingTop: 14 }}>
+                        <h3 style={{ margin: '0 0 6px', fontSize: 15, fontWeight: 700 }}>Engagement Timeline</h3>
+                        <p className="fm-muted" style={{ margin: 0, fontSize: 13 }}>
+                          Created on {formatDate(mentorship.created_at)}
+                          {mentorship.last_session_at
+                            ? ` · Last session: ${formatInstant(mentorship.last_session_at)}`
+                            : ' · No sessions held yet'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+
+                  {workspaceTab === 'Plan' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                      <div style={{ padding: 14, borderRadius: 'var(--fm-r-sm)', border: '1px solid var(--fm-border)' }}>
+                        <div className="fm-eyebrow">Cadence &amp; Meeting Format</div>
+                        <div style={{ fontWeight: 700, fontSize: 14, marginTop: 6 }}>{mentorship.cadence || 'Flexible'}</div>
+                        <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 0' }}>
+                          Fee: {mentorship.fee_amount ? `${mentorship.currency} ${mentorship.fee_amount} per session` : 'Unpaid / standard terms'}
+                        </p>
+                        {mentorship.equity_pct ? (
+                          <p className="fm-muted" style={{ fontSize: 13, margin: '4px 0 0' }}>
+                            Equity advisory: {mentorship.equity_pct}%
+                          </p>
+                        ) : null}
+                      </div>
+
+                      {mentorship.terms && (
+                        <div style={{ padding: 14, borderRadius: 'var(--fm-r-sm)', border: '1px solid var(--fm-border)' }}>
+                          <div className="fm-eyebrow">Terms &amp; Details</div>
+                          <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 0', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                            {mentorship.terms}
+                          </p>
+                        </div>
+                      )}
+
+                      {mentorship.needs && mentorship.needs.length > 0 && (
+                        <div style={{ padding: 14, borderRadius: 'var(--fm-r-sm)', border: '1px solid var(--fm-border)' }}>
+                          <div className="fm-eyebrow" style={{ marginBottom: 8 }}>Focus Areas</div>
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                            {mentorship.needs.map((n) => (
+                              <Badge key={n} variant="neutral">{n}</Badge>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {workspaceTab === 'Sessions' && (
+                    <div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14, fontSize: 13 }}>
+                        <span className="fm-muted">
+                          {sessionTotal} total session{sessionTotal === 1 ? '' : 's'} recorded.
+                        </span>
+                        <Link href={`/mentor/sessions?mentorship_id=${mentorship.id}`} className="fm-link">
+                          View in session calendar
+                        </Link>
+                      </div>
+                      {sessions.length === 0 ? (
+                        <EmptyState
+                          icon="calendar"
+                          title="No sessions recorded yet"
+                          description="Scheduled and completed sessions for this mentorship will appear here."
+                          action={
+                            <Link href={`/mentor/sessions?mentorship_id=${mentorship.id}`} className="fm-btn fm-btn--primary">
+                              Schedule session
+                            </Link>
+                          }
+                        />
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column' }}>
+                          {sessions.map((s, idx) => (
+                            <div
+                              key={s.id}
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                alignItems: 'center',
+                                justifyContent: 'space-between',
+                                gap: 12,
+                                padding: '12px 0',
+                                borderBottom: idx < sessions.length - 1 ? '1px solid var(--fm-border)' : 'none',
+                                fontSize: 13,
+                              }}
+                            >
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                                <Icon name="calendar" size={16} />
+                                <div>
+                                  <strong>{s.topic || 'Mentoring Session'}</strong>
+                                  <div className="fm-muted" style={{ fontSize: 12 }}>
+                                    {formatInstant(s.scheduled_at)} · {s.duration_min} minutes
+                                  </div>
+                                </div>
+                              </div>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                                <Badge variant={sessionBadgeVariant(s.status)}>
+                                  {SESSION_STATUS_LABEL[s.status] || s.status}
+                                </Badge>
+                                <Link href={`/mentor/sessions/${s.id}`} className="fm-btn fm-btn--sm">
+                                  Details
+                                </Link>
                               </div>
                             </div>
-                            <div className="flex items-center gap-2">
-                              <span className={`rounded-full px-2 py-0.5 text-[10px] ${SESSION_STATUS_CHIP[s.status] || 'bg-gray-100'}`}>
-                                {SESSION_STATUS_LABEL[s.status] || s.status}
-                              </span>
-                              <Link href={`/mentor/sessions/${s.id}`} className="font-semibold text-[#9A7A45]">
-                                Details
-                              </Link>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </>
-                ) : workspaceTab === 'Deliverables' ? (
-                  <>
-                    <div className="mb-3 flex items-center justify-between text-xs">
-                      <p className="text-[#4A5568]">Startup deliverables & action items</p>
+                          ))}
+                        </div>
+                      )}
                     </div>
-                    {tasks.length === 0 ? (
-                      <div className="py-8 text-center text-xs text-[#4A5568]">
-                        No deliverables created for this startup yet.
-                      </div>
-                    ) : (
-                      <div className="overflow-x-auto">
-                        <table className="w-full min-w-[500px] text-left text-xs">
-                          <thead className="border-b border-[#E5E1D8] text-[#4A5568]">
-                            <tr>
-                              <th className="py-3 font-medium">Deliverable</th>
-                              <th className="py-3 font-medium">Due</th>
-                              <th className="py-3 font-medium">Status</th>
-                              <th className="py-3 font-medium">Owner</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {tasks.slice(0, 10).map(t => (
-                              <tr key={t.id} className="border-b border-[#E5E1D8] last:border-b-0">
-                                <td className="py-3 font-medium text-[#0F1B2D]">{t.title}</td>
-                                <td className="text-[#4A5568]">{t.due_on || '—'}</td>
-                                <td>
-                                  <span className="rounded-full bg-[#F3F4F6] px-2 py-0.5 text-[10px] capitalize">
-                                    {t.status.replace('_', ' ')}
-                                  </span>
-                                </td>
-                                <td className="capitalize text-[#4A5568]">{t.owner?.display_name || 'Unassigned'}</td>
+                  )}
+
+                  {workspaceTab === 'Deliverables' && (
+                    <div>
+                      <p className="fm-muted" style={{ fontSize: 13, margin: '0 0 12px' }}>
+                        Startup deliverables &amp; action items
+                      </p>
+                      {tasks.length === 0 ? (
+                        <EmptyState
+                          icon="tasks"
+                          title="No deliverables yet"
+                          description="No deliverables have been created for this startup yet."
+                        />
+                      ) : (
+                        <div style={{ overflowX: 'auto' }}>
+                          <table style={{ width: '100%', minWidth: 500, borderCollapse: 'collapse', textAlign: 'left', fontSize: 13 }}>
+                            <thead>
+                              <tr style={{ borderBottom: '1px solid var(--fm-border)', color: 'var(--fm-muted)', fontSize: 12 }}>
+                                <th style={{ padding: '10px 8px', fontWeight: 600 }}>Deliverable</th>
+                                <th style={{ padding: '10px 8px', fontWeight: 600 }}>Due</th>
+                                <th style={{ padding: '10px 8px', fontWeight: 600 }}>Status</th>
+                                <th style={{ padding: '10px 8px', fontWeight: 600 }}>Owner</th>
                               </tr>
-                            ))}
-                          </tbody>
-                        </table>
+                            </thead>
+                            <tbody>
+                              {tasks.slice(0, 10).map((t) => (
+                                <tr key={t.id} style={{ borderBottom: '1px solid var(--fm-border)' }}>
+                                  <td style={{ padding: '12px 8px', fontWeight: 600 }}>{t.title}</td>
+                                  <td style={{ padding: '12px 8px' }} className="fm-muted">{t.due_on || '—'}</td>
+                                  <td style={{ padding: '12px 8px' }}>
+                                    <Badge variant="neutral">{t.status.replace('_', ' ')}</Badge>
+                                  </td>
+                                  <td style={{ padding: '12px 8px' }} className="fm-muted">
+                                    {t.owner?.display_name || 'Unassigned'}
+                                  </td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {workspaceTab === 'Readiness' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 13 }}>
+                        <span className="fm-muted">
+                          {readinessSigned !== '—' && readinessTotal !== '—'
+                            ? `${readinessSigned} of ${readinessTotal} criteria signed off`
+                            : 'Readiness summary'}
+                        </span>
+                        <Link href={`/mentor/startups/${mentorship.id}/readiness`} className="fm-link">
+                          Open sign-off workflow
+                        </Link>
                       </div>
-                    )}
-                  </>
-                ) : workspaceTab === 'Readiness' ? (
-                  <div className="space-y-3">
-                    <div className="mb-3 flex items-center justify-between text-xs">
-                      <p className="text-[#4A5568]">{readinessSigned} of {readinessTotal} criteria signed off</p>
-                      <Link href={`/mentor/startups/${mentorship.id}/readiness`} className="font-semibold text-[#9A7A45]">
-                        Open sign-off workflow →
+                      {readiness?.items && readiness.items.length > 0 ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                          {readiness.items.map((item) => {
+                            const isSigned = item.status === 'signed_off';
+                            return (
+                              <div
+                                key={item.criterion_id}
+                                style={{
+                                  display: 'flex',
+                                  flexWrap: 'wrap',
+                                  alignItems: 'center',
+                                  gap: 10,
+                                  padding: 12,
+                                  borderRadius: 'var(--fm-r-sm)',
+                                  border: '1px solid var(--fm-border)',
+                                  fontSize: 13,
+                                }}
+                              >
+                                <Icon name={isSigned ? 'done' : 'runway'} size={16} />
+                                <span style={{ flex: 1, fontWeight: 600 }}>{item.title}</span>
+                                <Badge variant={isSigned ? 'green' : 'warn'}>
+                                  {item.status.replace('_', ' ')}
+                                </Badge>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      ) : (
+                        <p className="fm-muted" style={{ fontSize: 13, margin: 0 }}>
+                          {readinessError || 'No readiness criteria configured for this startup yet.'}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {workspaceTab === 'Notes' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      <Banner>
+                        Session summaries and action items are captured directly on each completed mentoring session.
+                      </Banner>
+                      <div style={{ padding: 16, borderRadius: 'var(--fm-r-sm)', background: 'var(--fm-bg)', border: '1px solid var(--fm-border)' }}>
+                        <div style={{ fontWeight: 700, fontSize: 14 }}>Session Notes</div>
+                        <p className="fm-muted" style={{ fontSize: 13, margin: '6px 0 12px', lineHeight: 1.5 }}>
+                          Open any scheduled or completed session to record agenda items, summaries, and action steps.
+                        </p>
+                        <Link href={`/mentor/sessions?mentorship_id=${mentorship.id}`} className="fm-btn fm-btn--sm">
+                          View sessions
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+
+                  {workspaceTab === 'Files' && (
+                    <EmptyState
+                      icon="documents"
+                      title="Startup documents"
+                      description="Shared documents are not available here yet."
+                    />
+                  )}
+                </Card>
+              </div>
+
+              {/* Right Sidebar */}
+              <aside style={{ flex: '1 1 260px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: 16 }}>
+                <Card variant="hero">
+                  <div className="fm-eyebrow" style={{ color: 'var(--fm-gold)', marginBottom: 12 }}>
+                    Startup snapshot
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+                    <Avatar name={startupName} size={44} />
+                    <div>
+                      <div style={{ fontWeight: 700, fontSize: 16, color: 'var(--fm-cream)' }}>{startupName}</div>
+                      <div style={{ fontSize: 12, color: 'rgba(246, 241, 231, 0.78)' }}>{startupStage}</div>
+                    </div>
+                  </div>
+                  {startup?.sector && (
+                    <div style={{ marginTop: 12, fontSize: 12, color: 'rgba(246, 241, 231, 0.85)' }}>
+                      Sector: {startup.sector}
+                    </div>
+                  )}
+                  {startup?.city && (
+                    <div style={{ marginTop: 4, fontSize: 12, color: 'rgba(246, 241, 231, 0.85)' }}>
+                      Location: {startup.city}
+                    </div>
+                  )}
+                  {startup?.tagline && (
+                    <p style={{ margin: '12px 0 0', padding: 10, borderRadius: 'var(--fm-r-sm)', background: 'rgba(246, 241, 231, 0.1)', fontSize: 12, color: 'var(--fm-cream)', lineHeight: 1.5 }}>
+                      {startup.tagline}
+                    </p>
+                  )}
+                  <div style={{ marginTop: 14, borderTop: '1px solid rgba(246, 241, 231, 0.18)', paddingTop: 12, fontSize: 12, color: 'rgba(246, 241, 231, 0.9)' }}>
+                    Readiness:{' '}
+                    <strong>
+                      {readinessSigned !== '—' && readinessTotal !== '—'
+                        ? `${readinessSigned} / ${readinessTotal} items signed off`
+                        : 'Pending'}
+                    </strong>
+                  </div>
+                </Card>
+
+                <Card variant="lg">
+                  <h2 className="fm-section-title" style={{ fontSize: 16, marginBottom: 10 }}>Mentorship terms</h2>
+                  {agreement?.current ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+                      <div style={{ fontWeight: 600 }}>
+                        Agreement: {agreementStatusLabel(agreement.current)} · Version {agreement.current.version}
+                      </div>
+                      <div className="fm-muted">{agreementTermsText(agreement.current)}</div>
+                      <div className="fm-muted">Equity: {agreementEquityText(agreement.current)}</div>
+                      <Link href={`/mentor/agreements/${agreement.current.id}`} className="fm-link" style={{ marginTop: 4 }}>
+                        Open agreement
                       </Link>
                     </div>
-                    {readiness?.items && readiness.items.length > 0 ? (
-                      readiness.items.map(item => {
-                        const isSigned = item.status === 'signed_off';
-                        return (
-                          <div
-                            key={item.criterion_id}
-                            className="flex flex-wrap items-center gap-2 rounded-lg border border-[#E5E1D8] p-3 text-xs"
-                          >
-                            <span className={isSigned ? 'text-[#286749]' : 'text-[#8A5700]'}>
-                              {isSigned ? <CheckCircle2 size={16} /> : <Clock size={16} />}
-                            </span>
-                            <span className="flex-1 font-medium text-[#0F1B2D]">{item.title}</span>
-                            <span
-                              className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${
-                                isSigned ? 'bg-[#E7F3EC] text-[#286749]' : 'bg-[#FFF3D6] text-[#8A5700]'
-                              }`}
-                            >
-                              {item.status.replace('_', ' ')}
-                            </span>
-                          </div>
-                        );
-                      })
+                  ) : (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 13 }}>
+                      <div style={{ fontWeight: 600 }}>No agreement in force.</div>
+                      <div className="fm-muted">
+                        Requested terms: {mentorship.fee_amount ? `${mentorship.currency} ${mentorship.fee_amount} per session` : 'no fee'}
+                        {' · '}{mentorship.cadence || 'flexible cadence'}
+                        {mentorship.equity_pct ? ` · ${mentorship.equity_pct}% equity` : ''}
+                      </div>
+                    </div>
+                  )}
+
+                  {agreement?.pending && (
+                    <div style={{ marginTop: 12, padding: 10, borderRadius: 'var(--fm-r-sm)', background: 'var(--fm-amber-bg)', fontSize: 12, color: 'var(--fm-amber-ink)' }}>
+                      {agreement.pending.status === 'draft'
+                        ? 'Your draft is not sent yet'
+                        : `Version ${agreement.pending.version} is awaiting signature`}
+                      {' · '}
+                      <Link href={`/mentor/agreements/${agreement.pending.id}`} style={{ fontWeight: 700, textDecoration: 'underline' }}>
+                        Review
+                      </Link>
+                    </div>
+                  )}
+
+                  {!agreement?.current && !agreement?.pending && (mentorship.status === 'active' || mentorship.status === 'paused') && (
+                    <div style={{ marginTop: 12 }}>
+                      <Button variant="sm" onClick={() => setModal('agreement')}>
+                        Draft agreement
+                      </Button>
+                    </div>
+                  )}
+
+                  <div style={{ marginTop: 14 }}>
+                    {mentorship.status === 'active' ? (
+                      <Button
+                        variant="ghost"
+                        loading={actionBusy}
+                        disabled={actionBusy}
+                        onClick={handlePause}
+                        style={{ width: '100%' }}
+                      >
+                        Pause mentorship
+                      </Button>
+                    ) : mentorship.status === 'paused' ? (
+                      <Button
+                        variant="primary"
+                        loading={actionBusy}
+                        disabled={actionBusy}
+                        onClick={handleResume}
+                        style={{ width: '100%' }}
+                      >
+                        Resume mentorship
+                      </Button>
                     ) : (
-                      <p className="text-xs text-[#4A5568]">{readinessError || 'No readiness criteria configured for this startup yet.'}</p>
+                      <Badge variant="neutral">{statusText}</Badge>
                     )}
                   </div>
-                ) : workspaceTab === 'Notes' ? (
-                  <>
-                    <div className="mb-3 rounded-lg bg-[#FFF8E8] p-3 text-xs text-[#806236]">
-                      <LockKeyhole className="mr-1 inline" size={13} />
-                      Session summaries and action items are captured directly on each completed mentoring session.
-                    </div>
-                    <div className="rounded-lg bg-[#FAF8F4] p-4 text-xs">
-                      <p className="font-semibold text-[#0F1B2D]">Session Notes</p>
-                      <p className="mt-1 text-[#4A5568]">
-                        Open any scheduled or completed session to record agenda items, summaries, and action steps.
-                      </p>
-                      <Link
-                        href={`/mentor/sessions?mentorship_id=${mentorship.id}`}
-                        className="mt-3 inline-block font-semibold text-[#9A7A45]"
-                      >
-                        View sessions →
-                      </Link>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <div className="rounded-lg border border-dashed border-[#E5E1D8] p-6 text-center">
-                      <FileText className="mx-auto mb-2 text-[#9A7A45]" size={20} />
-                      <p className="text-sm font-semibold text-[#0F1B2D]">Startup documents</p>
-                      <p className="mt-1 text-xs text-[#4A5568]">Shared documents are not available here yet.</p>
-                    </div>
-                  </>
-                )}
-              </Card>
+                </Card>
+              </aside>
             </div>
 
-            {/* Aside Column */}
-            <aside className="space-y-5">
-              <Card title="Startup snapshot">
-                <div className="flex items-center gap-3">
-                  <span className="grid h-10 w-10 place-items-center rounded-lg bg-[#F3EBDD] font-semibold text-[#806236]">
-                    {startup?.avatar_initials || (startupName.slice(0, 2).toUpperCase())}
-                  </span>
-                  <div>
-                    <b className="text-sm text-[#0F1B2D]">{startupName}</b>
-                    <p className="text-xs text-[#4A5568]">{startupStage}</p>
-                  </div>
-                </div>
-                {startup?.sector && (
-                  <p className="mt-3 text-xs text-[#4A5568]">
-                    Sector: {startup.sector}
-                  </p>
-                )}
-                {startup?.city && (
-                  <p className="mt-1 text-xs text-[#4A5568]">
-                    Location: {startup.city}
-                  </p>
-                )}
-                {startup?.tagline && (
-                  <p className="mt-2 rounded-lg bg-[#FAF8F4] p-2 text-xs text-[#4A5568]">
-                    {startup.tagline}
-                  </p>
-                )}
-                <div className="mt-3 border-t border-[#E5E1D8] pt-3 text-xs text-[#0F1B2D]">
-                  Readiness: <b>{readinessSigned} / {readinessTotal} items signed off</b>
-                </div>
-              </Card>
+            {modal === 'agreement' && (
+              <AgreementTermsDialog
+                title="Draft agreement"
+                mentorshipId={mentorship.id}
+                basis={{
+                  agreement_type: mentorship.fee_amount ? 'per_session' : 'pro_bono',
+                  fee_amount: mentorship.fee_amount,
+                  currency: mentorship.currency,
+                  equity_pct: mentorship.equity_pct,
+                }}
+                onClose={() => setModal('')}
+                onDone={(_, msg) => {
+                  setModal('');
+                  notify(msg);
+                  setReload((n) => n + 1);
+                }}
+              />
+            )}
+          </>
+        )}
+      </div>
+    </AppShell>
+  );
+}
 
-              <Card title="Mentorship terms">
-                {agreement?.current ? (
-                  <>
-                    <p className="text-xs font-medium text-[#0F1B2D]">
-                      Agreement: {agreementStatusLabel(agreement.current)} · Version {agreement.current.version}
-                    </p>
-                    <p className="mt-1 text-xs text-[#4A5568]">{agreementTermsText(agreement.current)}</p>
-                    <p className="mt-1 text-xs text-[#4A5568]">Equity: {agreementEquityText(agreement.current)}</p>
-                    <Link href={`/mentor/agreements/${agreement.current.id}`} className="mt-2 inline-block text-xs font-semibold text-[#9A7A45]">
-                      Open agreement →
-                    </Link>
-                  </>
-                ) : (
-                  <>
-                    <p className="text-xs font-medium text-[#0F1B2D]">No agreement in force.</p>
-                    <p className="mt-1 text-xs text-[#4A5568]">
-                      Requested terms: {mentorship.fee_amount ? `${mentorship.currency} ${mentorship.fee_amount} per session` : 'no fee'}
-                      {' · '}{mentorship.cadence || 'flexible cadence'}
-                      {mentorship.equity_pct ? ` · ${mentorship.equity_pct}% equity` : ''}
-                    </p>
-                  </>
-                )}
-                {agreement?.pending && (
-                  <p className="mt-2 rounded-lg bg-[#FFF3D6] p-2 text-xs text-[#8A5700]">
-                    {agreement.pending.status === 'draft' ? 'Your draft is not sent yet' : `Version ${agreement.pending.version} is awaiting signature`}
-                    {' · '}
-                    <Link href={`/mentor/agreements/${agreement.pending.id}`} className="font-semibold underline">Review</Link>
-                  </p>
-                )}
-                {!agreement?.current && !agreement?.pending && (mentorship.status === 'active' || mentorship.status === 'paused') && (
-                  <button type="button" onClick={() => setModal('agreement')} className="mt-2 text-xs font-semibold text-[#9A7A45]">
-                    Draft agreement →
-                  </button>
-                )}
-                <div className="mt-4 flex gap-2">
-                  {mentorship.status === 'active' ? (
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={handlePause}
-                      className="w-full rounded-lg border border-[#E5E1D8] py-2 text-xs font-semibold hover:bg-[#FAF8F4] disabled:opacity-50"
-                    >
-                      Pause mentorship
-                    </button>
-                  ) : mentorship.status === 'paused' ? (
-                    <button
-                      type="button"
-                      disabled={actionBusy}
-                      onClick={handleResume}
-                      className="w-full rounded-lg border border-[#E5E1D8] py-2 text-xs font-semibold hover:bg-[#FAF8F4] disabled:opacity-50"
-                    >
-                      Resume mentorship
-                    </button>
-                  ) : (
-                    <span className="w-full text-center rounded-lg bg-gray-50 py-2 text-xs text-[#718096]">
-                      {statusText}
-                    </span>
-                  )}
-                </div>
-              </Card>
-            </aside>
-          </div>
-
-          {modal === 'agreement' && (
-            <AgreementTermsDialog
-              title="Draft agreement"
-              mentorshipId={mentorship.id}
-              basis={{
-                agreement_type: mentorship.fee_amount ? 'per_session' : 'pro_bono',
-                fee_amount: mentorship.fee_amount,
-                currency: mentorship.currency,
-                equity_pct: mentorship.equity_pct,
-              }}
-              onClose={() => setModal('')}
-              onDone={(_, msg) => { setModal(''); notify(msg); setReload((n) => n + 1); }}
-            />
-          )}
-        </>
-      )}
-    </MentorPageShell>
+export default function MentorshipWorkspacePage() {
+  return (
+    <ToastProvider>
+      <Suspense fallback={<MentorshipWorkspaceSkeleton />}>
+        <MentorshipWorkspaceContent />
+      </Suspense>
+    </ToastProvider>
   );
 }
