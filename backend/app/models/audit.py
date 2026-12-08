@@ -107,11 +107,15 @@ class AuditActorRole(enum.StrEnum):
     manager = "manager"
     super_admin = "super_admin"
     system = "system"
+    # Step 10h: a community space moderator/host acting on the web app.
+    moderator = "moderator"
 
 
 class AuditSourceApp(enum.StrEnum):
     admin = "admin"
     cli = "cli"
+    # Step 10h: member-facing app (community moderation actions).
+    web = "web"
 
 
 class AuditTargetType(enum.StrEnum):
@@ -172,6 +176,14 @@ class AuditTargetType(enum.StrEnum):
     ai_review = "ai_review"
     # Step 15p
     content_item = "content_item"
+    # Step 10a
+    community_space = "community_space"
+    # Step 10h
+    community_post = "community_post"
+    community_comment = "community_comment"
+    # Step 10i/10j
+    community_ama = "community_ama"
+    event = "event"
 
 
 class AuditAction(enum.StrEnum):
@@ -327,6 +339,27 @@ class AuditAction(enum.StrEnum):
     content_version_added = "content.version.added"
     # Step 15q: an admin marked their own console notifications read.
     admin_notifications_read = "admin.notifications.read"
+    # Step 10a: community spaces managed from the console (reference data).
+    community_space_created = "community.space.created"
+    community_space_updated = "community.space.updated"
+    community_space_role_set = "community.space.role_set"
+    # Step 10h: community moderation (space moderators on the web app and
+    # admin case resolutions both land here).
+    community_post_hidden = "community.post.hidden"
+    community_post_removed = "community.post.removed"
+    community_post_restored = "community.post.restored"
+    community_post_pinned = "community.post.pinned"
+    community_post_unpinned = "community.post.unpinned"
+    community_post_locked = "community.post.locked"
+    community_post_unlocked = "community.post.unlocked"
+    community_comment_hidden = "community.comment.hidden"
+    community_comment_removed = "community.comment.removed"
+    community_comment_restored = "community.comment.restored"
+    # Step 10i/10j: a platform admin cancelling someone else's AMA or event
+    # (a trust action; hosts cancelling their own are ordinary lifecycle
+    # changes and are not audited, like deleting one's own post).
+    community_ama_cancelled = "community.ama.cancelled"
+    event_cancelled = "event.cancelled"
 
 
 class IntegrityStatus(enum.StrEnum):

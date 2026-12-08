@@ -438,6 +438,59 @@ export type AdminNotification = components["schemas"]["AdminNotification"];
 export type AdminNotificationPage = components["schemas"]["AdminNotificationPage"];
 export type AdminNotificationTab = components["schemas"]["AdminNotificationTab"];
 
+// Step 10a-10d community (spaces, posts, comments, reactions/bookmarks).
+export type CommunitySpaceRead = components["schemas"]["SpaceRead"];
+export type CommunitySpaceListOut = components["schemas"]["SpaceListOut"];
+export type CommunityModeratorsOut = components["schemas"]["SpaceModeratorsOut"];
+export type CommunityAuthorRead = components["schemas"]["AuthorRead"];
+export type CommunityPostCreate = components["schemas"]["PostCreate"];
+export type CommunityPostUpdate = components["schemas"]["PostUpdate"];
+export type CommunityPostRead = components["schemas"]["PostRead"];
+export type CommunityCommentCreate = components["schemas"]["CommentCreate"];
+export type CommunityCommentUpdate = components["schemas"]["CommentUpdate"];
+export type CommunityCommentRead = components["schemas"]["CommentRead"];
+export type CommunityCommentPage = components["schemas"]["CommentPage"];
+export type CommunityBookmarkPage = components["schemas"]["BookmarkPage"];
+export type CommunityPostType = components["schemas"]["PostType"];
+export type CommunityVoteKind = components["schemas"]["VoteKindParam"];
+
+// Step 10e-10h community (feed, polls, compose scan, reports, moderation).
+export type CommunityFeedPage = components["schemas"]["FeedPage"];
+export type CommunityFeedTab = "for-you" | "following" | "unanswered" | "top";
+export type CommunityTrendingTagsOut = components["schemas"]["TrendingTagsOut"];
+export type CommunityMyStats = components["schemas"]["MyCommunityStatsOut"];
+export type CommunityPollRead = components["schemas"]["PollRead"];
+export type CommunityScanRequest = components["schemas"]["ScanRequest"];
+export type CommunityScanResult = components["schemas"]["ScanResultRead"];
+export type CommunityReportedPage = components["schemas"]["ReportedPage"];
+export type CommunityReportedItem = components["schemas"]["ReportedItemRead"];
+export type UserReportCreate = components["schemas"]["ReportCreate"];
+export type UserReportReceipt = components["schemas"]["ReportReceipt"];
+export type UserReportPage = components["schemas"]["ReportPage"];
+// Step 10i AMAs.
+export type CommunityAmaRead = components["schemas"]["AmaRead"];
+export type CommunityAmaPage = components["schemas"]["AmaPage"];
+// Step 10j/10k events and registrations.
+export type EventRead = components["schemas"]["EventRead"];
+export type EventPage = components["schemas"]["EventPage"];
+export type EventMyRegistrationPage = components["schemas"]["MyRegistrationPage"];
+export type EventRegistrationPage = components["schemas"]["RegistrationPage"];
+// Community user profiles (posts, followers, following).
+export type CommunityProfileRead = components["schemas"]["CommunityProfileRead"];
+export type CommunityFollowPage = components["schemas"]["FollowPage"];
+export type CommunityProfilePostPage = components["schemas"]["ProfilePostPage"];
+
+/** Query for GET /events. */
+export interface EventListQuery {
+  limit?: number;
+  cursor?: string;
+  format?: components["schemas"]["EventFormat"];
+  access?: components["schemas"]["EventAccess"];
+  focus?: string;
+  q?: string;
+  mine?: "hosting";
+}
+
 /** Query for GET /admin/users. */
 export interface AdminUserQuery {
   q?: string;
@@ -4690,6 +4743,360 @@ export const api = {
   },
 
   /**
+   * Step 10a-10d community: spaces + membership, posts, comments and
+   * reactions/bookmarks/views. Feed listing arrives with 10e.
+   */
+  community: {
+    /** All spaces the caller may see (lounges only for matching roles). */
+    listSpaces: (signal?: AbortSignal) =>
+      apiRequest<CommunitySpaceListOut>("/community/spaces", { method: "GET", signal }),
+
+    getSpace: (slug: string, signal?: AbortSignal) =>
+      apiRequest<CommunitySpaceRead>(`/community/spaces/${slug}`, { method: "GET", signal }),
+
+    /** Join (follow) a space; idempotent, returns the updated space. */
+    joinSpace: (slug: string) =>
+      apiRequest<CommunitySpaceRead>(`/community/spaces/${slug}/join`, {
+        method: "POST",
+        body: {},
+      }),
+
+    /** Leave a space; returns the updated space. */
+    leaveSpace: (slug: string) =>
+      apiRequest<CommunitySpaceRead>(`/community/spaces/${slug}/membership`, {
+        method: "DELETE",
+      }),
+
+    listModerators: (slug: string, signal?: AbortSignal) =>
+      apiRequest<CommunityModeratorsOut>(`/community/spaces/${slug}/moderators`, {
+        method: "GET",
+        signal,
+      }),
+
+    /** Create a post (verified email; rate-limited; 409 DUPLICATE_POST). */
+    createPost: (body: CommunityPostCreate) =>
+      apiRequest<CommunityPostRead>("/community/posts", { method: "POST", body }),
+
+    getPost: (postId: string, signal?: AbortSignal) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}`, { method: "GET", signal }),
+
+    /** Author-only edit inside the 30-minute window (403 EDIT_WINDOW_EXPIRED). */
+    updatePost: (postId: string, body: CommunityPostUpdate) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}`, { method: "PATCH", body }),
+
+    /** Author-only soft delete (no time limit). */
+    deletePost: (postId: string) =>
+      apiRequest<void>(`/community/posts/${postId}`, { method: "DELETE" }),
+
+    /** Flat ascending comment list; build the tree from parent_id. */
+    listComments: (
+      postId: string,
+      query?: { limit?: number; cursor?: string },
+      signal?: AbortSignal,
+    ) =>
+      apiRequest<CommunityCommentPage>(`/community/posts/${postId}/comments`, {
+        method: "GET",
+        query,
+        signal,
+      }),
+
+    createComment: (postId: string, body: CommunityCommentCreate) =>
+      apiRequest<CommunityCommentRead>(`/community/posts/${postId}/comments`, {
+        method: "POST",
+        body,
+      }),
+
+    updateComment: (commentId: string, body: CommunityCommentUpdate) =>
+      apiRequest<CommunityCommentRead>(`/community/comments/${commentId}`, {
+        method: "PATCH",
+        body,
+      }),
+
+    deleteComment: (commentId: string) =>
+      apiRequest<void>(`/community/comments/${commentId}`, { method: "DELETE" }),
+
+    /** Post author or space moderator marks the accepted answer (questions only). */
+    acceptAnswer: (postId: string, commentId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/accepted-answer`, {
+        method: "PUT",
+        body: { comment_id: commentId },
+      }),
+
+    clearAcceptedAnswer: (postId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/accepted-answer`, {
+        method: "DELETE",
+      }),
+
+    /** Idempotent reaction toggle pair ("helpful" moves the counter once). */
+    addPostReaction: (postId: string, kind: CommunityVoteKind) =>
+      apiRequest<void>(`/community/posts/${postId}/reactions/${kind}`, { method: "PUT" }),
+
+    removePostReaction: (postId: string, kind: CommunityVoteKind) =>
+      apiRequest<void>(`/community/posts/${postId}/reactions/${kind}`, { method: "DELETE" }),
+
+    addCommentReaction: (commentId: string, kind: CommunityVoteKind) =>
+      apiRequest<void>(`/community/comments/${commentId}/reactions/${kind}`, { method: "PUT" }),
+
+    removeCommentReaction: (commentId: string, kind: CommunityVoteKind) =>
+      apiRequest<void>(`/community/comments/${commentId}/reactions/${kind}`, {
+        method: "DELETE",
+      }),
+
+    addBookmark: (postId: string) =>
+      apiRequest<void>(`/community/posts/${postId}/bookmark`, { method: "PUT" }),
+
+    removeBookmark: (postId: string) =>
+      apiRequest<void>(`/community/posts/${postId}/bookmark`, { method: "DELETE" }),
+
+    listBookmarks: (query?: { limit?: number; cursor?: string }, signal?: AbortSignal) =>
+      apiRequest<CommunityBookmarkPage>("/community/bookmarks", {
+        method: "GET",
+        query,
+        signal,
+      }),
+
+    /** Deduplicated view ping (fire-and-forget on the post page). */
+    recordView: (postId: string) =>
+      apiRequest<void>(`/community/posts/${postId}/view`, { method: "POST" }),
+
+    // ------------------------------------------------- Step 10e feed
+
+    /**
+     * The community feed. Tabs: for-you | following | unanswered | top.
+     * `space` narrows to one visible space and fills `pinned` on the
+     * first page; `tag` filters case-insensitively.
+     */
+    getFeed: (
+      query?: {
+        tab?: CommunityFeedTab;
+        space?: string;
+        tag?: string;
+        cursor?: string;
+        limit?: number;
+      },
+      signal?: AbortSignal,
+    ) => apiRequest<CommunityFeedPage>("/community/feed", { method: "GET", query, signal }),
+
+    /** Trending tags of the last 7 days. */
+    getTrendingTags: (query?: { limit?: number }, signal?: AbortSignal) =>
+      apiRequest<CommunityTrendingTagsOut>("/community/tags/trending", {
+        method: "GET",
+        query,
+        signal,
+      }),
+
+    /** The caller's contribution counters (sidebar persona card). */
+    getMyStats: (signal?: AbortSignal) =>
+      apiRequest<CommunityMyStats>("/community/me/stats", { method: "GET", signal }),
+
+    // ------------------------------------------------ Step 10f polls
+
+    /** Poll of a post; counts are null until results are visible to the caller. */
+    getPoll: (postId: string, signal?: AbortSignal) =>
+      apiRequest<CommunityPollRead>(`/community/posts/${postId}/poll`, {
+        method: "GET",
+        signal,
+      }),
+
+    /** One vote per user, final (409 ALREADY_VOTED / POLL_CLOSED). */
+    votePoll: (postId: string, optionId: string) =>
+      apiRequest<CommunityPollRead>(`/community/posts/${postId}/poll/vote`, {
+        method: "PUT",
+        body: { option_id: optionId },
+      }),
+
+    // ------------------------------------------- Step 10g compose scan
+
+    /** Stateless compose-preview scan (nothing stored server-side). */
+    composeScan: (body: CommunityScanRequest, signal?: AbortSignal) =>
+      apiRequest<CommunityScanResult>("/community/compose/scan", {
+        method: "POST",
+        body,
+        signal,
+      }),
+
+    // ------------------------------------------- Step 10h moderation
+
+    /** Space moderator/host hides a post (author still sees it). */
+    hidePost: (postId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/hide`, {
+        method: "POST",
+        body: {},
+      }),
+
+    /** Space moderator/host removes a post; the reason reaches the author. */
+    removePostAsModerator: (postId: string, reason: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/remove`, {
+        method: "POST",
+        body: { reason },
+      }),
+
+    restorePost: (postId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/restore`, {
+        method: "POST",
+        body: {},
+      }),
+
+    hideComment: (commentId: string) =>
+      apiRequest<CommunityCommentRead>(`/community/comments/${commentId}/hide`, {
+        method: "POST",
+        body: {},
+      }),
+
+    removeCommentAsModerator: (commentId: string, reason: string) =>
+      apiRequest<CommunityCommentRead>(`/community/comments/${commentId}/remove`, {
+        method: "POST",
+        body: { reason },
+      }),
+
+    restoreComment: (commentId: string) =>
+      apiRequest<CommunityCommentRead>(`/community/comments/${commentId}/restore`, {
+        method: "POST",
+        body: {},
+      }),
+
+    /** Open reports about posts/comments in the spaces the caller moderates. */
+    listReportedForModerator: (
+      query?: { cursor?: string; limit?: number },
+      signal?: AbortSignal,
+    ) =>
+      apiRequest<CommunityReportedPage>("/community/moderation/reported", {
+        method: "GET",
+        query,
+        signal,
+      }),
+  },
+
+  /**
+   * Step 10g user reports: report a community post/comment to Trust &
+   * Safety, and the caller's own report receipts.
+   */
+  userReports: {
+    create: (body: UserReportCreate) =>
+      apiRequest<UserReportReceipt>("/reports", { method: "POST", body }),
+
+    mine: (query?: { cursor?: string; limit?: number }, signal?: AbortSignal) =>
+      apiRequest<UserReportPage>("/reports/mine", { method: "GET", query, signal }),
+  },
+
+  /**
+   * Step 10i AMAs: upcoming list with the caller's RSVP state; RSVP and
+   * un-RSVP are idempotent. Scheduling/cancel stay API-only for now (no
+   * host UI in this design).
+   */
+  amas: {
+    listUpcoming: (query?: { cursor?: string; limit?: number }, signal?: AbortSignal) =>
+      apiRequest<CommunityAmaPage>("/community/amas", { method: "GET", query, signal }),
+
+    rsvp: (amaId: string) =>
+      apiRequest<CommunityAmaRead>(`/community/amas/${amaId}/rsvp`, {
+        method: "PUT",
+        body: {},
+      }),
+
+    cancelRsvp: (amaId: string) =>
+      apiRequest<CommunityAmaRead>(`/community/amas/${amaId}/rsvp`, { method: "DELETE" }),
+  },
+
+  /**
+   * Step 10j/10k events: upcoming list with filters, detail (meeting link
+   * only for the host and registered callers), register/cancel with
+   * waitlist, and the caller's registrations. Host create/edit/publish/
+   * cancel and attendance marking stay API-only for now.
+   */
+  events: {
+    list: (query: EventListQuery = {}, signal?: AbortSignal) =>
+      apiRequest<EventPage>("/events", {
+        method: "GET",
+        query: query as Record<string, string | number | boolean | undefined>,
+        signal,
+      }),
+
+    get: (eventId: string, signal?: AbortSignal) =>
+      apiRequest<EventRead>(`/events/${eventId}`, { method: "GET", signal }),
+
+    /** Register (or join the waitlist when full); idempotent. 409 NOT_BOOKABLE / INVITE_ONLY. */
+    register: (eventId: string) =>
+      apiRequest<EventRead>(`/events/${eventId}/registration`, { method: "PUT", body: {} }),
+
+    /** Cancel my seat/waitlist spot; a freed seat promotes the waitlist. */
+    cancelRegistration: (eventId: string) =>
+      apiRequest<EventRead>(`/events/${eventId}/registration`, { method: "DELETE" }),
+
+    myRegistrations: (query?: { cursor?: string; limit?: number }, signal?: AbortSignal) =>
+      apiRequest<EventMyRegistrationPage>("/events/registrations/mine", {
+        method: "GET",
+        query,
+        signal,
+      }),
+  },
+
+  /**
+   * Community user profiles: the public card with follow state, a
+   * member's post list (owners also see their anonymous and hidden
+   * posts for management), followers/following lists, follow/unfollow
+   * and removing one of your own followers. All idempotent writes.
+   */
+  communityProfiles: {
+    get: (userId: string, signal?: AbortSignal) =>
+      apiRequest<CommunityProfileRead>(`/community/users/${userId}`, {
+        method: "GET",
+        signal,
+      }),
+
+    posts: (
+      userId: string,
+      query?: { cursor?: string; limit?: number },
+      signal?: AbortSignal,
+    ) =>
+      apiRequest<CommunityProfilePostPage>(`/community/users/${userId}/posts`, {
+        method: "GET",
+        query,
+        signal,
+      }),
+
+    followers: (
+      userId: string,
+      query?: { cursor?: string; limit?: number },
+      signal?: AbortSignal,
+    ) =>
+      apiRequest<CommunityFollowPage>(`/community/users/${userId}/followers`, {
+        method: "GET",
+        query,
+        signal,
+      }),
+
+    following: (
+      userId: string,
+      query?: { cursor?: string; limit?: number },
+      signal?: AbortSignal,
+    ) =>
+      apiRequest<CommunityFollowPage>(`/community/users/${userId}/following`, {
+        method: "GET",
+        query,
+        signal,
+      }),
+
+    /** Idempotent; 409 SELF_ACTION for yourself. Returns the refreshed card. */
+    follow: (userId: string) =>
+      apiRequest<CommunityProfileRead>(`/community/users/${userId}/follow`, {
+        method: "PUT",
+        body: {},
+      }),
+
+    unfollow: (userId: string) =>
+      apiRequest<CommunityProfileRead>(`/community/users/${userId}/follow`, {
+        method: "DELETE",
+      }),
+
+    /** Drop one of MY followers (idempotent, 204). */
+    removeFollower: (followerId: string) =>
+      apiRequest<void>(`/community/users/me/followers/${followerId}`, {
+        method: "DELETE",
+      }),
+  },
+
+  /**
    * Step 15a admin console: sign-in (password -> TOTP), own profile, own
    * sessions and recovery codes. Every call uses the in-memory admin token.
    */
@@ -4968,6 +5375,7 @@ export const api = {
           body: { reason },
         }),
     },
+
 
     /** Step 15f: appeals (support+ reads, records and self-assigns; manager+ decides and assigns others). */
     appeals: {

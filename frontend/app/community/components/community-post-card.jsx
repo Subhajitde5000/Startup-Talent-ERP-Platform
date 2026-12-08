@@ -8,13 +8,13 @@ import {
   Bookmark,
   Share2,
   Flag,
-  Vote,
   Award,
   ChevronRight,
   AlertTriangle,
   Check,
   Trash2,
 } from 'lucide-react';
+import PollWidget from './poll-widget';
 
 export default function CommunityPostCard({
   post,
@@ -37,7 +37,7 @@ export default function CommunityPostCard({
         post.isFlagged ? 'border-amber-300 ring-1 ring-amber-200' : 'border-[#E5E1D8]'
       }`}
     >
-      {/* Moderation Alert Banner if Flagged */}
+      {/* Moderation Alert Banner if Flagged / in the reported queue */}
       {post.isFlagged && (
         <div className="mb-3.5">
           {isAdmin ? (
@@ -45,10 +45,14 @@ export default function CommunityPostCard({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-bold">
                   <AlertTriangle size={14} className="text-red-600" />
-                  Flagged: {post.reportReason || 'Policy Violation'}
+                  {post.queueMeta
+                    ? `Reported: ${post.reportReason}`
+                    : 'Flagged by the content scanner'}
                 </span>
                 <span className="text-[10px] text-red-700">
-                  By {post.reportedBy || 'Member'}
+                  {post.queueMeta
+                    ? `Status: ${post.queueMeta.status}`
+                    : 'Status: flagged'}
                 </span>
               </div>
               {post.reportNotes && (
@@ -57,20 +61,24 @@ export default function CommunityPostCard({
                 </p>
               )}
               <div className="mt-2 flex items-center justify-end gap-2 border-t border-red-200/60 pt-2">
-                <button
-                  onClick={() => onDismissFlag(post.id)}
-                  className="flex items-center gap-1 rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-red-50 transition"
-                >
-                  <Check size={12} className="text-emerald-600" />
-                  Dismiss
-                </button>
-                <button
-                  onClick={() => onRemovePost(post.id)}
-                  className="flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 transition"
-                >
-                  <Trash2 size={12} />
-                  Remove
-                </button>
+                {(!post.queueMeta || post.queueMeta.status !== 'published') && (
+                  <button
+                    onClick={() => onDismissFlag(post)}
+                    className="flex items-center gap-1 rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-red-50 transition"
+                  >
+                    <Check size={12} className="text-emerald-600" />
+                    Dismiss & restore
+                  </button>
+                )}
+                {(!post.queueMeta || post.queueMeta.status !== 'removed') && (
+                  <button
+                    onClick={() => onRemovePost(post)}
+                    className="flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 transition"
+                  >
+                    <Trash2 size={12} />
+                    Remove
+                  </button>
+                )}
               </div>
             </div>
           ) : (
@@ -127,51 +135,13 @@ export default function CommunityPostCard({
         </p>
       </div>
 
-      {/* Interactive Poll Widget */}
+      {/* Interactive Poll Widget (10f) */}
       {post.pollData && (
-        <div className="mt-3 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs">
-          <div className="mb-2 flex items-center justify-between text-[11px] text-[#7B8CA3]">
-            <span className="font-semibold text-[#0F1B2D] flex items-center gap-1.5">
-              <Vote size={13} className="text-[#B8955A]" />
-              Poll
-            </span>
-            <span>{post.pollData.totalVotes} votes</span>
-          </div>
-          <div className="space-y-1.5">
-            {post.pollData.options.map((option) => {
-              const pct =
-                post.pollData.totalVotes > 0
-                  ? Math.round((option.votes / post.pollData.totalVotes) * 100)
-                  : 0;
-              const hasVoted = post.pollData.userVotedOptionId === option.id;
-
-              return (
-                <button
-                  key={option.id}
-                  disabled={Boolean(post.pollData.userVotedOptionId)}
-                  onClick={() => onPollVote(post.id, option.id)}
-                  className={`relative block w-full overflow-hidden rounded-lg border p-2 text-left text-xs transition ${
-                    hasVoted
-                      ? 'border-[#B8955A] bg-amber-50/60 font-semibold'
-                      : 'border-[#E5E1D8] bg-white hover:border-[#0F1B2D]'
-                  }`}
-                >
-                  <span
-                    className="absolute inset-y-0 left-0 bg-[#B8955A]/15 transition-all pointer-events-none"
-                    style={{ width: `${pct}%` }}
-                  />
-                  <span className="relative flex items-center justify-between">
-                    <span className="font-medium text-[#0F1B2D]">
-                      {option.text} {hasVoted && '✓'}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#0F1B2D]">
-                      {pct}% ({option.votes})
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="mt-3">
+          <PollWidget
+            poll={post.pollData}
+            onVote={(optionId) => onPollVote(post.id, optionId)}
+          />
         </div>
       )}
 

@@ -20,6 +20,7 @@ from app.routers import (
     admin_ai_quality,
     admin_appeals,
     admin_audit,
+    admin_community,
     admin_compliance,
     admin_compliance_ops,
     admin_config,
@@ -46,6 +47,14 @@ from app.routers import (
     auth,
     availability,
     commitment,
+    community_amas,
+    community_comments,
+    community_feed,
+    community_moderation,
+    community_posts,
+    community_profiles,
+    community_reactions,
+    community_spaces,
     consents,
     dashboard,
     data_room,
@@ -55,6 +64,7 @@ from app.routers import (
     discovery,
     earning,
     employer_hiring,
+    events,
     files,
     funding_round,
     help,
@@ -326,6 +336,23 @@ def create_app() -> FastAPI:
     app.include_router(task_comments.router, prefix=settings.API_V1_PREFIX)
     # Step 5g: the one read-only dashboard summary.
     app.include_router(dashboard.router, prefix=settings.API_V1_PREFIX)
+    # Step 10a-10d: community spaces, posts, comments, reactions; the admin
+    # console manages the spaces (reference data).
+    app.include_router(community_spaces.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_community.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(community_posts.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(community_comments.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(community_reactions.router, prefix=settings.API_V1_PREFIX)
+    # Step 10e: feed tabs and trending tags.
+    app.include_router(community_feed.router, prefix=settings.API_V1_PREFIX)
+    # Step 10g/10h: compose scan, moderation actions, reported queues.
+    app.include_router(community_moderation.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(admin_community.reported_router, prefix=settings.API_V1_PREFIX)
+    # Step 10i-10k: AMAs with RSVPs; events with registrations.
+    app.include_router(community_amas.router, prefix=settings.API_V1_PREFIX)
+    app.include_router(events.router, prefix=settings.API_V1_PREFIX)
+    # Community user profiles: posts, followers and following.
+    app.include_router(community_profiles.router, prefix=settings.API_V1_PREFIX)
     return app
 
 

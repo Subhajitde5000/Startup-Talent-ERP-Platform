@@ -97,45 +97,6 @@ export const holdings = [
   },
 ];
 
-export const events = [
-  {
-    id: 'fintech-demo-day',
-    name: 'Fintech Founder Demo Day',
-    date: 'Dec 03, 2026 · 10:00 AM IST',
-    format: 'Hybrid · Mumbai / Online',
-    host: 'Forma + Fintech Founders Network',
-    focus: 'Fintech · Pre-seed and Seed',
-    access: 'Priority access',
-    summary:
-      'Curated showcase for early-stage fintech startups and a group of investors and operators.',
-    count: 12,
-  },
-  {
-    id: 'climate-roundtable',
-    name: 'Climate Ventures Roundtable',
-    date: 'Dec 12, 2026 · 2:00 PM IST',
-    format: 'Online',
-    host: 'Impact Ventures Forum',
-    focus: 'Climate · Idea to Seed',
-    access: 'Open',
-    summary:
-      'A small-group discussion on early climate ventures, financing and measurement.',
-    count: 8,
-  },
-  {
-    id: 'founder-office-hours',
-    name: 'Investor Office Hours: Early Stage',
-    date: 'Jan 14, 2027 · 5:00 PM IST',
-    format: 'In person · Bengaluru',
-    host: 'Forma Investor Network',
-    focus: 'B2B SaaS · Seed',
-    access: 'Invite only',
-    summary:
-      'Small-group office hours for founders preparing to fundraise.',
-    count: 6,
-  },
-];
-
 export const logs = [
   [
     'Nov 05 · 10:42 AM',
