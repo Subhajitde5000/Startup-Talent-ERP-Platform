@@ -10,7 +10,7 @@ The literal ``/me/followers/{follower_id}`` route is declared before the
 """
 
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Query
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -77,9 +77,16 @@ async def get_profile(user_id: uuid.UUID, db: DB, user: Actor) -> CommunityProfi
     },
 )
 async def list_member_posts(
-    user_id: uuid.UUID, db: DB, user: Actor, cursor: Cursor = None, limit: Limit = 20
+    user_id: uuid.UUID,
+    db: DB,
+    user: Actor,
+    cursor: Cursor = None,
+    limit: Limit = 20,
+    status: Annotated[Literal["published", "draft"] | None, Query()] = None,
 ) -> ProfilePostPage:
-    return await community_profile_service.list_posts(db, user, user_id, limit=limit, cursor=cursor)
+    return await community_profile_service.list_posts(
+        db, user, user_id, limit=limit, cursor=cursor, status=status
+    )
 
 
 @router.get(

@@ -620,3 +620,32 @@ class CommunityFollow(Base):
         # Who a user follows, newest first (keyset on created_at, followee_id).
         Index("community_follows_follower_idx", "follower_id", "created_at", "followee_id"),
     )
+
+
+class CommunityPostParticipant(Base):
+    """Topic-room membership for discussion posts.
+
+    One row per (post_id, user_id) pair — idempotent by PK. Supports
+    joining/leaving a discussion topic and listing joined discussions.
+    """
+
+    __tablename__ = "community_post_participants"
+
+    post_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("community_posts.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    user_id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True),
+        ForeignKey("users.id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now()
+    )
+
+    __table_args__ = (
+        Index("community_post_participants_post_idx", "post_id", "created_at", "user_id"),
+        Index("community_post_participants_user_idx", "user_id", "created_at", "post_id"),
+    )

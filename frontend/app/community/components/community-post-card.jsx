@@ -16,6 +16,7 @@ import {
   Trash2,
   UserPlus,
   UserCheck,
+  Users,
 } from 'lucide-react';
 import PollWidget from './poll-widget';
 
@@ -27,6 +28,7 @@ export default function CommunityPostCard({
   onToggleBookmark,
   isFollowingAuthor = false,
   onToggleFollow,
+  onToggleJoinDiscussion,
   onPollVote,
   onOpenReport,
   onDismissFlag,
@@ -254,8 +256,29 @@ export default function CommunityPostCard({
             className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium hover:bg-[#FAF8F4] hover:text-[#0F1B2D] transition"
           >
             <MessageCircle size={13} />
-            <span>{post.commentsCount || (post.comments?.length || 0)} Answers</span>
+            <span>
+              {post.commentsCount || (post.comments?.length || 0)}{' '}
+              {post.type === 'Discussion' ? 'Replies' : 'Answers'}
+            </span>
           </button>
+
+          {/* Join Topic Room (Discussion posts) */}
+          {post.type === 'Discussion' && onToggleJoinDiscussion && (
+            <button
+              type="button"
+              onClick={() => onToggleJoinDiscussion(post.id)}
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                post.isJoinedDiscussion
+                  ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+                  : 'border border-[#E5E1D8] text-[#0F1B2D] hover:bg-[#FAF8F4]'
+              }`}
+            >
+              <Users size={12} />
+              <span>
+                {post.isJoinedDiscussion ? 'Joined' : 'Join Topic'} ({post.participantCount ?? 0})
+              </span>
+            </button>
+          )}
         </div>
 
         {/* Right Action Icons: Bookmark, Share, Flag */}

@@ -213,6 +213,8 @@ export function mapPost(p) {
     isSavedByMe: bookmarked,
     myReactions,
     commentsCount: p.comment_count ?? 0,
+    participantCount: p.participant_count ?? 0,
+    isJoinedDiscussion: Boolean(p.is_joined),
     isUnanswered: p.post_type === 'question' && (p.comment_count ?? 0) === 0,
     comments: [],
     answers: [],
@@ -338,4 +340,21 @@ export function viewerFromUser(user, routeRole) {
     helpfulAnswersCount: null,
     acceptedAnswersCount: null,
   };
+}
+
+/** Build a nested comment tree from flat API comments using parentId. */
+export function buildCommentTree(flatComments) {
+  const byId = new Map();
+  const roots = [];
+  for (const item of flatComments) {
+    byId.set(item.id, { ...item, replies: [] });
+  }
+  for (const node of byId.values()) {
+    if (node.parentId && byId.has(node.parentId)) {
+      byId.get(node.parentId).replies.push(node);
+    } else {
+      roots.push(node);
+    }
+  }
+  return roots;
 }

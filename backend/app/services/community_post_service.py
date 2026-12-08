@@ -16,10 +16,13 @@
   (409 ``DUPLICATE_POST``), link/mention caps in the schema layer.
 """
 
+import base64
+import binascii
 import uuid
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import get_settings
@@ -31,11 +34,13 @@ from app.core.exceptions import (
     conflict,
     forbidden,
     not_found,
+    validation_error,
 )
 from app.models.community import (
     CREATABLE_POST_TYPES,
     VISIBLE_STATUSES,
     CommunityPost,
+    CommunityPostParticipant,
     CommunityReaction,
     CommunitySpace,
     PostStatus,
@@ -44,7 +49,15 @@ from app.models.community import (
 )
 from app.models.moderation import ModerationTarget, ScanVerdict
 from app.models.user import User, UserRole
-from app.schemas.community import PollRead, PostCreate, PostRead, PostUpdate, VoteKind
+from app.schemas.community import (
+    ParticipantPage,
+    ParticipantRead,
+    PollRead,
+    PostCreate,
+    PostRead,
+    PostUpdate,
+    VoteKind,
+)
 from app.services import community_space_service as spaces
 
 _VISIBLE = [s.value for s in VISIBLE_STATUSES]
@@ -64,13 +77,11 @@ def _edit_deadline(post: CommunityPost) -> datetime:
 
 
 def _can_edit(post: CommunityPost, user: User) -> bool:
-    return (
-        post.author_id == user.id
-        and post.deleted_at is None
-        and post.status == "published"
-        and post.locked_at is None
-        and _now() < _edit_deadline(post)
-    )
+    if post.author_id != user.id or post.deleted_at is not None or post.locked_at is not None:
+        return False
+    if post.status == PostStatus.draft.value:
+        return True
+    return post.status == PostStatus.published.value and _now() < _edit_deadline(post)
 
 
 async def _viewer_state(
@@ -91,6 +102,30 @@ async def _viewer_state(
     return votes, ReactionKind.bookmark.value in kinds  # type: ignore[return-value]
 
 
+async def _participation_state(
+    db: AsyncSession, user: User, post_id: uuid.UUID
+) -> tuple[int, bool]:
+    count = int(
+        (
+            await db.execute(
+                select(func.count())
+                .select_from(CommunityPostParticipant)
+                .where(CommunityPostParticipant.post_id == post_id)
+            )
+        ).scalar_one()
+        or 0
+    )
+    joined = (
+        await db.execute(
+            select(CommunityPostParticipant.created_at).where(
+                CommunityPostParticipant.post_id == post_id,
+                CommunityPostParticipant.user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none() is not None
+    return count, joined
+
+
 def build_post_read(
     post: CommunityPost,
     space: CommunitySpace,
@@ -99,6 +134,8 @@ def build_post_read(
     *,
     my_reactions: list[VoteKind] | None = None,
     is_bookmarked: bool = False,
+    participant_count: int = 0,
+    is_joined: bool = False,
     poll: PollRead | None = None,
 ) -> PostRead:
     """Anonymous posts carry neither the author card nor the author role
@@ -128,6 +165,8 @@ def build_post_read(
         can_edit=_can_edit(post, user),
         my_reactions=my_reactions or [],
         is_bookmarked=is_bookmarked,
+        participant_count=participant_count,
+        is_joined=is_joined,
         poll=poll,
     )
 
@@ -155,6 +194,28 @@ async def visible_post_or_404(
     ):
         raise not_found("Post not found.")
     return post, space
+
+
+async def _author_post_or_404(
+    db: AsyncSession, user: User, post_id: uuid.UUID, roles: set[str]
+) -> tuple[CommunityPost, CommunitySpace]:
+    """Load a non-deleted post for an author action (including own drafts)."""
+    row = (
+        await db.execute(
+            select(CommunityPost, CommunitySpace)
+            .join(CommunitySpace, CommunitySpace.id == CommunityPost.space_id)
+            .where(CommunityPost.id == post_id)
+        )
+    ).first()
+    if (
+        row is not None
+        and row[0].author_id == user.id
+        and row[0].deleted_at is None
+        and row[0].status == PostStatus.draft.value
+        and spaces.can_view(row[1], roles)
+    ):
+        return row[0], row[1]
+    return await visible_post_or_404(db, user, post_id, roles)
 
 
 async def author_of(db: AsyncSession, post: CommunityPost) -> User | None:
@@ -202,32 +263,39 @@ async def create_post(db: AsyncSession, user: User, payload: PostCreate) -> Post
             422,
         )
 
-    cutoff = _now() - timedelta(seconds=settings.COMMUNITY_DUPLICATE_WINDOW_SECONDS)
-    recent_titles = (
-        await db.execute(
-            select(CommunityPost.title)
-            .where(
-                CommunityPost.author_id == user.id,
-                CommunityPost.deleted_at.is_(None),
-                CommunityPost.created_at >= cutoff,
-            )
-            .order_by(CommunityPost.created_at.desc())
-            .limit(20)
-        )
-    ).scalars()
-    normalized = payload.title.casefold()
-    if any(title.casefold() == normalized for title in recent_titles):
-        raise conflict("You just posted something with the same title.", DUPLICATE_POST)
-
     from app.services import community_poll_service as polls  # noqa: PLC0415
     from app.services import community_scan_service as scans  # noqa: PLC0415
 
-    # 10g: scan before the insert. On block the scan row (rule ids + risk
-    # only) is committed as evidence and the post is never created.
     post_id = uuid.uuid4()
-    outcome = await scans.enforce_on_publish(
-        db, ModerationTarget.post, post_id, payload.title, payload.content
-    )
+    if payload.is_draft:
+        initial_status = PostStatus.draft.value
+    else:
+        cutoff = _now() - timedelta(seconds=settings.COMMUNITY_DUPLICATE_WINDOW_SECONDS)
+        recent_titles = (
+            await db.execute(
+                select(CommunityPost.title)
+                .where(
+                    CommunityPost.author_id == user.id,
+                    CommunityPost.deleted_at.is_(None),
+                    CommunityPost.status != PostStatus.draft.value,
+                    CommunityPost.created_at >= cutoff,
+                )
+                .order_by(CommunityPost.created_at.desc())
+                .limit(20)
+            )
+        ).scalars()
+        normalized = payload.title.casefold()
+        if any(title.casefold() == normalized for title in recent_titles):
+            raise conflict("You just posted something with the same title.", DUPLICATE_POST)
+
+        # 10g: scan before the insert. On block the scan row (rule ids + risk
+        # only) is committed as evidence and the post is never created.
+        outcome = await scans.enforce_on_publish(
+            db, ModerationTarget.post, post_id, payload.title, payload.content
+        )
+        initial_status = (
+            PostStatus.flagged.value if outcome.verdict == ScanVerdict.flag else PostStatus.published.value
+        )
 
     post = CommunityPost(
         id=post_id,
@@ -240,7 +308,7 @@ async def create_post(db: AsyncSession, user: User, payload: PostCreate) -> Post
         content=payload.content,
         tags=payload.tags,
         stage_badge=payload.stage_badge.value if payload.stage_badge else None,
-        status=PostStatus.flagged if outcome.verdict == ScanVerdict.flag else PostStatus.published,
+        status=initial_status,
     )
     # 10f: options live and die with the post, created in one transaction.
     if payload.post_type == PostType.poll and payload.poll is not None:
@@ -273,7 +341,8 @@ async def get_post(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead
         row is not None
         and row[0].author_id == user.id
         and row[0].deleted_at is None
-        and row[0].status in (PostStatus.hidden.value, PostStatus.removed.value)
+        and row[0].status
+        in (PostStatus.draft.value, PostStatus.hidden.value, PostStatus.removed.value)
         and spaces.can_view(row[1], roles)
     ):
         post, space = row
@@ -284,6 +353,7 @@ async def get_post(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead
 
     post, space = await visible_post_or_404(db, user, post_id, roles)
     my_reactions, bookmarked = await _viewer_state(db, user, post.id)
+    participant_count, is_joined = await _participation_state(db, user, post.id)
     author = await author_of(db, post)
     poll_read = await polls.poll_read_for_post(db, user, post)
     return build_post_read(
@@ -293,6 +363,8 @@ async def get_post(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead
         user,
         my_reactions=my_reactions,
         is_bookmarked=bookmarked,
+        participant_count=participant_count,
+        is_joined=is_joined,
         poll=poll_read,
     )
 
@@ -303,24 +375,23 @@ async def update_post(
     spaces.require_verified_email(user)
     await spaces.enforce_write_limits(user, "post", get_settings().COMMUNITY_POST_LIMIT)
     roles = await spaces.held_roles(db, user)
-    post, space = await visible_post_or_404(db, user, post_id, roles)
+    post, space = await _author_post_or_404(db, user, post_id, roles)
     if post.author_id != user.id:
         raise forbidden("Only the author can edit this post.")
     if post.locked_at is not None:
         raise conflict("This post is locked.", POST_LOCKED)
-    if post.status != "published":
+    is_draft = post.status == PostStatus.draft.value
+    if not is_draft and post.status != PostStatus.published.value:
         raise conflict("This post cannot be edited while it is under review.", "INVALID_STATE")
-    if _now() >= _edit_deadline(post):
+    if not is_draft and _now() >= _edit_deadline(post):
         raise AppException(
             EDIT_WINDOW_EXPIRED,
             "The edit window for this post has passed.",
             403,
         )
     data = payload.model_dump(exclude_unset=True)
-    # 10g: edits are scanned like publishes, or the 30-minute window
-    # would be a bypass. Runs before any mutation: on block only the
-    # evidence row is committed and the post stays as it was.
-    if "title" in data or "content" in data:
+    # 10g: published edits are scanned like publishes; drafts are scanned on publish.
+    if not is_draft and ("title" in data or "content" in data):
         from app.services import community_scan_service as scans  # noqa: PLC0415
 
         outcome = await scans.enforce_on_publish(
@@ -356,10 +427,174 @@ async def update_post(
     )
 
 
+async def publish_draft(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead:
+    """Publish one of the caller's draft posts after duplicate & safety checks."""
+    settings = get_settings()
+    spaces.require_verified_email(user)
+    await spaces.enforce_write_limits(user, "post", settings.COMMUNITY_POST_LIMIT)
+    await spaces.enforce_daily_limit(user, "post", settings.COMMUNITY_POST_DAY_LIMIT)
+
+    roles = await spaces.held_roles(db, user)
+    post, space = await _author_post_or_404(db, user, post_id, roles)
+    if post.author_id != user.id:
+        raise forbidden("Only the author can publish this post.")
+    if post.status != PostStatus.draft.value:
+        raise conflict("Only draft posts can be published.", "INVALID_STATE")
+    if post.author_role not in roles:
+        raise forbidden("You do not hold this role.")
+    allowed_roles = set(space.allowed_roles or [])
+    if allowed_roles and post.author_role not in allowed_roles:
+        raise forbidden("This role may not post in this space.")
+    if post.post_type not in (space.allowed_post_types or []):
+        raise AppException(
+            "POST_TYPE_NOT_ALLOWED",
+            "This space does not allow this post type.",
+            422,
+        )
+
+    cutoff = _now() - timedelta(seconds=settings.COMMUNITY_DUPLICATE_WINDOW_SECONDS)
+    recent_titles = (
+        await db.execute(
+            select(CommunityPost.title)
+            .where(
+                CommunityPost.author_id == user.id,
+                CommunityPost.id != post.id,
+                CommunityPost.deleted_at.is_(None),
+                CommunityPost.status != PostStatus.draft.value,
+                CommunityPost.created_at >= cutoff,
+            )
+            .order_by(CommunityPost.created_at.desc())
+            .limit(20)
+        )
+    ).scalars()
+    normalized = post.title.casefold()
+    if any(title.casefold() == normalized for title in recent_titles):
+        raise conflict("You just posted something with the same title.", DUPLICATE_POST)
+
+    from app.services import community_poll_service as polls  # noqa: PLC0415
+    from app.services import community_scan_service as scans  # noqa: PLC0415
+
+    outcome = await scans.enforce_on_publish(
+        db, ModerationTarget.post, post.id, post.title, post.content
+    )
+    now = _now()
+    post.status = (
+        PostStatus.flagged.value if outcome.verdict == ScanVerdict.flag else PostStatus.published.value
+    )
+    post.created_at = now
+    post.updated_at = now
+    await db.commit()
+    await db.refresh(post)
+    poll_read = await polls.poll_read_for_post(db, user, post)
+    return build_post_read(post, space, user, user, poll=poll_read)
+
+
+async def join_discussion(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead:
+    """Idempotent join for a visible discussion post."""
+    spaces.require_verified_email(user)
+    await spaces.enforce_write_limits(user, "follow", get_settings().COMMUNITY_FOLLOW_LIMIT)
+    roles = await spaces.held_roles(db, user)
+    post, _ = await visible_post_or_404(db, user, post_id, roles)
+    if post.post_type != PostType.discussion.value:
+        raise AppException(
+            "INVALID_POST_TYPE",
+            "Only discussion posts can be joined as a topic room.",
+            422,
+        )
+    exists = (
+        await db.execute(
+            select(CommunityPostParticipant.created_at).where(
+                CommunityPostParticipant.post_id == post.id,
+                CommunityPostParticipant.user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if exists is None:
+        db.add(CommunityPostParticipant(post_id=post.id, user_id=user.id))
+        try:
+            await db.commit()
+        except IntegrityError:
+            await db.rollback()
+    return await get_post(db, user, post.id)
+
+
+async def leave_discussion(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead:
+    """Idempotent leave for a visible discussion post."""
+    spaces.require_verified_email(user)
+    await spaces.enforce_write_limits(user, "follow", get_settings().COMMUNITY_FOLLOW_LIMIT)
+    roles = await spaces.held_roles(db, user)
+    post, _ = await visible_post_or_404(db, user, post_id, roles)
+    row = (
+        await db.execute(
+            select(CommunityPostParticipant).where(
+                CommunityPostParticipant.post_id == post.id,
+                CommunityPostParticipant.user_id == user.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if row is not None:
+        await db.delete(row)
+        await db.commit()
+    return await get_post(db, user, post.id)
+
+
+async def list_participants(
+    db: AsyncSession,
+    user: User,
+    post_id: uuid.UUID,
+    *,
+    limit: int,
+    cursor: str | None,
+) -> ParticipantPage:
+    roles = await spaces.held_roles(db, user)
+    post, _ = await visible_post_or_404(db, user, post_id, roles)
+    after: tuple[datetime, uuid.UUID] | None = None
+    if cursor is not None:
+        try:
+            raw = base64.urlsafe_b64decode(cursor.encode()).decode()
+            created_raw, id_raw = raw.split("|", 1)
+            after = (datetime.fromisoformat(created_raw), uuid.UUID(id_raw))
+        except (ValueError, binascii.Error):
+            raise validation_error("Invalid cursor.") from None
+
+    query = (
+        select(CommunityPostParticipant.created_at, User)
+        .join(User, User.id == CommunityPostParticipant.user_id)
+        .where(CommunityPostParticipant.post_id == post.id, User.deleted_at.is_(None))
+        .order_by(
+            CommunityPostParticipant.created_at.desc(),
+            CommunityPostParticipant.user_id.desc(),
+        )
+        .limit(limit + 1)
+    )
+    if after is not None:
+        after_created, after_id = after
+        query = query.where(
+            (CommunityPostParticipant.created_at < after_created)
+            | (
+                (CommunityPostParticipant.created_at == after_created)
+                & (CommunityPostParticipant.user_id < after_id)
+            )
+        )
+    rows = (await db.execute(query)).all()
+    has_more = len(rows) > limit
+    page = rows[:limit]
+    items: list[ParticipantRead] = []
+    for joined_at, member in page:
+        card = spaces.author_card(member)
+        if card is not None:
+            items.append(ParticipantRead(user=card, joined_at=joined_at))
+    next_cursor = None
+    if has_more and page:
+        raw = f"{_aware(page[-1][0]).isoformat()}|{page[-1][1].id}"
+        next_cursor = base64.urlsafe_b64encode(raw.encode()).decode()
+    return ParticipantPage(items=items, next_cursor=next_cursor, has_more=has_more)
+
+
 async def delete_post(db: AsyncSession, user: User, post_id: uuid.UUID) -> None:
     """Author-only soft delete (moderator removal with a reason is 10h)."""
     roles = await spaces.held_roles(db, user)
-    post, _ = await visible_post_or_404(db, user, post_id, roles)
+    post, _ = await _author_post_or_404(db, user, post_id, roles)
     if post.author_id != user.id:
         raise forbidden("Only the author can delete this post.")
     post.deleted_at = _now()

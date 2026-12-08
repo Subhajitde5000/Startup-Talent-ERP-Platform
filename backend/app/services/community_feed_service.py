@@ -36,6 +36,7 @@ from app.models.community import (
     VISIBLE_STATUSES,
     CommunityComment,
     CommunityPost,
+    CommunityPostParticipant,
     CommunityReaction,
     CommunitySpace,
     CommunitySpaceMember,
@@ -168,6 +169,30 @@ async def _authors_many(
     return {u.id: u for u in rows.scalars()}
 
 
+async def _participation_many(
+    db: AsyncSession, user: User, post_ids: list[uuid.UUID]
+) -> dict[uuid.UUID, tuple[int, bool]]:
+    """Batch participant counts + caller membership for a page of posts."""
+    counts: dict[uuid.UUID, int] = dict.fromkeys(post_ids, 0)
+    if not post_ids:
+        return {}
+    count_rows = await db.execute(
+        select(CommunityPostParticipant.post_id, func.count())
+        .where(CommunityPostParticipant.post_id.in_(post_ids))
+        .group_by(CommunityPostParticipant.post_id)
+    )
+    for post_id, cnt in count_rows.all():
+        counts[post_id] = int(cnt or 0)
+    joined_rows = await db.execute(
+        select(CommunityPostParticipant.post_id).where(
+            CommunityPostParticipant.user_id == user.id,
+            CommunityPostParticipant.post_id.in_(post_ids),
+        )
+    )
+    joined = set(joined_rows.scalars())
+    return {pid: (counts[pid], pid in joined) for pid in post_ids}
+
+
 # Public: the profile service (community_profile_service) reuses this batch
 # builder for a member's post list.
 async def build_post_items(
@@ -176,12 +201,15 @@ async def build_post_items(
     posts_page: list[CommunityPost],
     space_map: dict[uuid.UUID, CommunitySpace],
 ) -> list[PostRead]:
+    post_ids = [p.id for p in posts_page]
     authors = await _authors_many(db, posts_page)
-    viewer = await _viewer_state_many(db, user, [p.id for p in posts_page])
+    viewer = await _viewer_state_many(db, user, post_ids)
+    participants = await _participation_many(db, user, post_ids)
     poll_reads = await polls.poll_reads_for_posts(db, user, [(p, None) for p in posts_page])
     items: list[PostRead] = []
     for post in posts_page:
         my_reactions, bookmarked = viewer[post.id]
+        part_count, is_joined = participants[post.id]
         items.append(
             build_post_read(
                 post,
@@ -190,6 +218,8 @@ async def build_post_items(
                 user,
                 my_reactions=my_reactions,
                 is_bookmarked=bookmarked,
+                participant_count=part_count,
+                is_joined=is_joined,
                 poll=poll_reads.get(post.id),
             )
         )
@@ -244,6 +274,15 @@ async def get_feed(
     if tab == "unanswered":
         conditions.append(CommunityPost.post_type == PostType.question.value)
         conditions.append(CommunityPost.comment_count == 0)
+    if tab == "joined":
+        conditions.append(CommunityPost.post_type == PostType.discussion.value)
+        conditions.append(
+            CommunityPost.id.in_(
+                select(CommunityPostParticipant.post_id).where(
+                    CommunityPostParticipant.user_id == user.id
+                )
+            )
+        )
 
     # Pinned posts: separate array in single-space view only (plan D6).
     pinned_items: list[PostRead] = []

@@ -249,6 +249,38 @@ export default function CommunityShell({
     }
   };
 
+  const handleToggleJoinDiscussion = async (postId) => {
+    const target =
+      posts.find((p) => p.id === postId) ||
+      pinnedPosts.find((p) => p.id === postId) ||
+      selectedThread;
+    const wasJoined = Boolean(target?.isJoinedDiscussion);
+    try {
+      const updated = wasJoined
+        ? await api.community.leaveDiscussion(postId)
+        : await api.community.joinDiscussion(postId);
+      const apply = (p) =>
+        p.id === postId
+          ? {
+              ...p,
+              isJoinedDiscussion: Boolean(updated.is_joined),
+              participantCount: updated.participant_count ?? p.participantCount ?? 0,
+            }
+          : p;
+      setPosts((prev) => prev.map(apply));
+      setPinnedPosts((prev) => prev.map(apply));
+      if (selectedThread && selectedThread.id === postId) {
+        setSelectedThread((prev) => (prev ? apply(prev) : prev));
+      }
+      if (activeTab === 'joined' && !updated.is_joined) {
+        setPosts((prev) => prev.filter((p) => p.id !== postId));
+      }
+      showToast(updated.is_joined ? 'Joined topic discussion' : 'Left topic discussion');
+    } catch (err) {
+      showToast(err?.message || 'Could not update topic membership.');
+    }
+  };
+
   // Toggle Bookmark Handler (10d API).
   const handleToggleBookmark = async (postId) => {
     const target = posts.find((p) => p.id === postId);
@@ -308,6 +340,7 @@ export default function CommunityShell({
       content: newPostData.content,
       tags: newPostData.tags || [],
       is_anonymous: Boolean(newPostData.isAnonymous),
+      is_draft: Boolean(newPostData.isDraft),
       // 10f: poll options ride along on poll posts (closes_at defaults
       // server-side to +7 days).
       ...(newPostData.pollOptions && newPostData.pollOptions.length >= 2
@@ -315,6 +348,10 @@ export default function CommunityShell({
         : {}),
     });
     setComposeOpen(false);
+    if (newPostData.isDraft) {
+      showToast('Draft saved. Manage it in your profile.');
+      return;
+    }
     showToast(`Post published to #${created.space_name}`);
     router.push(`/community/posts/${created.id}`);
   };
@@ -587,6 +624,7 @@ export default function CommunityShell({
               onToggleBookmark={handleToggleBookmark}
               followingIds={followingIds}
               onToggleFollow={handleToggleFollow}
+              onToggleJoinDiscussion={handleToggleJoinDiscussion}
               onPollVote={handlePollVote}
               onOpenReport={setReportPost}
               onDismissFlag={handleDismissFlag}
@@ -634,6 +672,7 @@ export default function CommunityShell({
           activePersona={activePersona}
           onClose={() => setSelectedThread(null)}
           onUpvotePost={handleUpvote}
+          onToggleJoinDiscussion={handleToggleJoinDiscussion}
           onOpenReport={setReportPost}
           onShowToast={showToast}
         />

@@ -28,6 +28,7 @@ export default function CommunityFeed({
   onToggleBookmark,
   followingIds,
   onToggleFollow,
+  onToggleJoinDiscussion,
   onPollVote,
   onOpenReport,
   onDismissFlag,
@@ -106,6 +107,7 @@ export default function CommunityFeed({
           {[
             { id: 'for-you', label: 'For You' },
             { id: 'following', label: 'Following Spaces' },
+            { id: 'joined', label: 'Joined Discussions' },
             { id: 'unanswered', label: 'Unanswered Q&A' },
             { id: 'top', label: 'Top This Week' },
             ...(isAdmin
@@ -226,6 +228,7 @@ export default function CommunityFeed({
               onToggleBookmark={onToggleBookmark}
               isFollowingAuthor={Boolean(post.author?.id && followingIds?.has(post.author.id))}
               onToggleFollow={onToggleFollow}
+              onToggleJoinDiscussion={onToggleJoinDiscussion}
               onPollVote={onPollVote}
               onOpenReport={onOpenReport}
               onDismissFlag={onDismissFlag}

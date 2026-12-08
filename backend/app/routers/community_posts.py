@@ -9,13 +9,20 @@ not see (deleted, hidden, removed, or in a foreign lounge) is a 404.
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.community import PollRead, PollVoteIn, PostCreate, PostRead, PostUpdate
+from app.schemas.community import (
+    ParticipantPage,
+    PollRead,
+    PollVoteIn,
+    PostCreate,
+    PostRead,
+    PostUpdate,
+)
 from app.services import community_poll_service, community_post_service
 
 router = APIRouter(prefix="/community/posts", tags=["community posts"])
@@ -79,6 +86,75 @@ async def get_post(post_id: uuid.UUID, db: DB, user: Actor) -> PostRead:
 )
 async def update_post(post_id: uuid.UUID, payload: PostUpdate, db: DB, user: Actor) -> PostRead:
     return await community_post_service.update_post(db, user, post_id, payload)
+
+
+@router.post(
+    "/{post_id}/publish",
+    response_model=PostRead,
+    summary="Publish a draft post",
+    description="Author-only. Runs duplicate-title and safety checks, then publishes the draft.",
+    responses={
+        401: {"description": "Not signed in"},
+        403: {"description": "Email not verified or not the author"},
+        404: {"description": "Draft not found"},
+        409: {"description": "DUPLICATE_POST or INVALID_STATE"},
+        422: {"description": "CONTENT_BLOCKED or POST_TYPE_NOT_ALLOWED"},
+        429: {"description": "Posting limits reached"},
+    },
+)
+async def publish_post(post_id: uuid.UUID, db: DB, user: Actor) -> PostRead:
+    return await community_post_service.publish_draft(db, user, post_id)
+
+
+@router.put(
+    "/{post_id}/join",
+    response_model=PostRead,
+    summary="Join a discussion topic post",
+    responses={
+        401: {"description": "Not signed in"},
+        403: {"description": "Email not verified"},
+        404: {"description": "Post not found"},
+        422: {"description": "Not a discussion post"},
+    },
+)
+async def join_discussion(post_id: uuid.UUID, db: DB, user: Actor) -> PostRead:
+    return await community_post_service.join_discussion(db, user, post_id)
+
+
+@router.delete(
+    "/{post_id}/join",
+    response_model=PostRead,
+    summary="Leave a discussion topic post",
+    responses={
+        401: {"description": "Not signed in"},
+        403: {"description": "Email not verified"},
+        404: {"description": "Post not found"},
+    },
+)
+async def leave_discussion(post_id: uuid.UUID, db: DB, user: Actor) -> PostRead:
+    return await community_post_service.leave_discussion(db, user, post_id)
+
+
+@router.get(
+    "/{post_id}/participants",
+    response_model=ParticipantPage,
+    summary="List participants who joined a discussion post",
+    responses={
+        401: {"description": "Not signed in"},
+        404: {"description": "Post not found"},
+        422: {"description": "Invalid cursor"},
+    },
+)
+async def list_participants(
+    post_id: uuid.UUID,
+    db: DB,
+    user: Actor,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> ParticipantPage:
+    return await community_post_service.list_participants(
+        db, user, post_id, limit=limit, cursor=cursor
+    )
 
 
 @router.delete(

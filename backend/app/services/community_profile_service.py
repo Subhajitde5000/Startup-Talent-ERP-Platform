@@ -20,6 +20,7 @@ import base64
 import binascii
 import uuid
 from datetime import UTC, datetime
+from typing import Literal
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.exc import IntegrityError
@@ -32,6 +33,7 @@ from app.models.community import (
     CommunityFollow,
     CommunityPost,
     CommunitySpace,
+    PostStatus,
 )
 from app.models.user import User
 from app.schemas.community import (
@@ -105,6 +107,7 @@ async def _post_count_for(db: AsyncSession, viewer: User, member: User) -> int:
         .where(
             CommunityPost.author_id == member.id,
             CommunityPost.deleted_at.is_(None),
+            CommunityPost.status != PostStatus.draft.value,
         )
     )
     if viewer.id == member.id:
@@ -171,9 +174,12 @@ async def list_posts(
     *,
     limit: int,
     cursor: str | None,
+    status: Literal["published", "draft"] | None = None,
 ) -> ProfilePostPage:
     member = await _member_or_404(db, user_id)
     own = viewer.id == member.id
+    if status == "draft" and not own:
+        return ProfilePostPage(items=[], next_cursor=None, has_more=False)
 
     conditions = [
         CommunityPost.author_id == member.id,
@@ -184,6 +190,10 @@ async def list_posts(
     if own:
         # The owner manages every post they wrote, wherever it lives.
         space_map = {s.id: s for s in space_rows}
+        if status == "draft":
+            conditions.append(CommunityPost.status == PostStatus.draft.value)
+        else:
+            conditions.append(CommunityPost.status != PostStatus.draft.value)
     else:
         space_map = {s.id: s for s in space_rows if spaces.can_view(s, roles)}
         if not space_map:

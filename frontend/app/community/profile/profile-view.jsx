@@ -11,10 +11,13 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   ArrowLeft,
+  Bookmark,
   CheckCircle2,
   EyeOff,
+  FileEdit,
   Lock,
   MessageSquare,
+  Send,
   ThumbsUp,
   Trash2,
   UserCheck,
@@ -22,6 +25,7 @@ import {
   UserPlus,
 } from 'lucide-react';
 import CommunityHeader from '../components/community-header';
+import ComposeModal from '../components/compose-modal';
 import { api } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
 import { postTypeLabel, viewerFromUser } from '../community-api';
@@ -105,6 +109,7 @@ export default function ProfileView({ userId }) {
   const [profileLoading, setProfileLoading] = useState(true);
   const [tab, setTab] = useState('Posts');
   const [followBusy, setFollowBusy] = useState(false);
+  const [editingDraft, setEditingDraft] = useState(null);
   const [toast, setToast] = useState('');
 
   const showToast = (msg) => {
@@ -160,6 +165,25 @@ export default function ProfileView({ userId }) {
         ? api.communityProfiles.following(profileId, { limit: PAGE_SIZE, cursor }, signal)
         : emptyPage(),
     [profileId, canFetch]
+  );
+  const canFetchOwn = Boolean(canFetch && isMe);
+  const drafts = usePagedList(
+    (cursor, signal) =>
+      canFetchOwn
+        ? api.communityProfiles.posts(
+            profileId,
+            { limit: PAGE_SIZE, cursor, status: 'draft' },
+            signal
+          )
+        : emptyPage(),
+    [profileId, canFetchOwn]
+  );
+  const saved = usePagedList(
+    (cursor, signal) =>
+      canFetchOwn
+        ? api.community.listBookmarks({ limit: PAGE_SIZE, cursor }, signal)
+        : emptyPage(),
+    [canFetchOwn]
   );
 
   // ------------------------------------------------------------- actions
@@ -267,20 +291,72 @@ export default function ProfileView({ userId }) {
     }
   };
 
-  const deletePost = async (post) => {
+  const deletePost = async (post, { isDraft = false } = {}) => {
     if (
       typeof window !== 'undefined' &&
-      !window.confirm('Delete this post? It will disappear from the community.')
+      !window.confirm(
+        isDraft
+          ? 'Delete this draft? This cannot be undone.'
+          : 'Delete this post? It will disappear from the community.'
+      )
     ) {
       return;
     }
     try {
       await api.community.deletePost(post.id);
-      posts.setItems((prev) => prev.filter((p) => p.id !== post.id));
-      setProfile((p) => (p ? { ...p, post_count: Math.max(0, p.post_count - 1) } : p));
-      showToast('Post deleted.');
+      if (isDraft) {
+        drafts.setItems((prev) => prev.filter((p) => p.id !== post.id));
+        showToast('Draft deleted.');
+      } else {
+        posts.setItems((prev) => prev.filter((p) => p.id !== post.id));
+        setProfile((p) => (p ? { ...p, post_count: Math.max(0, p.post_count - 1) } : p));
+        showToast('Post deleted.');
+      }
     } catch (err) {
       showToast(err?.message || 'Could not delete the post.');
+    }
+  };
+
+  const publishDraft = async (draft) => {
+    try {
+      const published = await api.community.publishPost(draft.id);
+      drafts.setItems((prev) => prev.filter((p) => p.id !== draft.id));
+      posts.setItems((prev) => [published, ...prev]);
+      setProfile((p) => (p ? { ...p, post_count: p.post_count + 1 } : p));
+      showToast(`Published to #${published.space_name}.`);
+    } catch (err) {
+      showToast(err?.message || 'Could not publish the draft.');
+    }
+  };
+
+  const saveEditedDraft = async (formData) => {
+    if (!editingDraft) return;
+    const updated = await api.community.updatePost(editingDraft.id, {
+      title: formData.title,
+      content: formData.content,
+      tags: formData.tags,
+    });
+    if (formData.isDraft) {
+      drafts.setItems((prev) => prev.map((d) => (d.id === updated.id ? updated : d)));
+      setEditingDraft(null);
+      showToast('Draft updated.');
+      return;
+    }
+    const published = await api.community.publishPost(updated.id);
+    drafts.setItems((prev) => prev.filter((d) => d.id !== published.id));
+    posts.setItems((prev) => [published, ...prev]);
+    setProfile((p) => (p ? { ...p, post_count: p.post_count + 1 } : p));
+    setEditingDraft(null);
+    showToast(`Published to #${published.space_name}.`);
+  };
+
+  const unsavePost = async (item) => {
+    try {
+      await api.community.removeBookmark(item.post_id);
+      saved.setItems((prev) => prev.filter((s) => s.post_id !== item.post_id));
+      showToast('Removed from saved posts.');
+    } catch (err) {
+      showToast(err?.message || 'Could not remove saved post.');
     }
   };
 
@@ -358,6 +434,12 @@ export default function ProfileView({ userId }) {
     ['Posts', profile.post_count],
     ['Followers', profile.follower_count],
     ['Following', profile.following_count],
+    ...(isMe
+      ? [
+          ['Drafts', drafts.items.length],
+          ['Saved', saved.items.length],
+        ]
+      : []),
   ];
 
   const followRow = (row, manage) => (
@@ -619,7 +701,169 @@ export default function ProfileView({ userId }) {
               : 'Not following anyone yet.',
             manage: isMe ? 'unfollow' : 'following',
           })}
+
+        {tab === 'Drafts' &&
+          isMe &&
+          (drafts.loading ? (
+            <p className="px-4 py-6 text-xs text-[#5A6E85]">Loading drafts…</p>
+          ) : drafts.error ? (
+            <p className="px-4 py-6 text-xs text-red-600">{drafts.error}</p>
+          ) : drafts.items.length === 0 ? (
+            <p className="px-4 py-6 text-xs text-[#5A6E85]">
+              No saved drafts yet. Use &ldquo;Save Draft&rdquo; when composing a post.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-[#F2EFE9]">
+                {drafts.items.map((draft) => (
+                  <li key={draft.id} className="flex items-start justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                        <span className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[#5A6E85]">
+                          {postTypeLabel(draft.post_type)}
+                        </span>
+                        <span className="text-[#7B8CA3]">in {draft.space_name}</span>
+                        <span className="rounded bg-amber-50 px-1.5 py-0.5 text-amber-800">
+                          Draft
+                        </span>
+                      </div>
+                      <p className="mt-1 truncate text-sm font-bold text-[#0F1B2D]">
+                        {draft.title}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-xs text-[#5A6E85]">
+                        {draft.content}
+                      </p>
+                      <p className="mt-1 text-[11px] text-[#7B8CA3]">
+                        Updated {postDate(draft.updated_at)}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditingDraft({
+                            id: draft.id,
+                            spaceId: draft.space_id,
+                            spaceName: draft.space_name,
+                            type: postTypeLabel(draft.post_type),
+                            title: draft.title,
+                            content: draft.content,
+                            tags: draft.tags || [],
+                            isAnonymous: draft.is_anonymous,
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F1B2D] transition hover:bg-[#FAF8F4]"
+                      >
+                        <FileEdit size={12} /> Edit
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => publishDraft(draft)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#0F1B2D] px-2.5 py-1.5 text-[11px] font-semibold text-white transition hover:bg-[#1C2B42]"
+                      >
+                        <Send size={12} /> Publish
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deletePost(draft, { isDraft: true })}
+                        aria-label={`Delete draft ${draft.title}`}
+                        className="rounded-lg border border-[#E5E1D8] p-1.5 text-[#5A6E85] transition hover:border-red-300 hover:text-red-600"
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              {drafts.cursor && (
+                <div className="border-t border-[#F2EFE9] p-3 text-center">
+                  <button
+                    type="button"
+                    onClick={drafts.loadMore}
+                    className="rounded-lg border border-[#E5E1D8] px-4 py-2 text-xs font-semibold text-[#0F1B2D] transition hover:bg-[#FAF8F4]"
+                  >
+                    Load more
+                  </button>
+                </div>
+              )}
+            </>
+          ))}
+
+        {tab === 'Saved' &&
+          isMe &&
+          (saved.loading ? (
+            <p className="px-4 py-6 text-xs text-[#5A6E85]">Loading saved posts…</p>
+          ) : saved.error ? (
+            <p className="px-4 py-6 text-xs text-red-600">{saved.error}</p>
+          ) : saved.items.length === 0 ? (
+            <p className="px-4 py-6 text-xs text-[#5A6E85]">
+              No saved posts yet. Bookmark any post from the community feed to save it here.
+            </p>
+          ) : (
+            <>
+              <ul className="divide-y divide-[#F2EFE9]">
+                {saved.items.map((item) => (
+                  <li key={item.post_id} className="flex items-start justify-between gap-3 px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-semibold">
+                        <span className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[#5A6E85]">
+                          {postTypeLabel(item.post_type)}
+                        </span>
+                        <span className="text-[#7B8CA3]">in {item.space_name}</span>
+                        <span className="text-[#7B8CA3]">
+                          by {item.author?.display_name || 'Anonymous'}
+                        </span>
+                      </div>
+                      <Link
+                        href={`/community/posts/${item.post_id}`}
+                        className="mt-1 block truncate text-sm font-bold text-[#0F1B2D] hover:underline"
+                      >
+                        {item.title}
+                      </Link>
+                      <p className="mt-1 flex items-center gap-3 text-[11px] text-[#7B8CA3]">
+                        <span className="inline-flex items-center gap-1">
+                          <ThumbsUp size={11} /> {item.helpful_votes}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <MessageSquare size={11} /> {item.comment_count}
+                        </span>
+                        <span>Saved {postDate(item.bookmarked_at)}</span>
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => unsavePost(item)}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1.5 text-[11px] font-semibold text-[#5A6E85] transition hover:border-red-300 hover:text-red-600"
+                    >
+                      <Bookmark size={12} /> Remove
+                    </button>
+                  </li>
+                ))}
+              </ul>
+              {saved.cursor && (
+                <div className="border-t border-[#F2EFE9] p-3 text-center">
+                  <button
+                    type="button"
+                    onClick={saved.loadMore}
+                    className="rounded-lg border border-[#E5E1D8] px-4 py-2 text-xs font-semibold text-[#0F1B2D] transition hover:bg-[#FAF8F4]"
+                  >
+                    Load more
+                  </button>
+                </div>
+              )}
+            </>
+          ))}
       </section>
+
+      {editingDraft && viewer && (
+        <ComposeModal
+          activePersona={viewer}
+          spaces={[]}
+          initialDraft={editingDraft}
+          onClose={() => setEditingDraft(null)}
+          onSubmit={saveEditedDraft}
+        />
+      )}
     </>
   );
 }

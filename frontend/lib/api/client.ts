@@ -443,9 +443,23 @@ export type CommunitySpaceRead = components["schemas"]["SpaceRead"];
 export type CommunitySpaceListOut = components["schemas"]["SpaceListOut"];
 export type CommunityModeratorsOut = components["schemas"]["SpaceModeratorsOut"];
 export type CommunityAuthorRead = components["schemas"]["AuthorRead"];
-export type CommunityPostCreate = components["schemas"]["PostCreate"];
+export type CommunityPostCreate = components["schemas"]["PostCreate"] & {
+  is_draft?: boolean;
+};
 export type CommunityPostUpdate = components["schemas"]["PostUpdate"];
-export type CommunityPostRead = components["schemas"]["PostRead"];
+export type CommunityPostRead = components["schemas"]["PostRead"] & {
+  participant_count?: number;
+  is_joined?: boolean;
+};
+export type CommunityParticipantRead = {
+  user: components["schemas"]["AuthorRead"];
+  joined_at: string;
+};
+export type CommunityParticipantPage = {
+  items: CommunityParticipantRead[];
+  next_cursor: string | null;
+  has_more: boolean;
+};
 export type CommunityCommentCreate = components["schemas"]["CommentCreate"];
 export type CommunityCommentUpdate = components["schemas"]["CommentUpdate"];
 export type CommunityCommentRead = components["schemas"]["CommentRead"];
@@ -4788,6 +4802,30 @@ export const api = {
     deletePost: (postId: string) =>
       apiRequest<void>(`/community/posts/${postId}`, { method: "DELETE" }),
 
+    /** Author-only: publish a draft post. */
+    publishPost: (postId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/publish`, { method: "POST" }),
+
+    /** Join a discussion topic post (idempotent). */
+    joinDiscussion: (postId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/join`, { method: "PUT", body: {} }),
+
+    /** Leave a discussion topic post (idempotent). */
+    leaveDiscussion: (postId: string) =>
+      apiRequest<CommunityPostRead>(`/community/posts/${postId}/join`, { method: "DELETE" }),
+
+    /** List joined participants of a discussion post. */
+    listParticipants: (
+      postId: string,
+      query?: { limit?: number; cursor?: string },
+      signal?: AbortSignal,
+    ) =>
+      apiRequest<CommunityParticipantPage>(`/community/posts/${postId}/participants`, {
+        method: "GET",
+        query,
+        signal,
+      }),
+
     /** Flat ascending comment list; build the tree from parent_id. */
     listComments: (
       postId: string,
@@ -4868,7 +4906,7 @@ export const api = {
      */
     getFeed: (
       query?: {
-        tab?: CommunityFeedTab;
+        tab?: CommunityFeedTab | "joined";
         space?: string;
         tag?: string;
         cursor?: string;
@@ -5046,7 +5084,7 @@ export const api = {
 
     posts: (
       userId: string,
-      query?: { cursor?: string; limit?: number },
+      query?: { cursor?: string; limit?: number; status?: "published" | "draft" },
       signal?: AbortSignal,
     ) =>
       apiRequest<CommunityProfilePostPage>(`/community/users/${userId}/posts`, {

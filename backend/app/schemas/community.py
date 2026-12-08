@@ -225,6 +225,7 @@ class PostCreate(_Strict):
     tags: list[str] = Field(default_factory=list, max_length=TAGS_MAX)
     stage_badge: StartupStage | None = None
     is_anonymous: bool = False
+    is_draft: bool = False
     # 10f: required for poll posts, forbidden for every other type.
     poll: PollCreate | None = None
 
@@ -430,6 +431,9 @@ class PostRead(BaseModel):
     # 10d viewer state: reactions by the caller and the bookmark flag.
     my_reactions: list[VoteKind] = Field(default_factory=list)
     is_bookmarked: bool = False
+    # Topic discussion room membership (discussion posts).
+    participant_count: int = 0
+    is_joined: bool = False
     # 10f: present on poll posts only.
     poll: PollRead | None = None
     # 10h (plan D5): filled only for the author of a removed post and for
@@ -489,9 +493,20 @@ class BookmarkPage(BaseModel):
     has_more: bool
 
 
+class ParticipantRead(BaseModel):
+    user: AuthorRead
+    joined_at: datetime
+
+
+class ParticipantPage(BaseModel):
+    items: list[ParticipantRead]
+    next_cursor: str | None
+    has_more: bool
+
+
 # ------------------------------------------------------------- 10e feed
 
-FeedTab = Literal["for-you", "following", "unanswered", "top"]
+FeedTab = Literal["for-you", "following", "joined", "unanswered", "top"]
 
 
 class FeedPage(BaseModel):

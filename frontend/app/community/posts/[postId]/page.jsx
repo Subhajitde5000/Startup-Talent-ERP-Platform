@@ -16,12 +16,14 @@ import {
   Bookmark,
   Lock,
   Trash2,
+  CornerDownRight,
+  Users,
 } from 'lucide-react';
 import CommunityHeader from '../../components/community-header';
 import PollWidget from '../../components/poll-widget';
 import { api, fileFieldErrors } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
-import { mapPost, mapComment, mapPoll, viewerFromUser } from '../../community-api';
+import { buildCommentTree, mapPost, mapComment, mapPoll, viewerFromUser } from '../../community-api';
 
 export default function SinglePostThreadPage() {
   const params = useParams();
@@ -33,6 +35,9 @@ export default function SinglePostThreadPage() {
 
   const [post, setPost] = useState(null);
   const [postError, setPostError] = useState(null); // {status, message}
+  const [replyingTo, setReplyingTo] = useState(null);
+  const [participants, setParticipants] = useState([]);
+  const [showParticipants, setShowParticipants] = useState(false);
   const [postLoading, setPostLoading] = useState(true);
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(true);
@@ -95,6 +100,20 @@ export default function SinglePostThreadPage() {
     // Deduplicated view ping — fire and forget.
     if (postId) api.community.recordView(postId).catch(() => {});
   }, [user, postId, loadPost, loadComments]);
+
+  // Poll for new replies every 12s while an active Discussion room is open.
+  useEffect(() => {
+    if (!user || !postId || post?.type !== 'Discussion') return undefined;
+    const id = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        api.community
+          .listComments(postId, { limit: 100 })
+          .then((out) => setComments(out.items.map(mapComment)))
+          .catch(() => {});
+      }
+    }, 12000);
+    return () => clearInterval(id);
+  }, [user, postId, post?.type]);
 
   // The viewer's role in the post's space decides moderator powers (accept).
   useEffect(() => {
@@ -199,6 +218,48 @@ export default function SinglePostThreadPage() {
     }
   };
 
+  const handleToggleJoinDiscussion = async () => {
+    if (!post) return;
+    const wasJoined = Boolean(post.isJoinedDiscussion);
+    try {
+      const updated = wasJoined
+        ? await api.community.leaveDiscussion(post.id)
+        : await api.community.joinDiscussion(post.id);
+      setPost((p) =>
+        p
+          ? {
+              ...p,
+              isJoinedDiscussion: Boolean(updated.is_joined),
+              participantCount: updated.participant_count ?? p.participantCount ?? 0,
+            }
+          : p
+      );
+      if (showParticipants) {
+        api.community
+          .listParticipants(post.id, { limit: 20 })
+          .then((res) => setParticipants(res.items || []))
+          .catch(() => {});
+      }
+      showToast(updated.is_joined ? 'Joined topic discussion' : 'Left topic discussion');
+    } catch (err) {
+      showToast(err?.message || 'Could not update topic membership.');
+    }
+  };
+
+  const handleToggleParticipants = async () => {
+    if (!post) return;
+    const next = !showParticipants;
+    setShowParticipants(next);
+    if (next) {
+      try {
+        const res = await api.community.listParticipants(post.id, { limit: 20 });
+        setParticipants(res.items || []);
+      } catch {
+        setParticipants([]);
+      }
+    }
+  };
+
   const handleAddAnswer = async (e) => {
     e.preventDefault();
     if (!newAnswerText.trim() || answerSubmitting || !post) return;
@@ -209,13 +270,15 @@ export default function SinglePostThreadPage() {
       const created = await api.community.createComment(post.id, {
         author_role: viewer.roleKey,
         body: newAnswerText.trim(),
+        ...(replyingTo?.id ? { parent_id: replyingTo.id } : {}),
       });
       setComments((prev) => [...prev, mapComment(created)]);
       setPost((p) => ({ ...p, commentsCount: (p.commentsCount ?? 0) + 1, isUnanswered: false }));
       setNewAnswerText('');
-      showToast('Your answer has been published!');
+      setReplyingTo(null);
+      showToast(post.type === 'Discussion' ? 'Reply posted to discussion!' : 'Your answer has been published!');
     } catch (err) {
-      setAnswerError(err?.message || 'Could not publish the answer.');
+      setAnswerError(err?.message || 'Could not publish the reply.');
       setAnswerFieldErrors(fileFieldErrors(err));
     } finally {
       setAnswerSubmitting(false);
@@ -457,8 +520,8 @@ export default function SinglePostThreadPage() {
             </div>
 
             {/* Action Bar */}
-            <div className="pt-4 border-t border-[#E5E1D8] flex items-center justify-between text-xs text-[#64748B]">
-              <div className="flex items-center gap-3">
+            <div className="pt-4 border-t border-[#E5E1D8] flex flex-wrap items-center justify-between gap-2 text-xs text-[#64748B]">
+              <div className="flex flex-wrap items-center gap-3">
                 <button
                   type="button"
                   onClick={handleToggleHelpfulPost}
@@ -471,6 +534,33 @@ export default function SinglePostThreadPage() {
                   <ThumbsUp size={13} className={post.userUpvoted ? 'text-[#B8955A]' : ''} />
                   <span>Helpful ({post.helpfulVotes ?? 0})</span>
                 </button>
+
+                {post.type === 'Discussion' && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={handleToggleJoinDiscussion}
+                      className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 font-semibold transition ${
+                        post.isJoinedDiscussion
+                          ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+                          : 'border border-[#E5E1D8] bg-white text-[#0F1B2D] hover:bg-[#FAF8F4]'
+                      }`}
+                    >
+                      <Users size={13} />
+                      <span>
+                        {post.isJoinedDiscussion ? 'Joined Topic' : 'Join Discussion'} (
+                        {post.participantCount ?? 0})
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleToggleParticipants}
+                      className="text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D] underline"
+                    >
+                      {showParticipants ? 'Hide members' : 'View members'}
+                    </button>
+                  </>
+                )}
 
                 {isAuthor && (
                   <button
@@ -510,6 +600,28 @@ export default function SinglePostThreadPage() {
                 </button>
               </div>
             </div>
+            {post.type === 'Discussion' && showParticipants && (
+              <div className="rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs">
+                <p className="font-bold text-[#0F1B2D] mb-2">
+                  Topic Participants ({post.participantCount ?? 0})
+                </p>
+                {participants.length === 0 ? (
+                  <p className="text-[11px] text-[#7B8CA3]">No members have joined this topic yet.</p>
+                ) : (
+                  <div className="flex flex-wrap gap-2">
+                    {participants.map((p) => (
+                      <Link
+                        key={p.user.id}
+                        href={`/community/profile/${p.user.id}`}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E5E1D8] bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:border-[#0F1B2D]"
+                      >
+                        {p.user.display_name}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </article>
 
           {/* Accepted Answer Highlight */}
@@ -541,7 +653,11 @@ export default function SinglePostThreadPage() {
           {/* All Answers Feed */}
           <div className="space-y-4">
             <h2 className="font-serif text-lg font-bold text-[#0F1B2D] flex items-center justify-between">
-              <span>All Answers & Discussion ({comments.length})</span>
+              <span>
+                {post.type === 'Discussion'
+                  ? `Topic Discussion (${comments.length})`
+                  : `All Answers & Discussion (${comments.length})`}
+              </span>
               <span className="text-xs font-normal text-[#64748B]">Oldest first</span>
             </h2>
 
@@ -560,82 +676,113 @@ export default function SinglePostThreadPage() {
               </div>
             ) : comments.length === 0 ? (
               <div className="rounded-xl border border-dashed border-[#E5E1D8] bg-white p-6 text-center text-xs text-[#7B8CA3]">
-                No answers yet. Share your experience below to help this member!
+                {post.type === 'Discussion'
+                  ? 'No messages yet. Join the topic and start the discussion below!'
+                  : 'No answers yet. Share your experience below to help this member!'}
               </div>
             ) : (
-              comments.map((ans) => {
-                const isAccepted = post.acceptedAnswerId === ans.id;
-
-                return (
-                  <div
-                    key={ans.id}
-                    className={`rounded-xl border p-4 space-y-3 bg-white ${
-                      isAccepted ? 'border-emerald-300 bg-emerald-50/20' : 'border-[#E5E1D8]'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F1B2D] text-xs font-bold text-white">
-                          {ans.author?.avatar || 'CM'}
-                        </span>
-                        <div>
-                          <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-xs text-[#0F1B2D]">{ans.author?.name}</span>
-                            {ans.author?.verified && (
-                              <CheckCircle2 size={12} className="text-[#B8955A]" />
-                            )}
-                          </div>
-                          <span className="text-[10px] text-[#64748B]">
-                            {[ans.author?.role, ans.timestamp].filter(Boolean).join(' • ')}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div className="flex items-center gap-2">
-                        {isAccepted && (
-                          <span className="rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold flex items-center gap-1">
-                            <CheckCircle2 size={11} /> Accepted
-                          </span>
-                        )}
-                        {canAccept && (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleAcceptAnswer(ans.id)}
-                            className="text-[11px] font-semibold text-[#B8955A] hover:underline"
-                          >
-                            {isAccepted ? 'Unmark' : 'Mark as Accepted'}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-
-                    {ans.expertBadge && (
-                      <div className="rounded bg-white border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 w-fit">
-                        {ans.expertBadge}
-                      </div>
-                    )}
-
-                    <div className="text-xs text-[#1E293B] leading-relaxed whitespace-pre-line">
-                      {ans.content}
-                    </div>
-
-                    <div className="pt-2 border-t border-[#E5E1D8] flex items-center justify-between text-xs text-[#64748B]">
-                      <button
-                        type="button"
-                        onClick={() => handleToggleHelpfulAnswer(ans.id)}
-                        className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
-                          ans.userUpvoted
-                            ? 'bg-[#0F1B2D] text-white'
-                            : 'bg-[#FAF8F4] text-[#475569] hover:bg-[#E5E1D8]'
+              (() => {
+                const renderNode = (ans, depth = 0) => {
+                  const isAccepted = post.acceptedAnswerId === ans.id;
+                  return (
+                    <div
+                      key={ans.id}
+                      className={depth > 0 ? 'ml-6 border-l-2 border-[#E5E1D8] pl-3 mt-3' : ''}
+                    >
+                      <div
+                        className={`rounded-xl border p-4 space-y-3 bg-white ${
+                          isAccepted ? 'border-emerald-300 bg-emerald-50/20' : 'border-[#E5E1D8]'
                         }`}
                       >
-                        <ThumbsUp size={12} />
-                        <span>Helpful ({ans.helpfulVotes ?? 0})</span>
-                      </button>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2.5">
+                            <span className="grid h-8 w-8 place-items-center rounded-full bg-[#0F1B2D] text-xs font-bold text-white">
+                              {ans.author?.avatar || 'CM'}
+                            </span>
+                            <div>
+                              <div className="flex items-center gap-1.5">
+                                {ans.author?.id ? (
+                                  <Link
+                                    href={`/community/profile/${ans.author.id}`}
+                                    className="font-bold text-xs text-[#0F1B2D] hover:underline"
+                                  >
+                                    {ans.author?.name}
+                                  </Link>
+                                ) : (
+                                  <span className="font-bold text-xs text-[#0F1B2D]">
+                                    {ans.author?.name}
+                                  </span>
+                                )}
+                                {ans.author?.verified && (
+                                  <CheckCircle2 size={12} className="text-[#B8955A]" />
+                                )}
+                              </div>
+                              <span className="text-[10px] text-[#64748B]">
+                                {[ans.author?.role, ans.timestamp].filter(Boolean).join(' • ')}
+                              </span>
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-2">
+                            {isAccepted && (
+                              <span className="rounded bg-emerald-100 text-emerald-800 px-2 py-0.5 text-[10px] font-bold flex items-center gap-1">
+                                <CheckCircle2 size={11} /> Accepted
+                              </span>
+                            )}
+                            {canAccept && (
+                              <button
+                                type="button"
+                                onClick={() => handleToggleAcceptAnswer(ans.id)}
+                                className="text-[11px] font-semibold text-[#B8955A] hover:underline"
+                              >
+                                {isAccepted ? 'Unmark' : 'Mark as Accepted'}
+                              </button>
+                            )}
+                          </div>
+                        </div>
+
+                        {ans.expertBadge && (
+                          <div className="rounded bg-white border border-emerald-200 px-2 py-0.5 text-[10px] font-semibold text-emerald-800 w-fit">
+                            {ans.expertBadge}
+                          </div>
+                        )}
+
+                        <div className="text-xs text-[#1E293B] leading-relaxed whitespace-pre-line">
+                          {ans.content}
+                        </div>
+
+                        <div className="pt-2 border-t border-[#E5E1D8] flex items-center justify-between text-xs text-[#64748B]">
+                          <button
+                            type="button"
+                            onClick={() => handleToggleHelpfulAnswer(ans.id)}
+                            className={`flex items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-semibold transition ${
+                              ans.userUpvoted
+                                ? 'bg-[#0F1B2D] text-white'
+                                : 'bg-[#FAF8F4] text-[#475569] hover:bg-[#E5E1D8]'
+                            }`}
+                          >
+                            <ThumbsUp size={12} />
+                            <span>Helpful ({ans.helpfulVotes ?? 0})</span>
+                          </button>
+                          {!post.isLocked && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setReplyingTo({ id: ans.id, name: ans.author?.name || 'Member' })
+                              }
+                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D]"
+                            >
+                              <CornerDownRight size={11} /> Reply
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                      {(ans.replies || []).map((child) => renderNode(child, depth + 1))}
                     </div>
-                  </div>
-                );
-              })
+                  );
+                };
+                return buildCommentTree(comments).map((root) => renderNode(root, 0));
+              })()
             )}
           </div>
 
@@ -647,8 +794,24 @@ export default function SinglePostThreadPage() {
             </div>
           ) : (
             <form onSubmit={handleAddAnswer} className="rounded-2xl border border-[#E5E1D8] bg-white p-5 space-y-3 shadow-xs">
+              {replyingTo && (
+                <div className="flex items-center justify-between rounded-md bg-[#FAF8F4] px-3 py-1.5 text-[11px] text-[#5A6E85] border border-[#E5E1D8]">
+                  <span>
+                    Replying to <strong className="text-[#0F1B2D]">{replyingTo.name}</strong>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setReplyingTo(null)}
+                    className="text-[#7B8CA3] hover:text-[#0F1B2D]"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
               <label className="block text-xs font-bold text-[#0F1B2D] uppercase tracking-wider">
-                Your Answer as {viewer?.name} ({viewer?.role})
+                {post.type === 'Discussion'
+                  ? `Discuss as ${viewer?.name} (${viewer?.role})`
+                  : `Your Answer as ${viewer?.name} (${viewer?.role})`}
               </label>
               <textarea
                 rows={4}
