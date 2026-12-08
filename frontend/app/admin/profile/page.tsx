@@ -99,10 +99,11 @@ export default function AdminProfilePage() {
 }
 
 function AdminProfileView() {
-  const { admin: profile, refreshAdmin, setAdmin } = useAdminAuth() as unknown as {
+  const { admin: profile, refreshAdmin, setAdmin, logout } = useAdminAuth() as unknown as {
     admin: AdminProfileData | null;
     refreshAdmin: () => Promise<void>;
     setAdmin: (val: AdminProfileData | null) => void;
+    logout: () => Promise<void>;
   };
   const { toast } = useToast();
 
@@ -174,6 +175,10 @@ function AdminProfileView() {
               <Link href="/admin/profile/edit">
                 <Button variant="dark">Security Settings</Button>
               </Link>
+              <Button variant="ghost" onClick={logout} style={{ color: '#B42318' }}>
+                <Icon name="logout" size={16} />
+                Sign out
+              </Button>
             </div>
           }
         />
