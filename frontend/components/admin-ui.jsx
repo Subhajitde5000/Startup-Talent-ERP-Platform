@@ -180,6 +180,8 @@ export function StatChip({ status, count }) {
     failure: 'border-rose-200 bg-rose-50 text-rose-800',
     // Step 15c: account / organization status and verification states.
     active: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    published: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+    draft: 'border-amber-200 bg-amber-50 text-amber-800',
     suspended: 'border-rose-200 bg-rose-50 text-rose-800',
     deactivated: 'border-gray-200 bg-gray-50 text-gray-700',
     deleted: 'border-gray-200 bg-gray-50 text-gray-700',

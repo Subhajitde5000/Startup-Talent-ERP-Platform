@@ -14,13 +14,13 @@ import {
   ChevronRight,
   RefreshCcw,
 } from 'lucide-react';
-import Pill from '../support/pill';
 import { AdminShell } from '@/components';
 import RoleGuard from '@/components/role-guard';
 import {
   Card,
   Btn,
   DetailDrawer,
+  StatChip,
   toast,
 } from '@/components/admin-ui';
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '@/components/async-state';
@@ -32,7 +32,6 @@ import { helpTopics, quickLinks } from './help-data';
 const RECENT = 8;
 const TOPIC_PAGE = 50;
 
-const STATUS_TONE = { published: 'ok', draft: 'warn', archived: 'muted' };
 const audienceText = (a) => (a === 'admin' ? 'Internal runbook' : a ? `For ${a === 'jobseeker' ? 'job seekers' : `${a}s`}` : 'Everyone');
 
 export default function AdminHelpPage() {
@@ -303,7 +302,7 @@ function HelpLibrary() {
             ) : (
               <>
                 <div className="flex flex-wrap items-center gap-2">
-                  <Pill tone={STATUS_TONE[article.status]}>{article.status}</Pill>
+                  <StatChip status={article.status} />
                   <span className="rounded bg-[#FAF8F4] border border-[#E5E1D8] px-2 py-0.5 text-[10px] text-[#4A5568]">
                     {audienceText(article.audience)}
                   </span>
