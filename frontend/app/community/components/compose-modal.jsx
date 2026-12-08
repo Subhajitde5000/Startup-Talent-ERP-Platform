@@ -32,7 +32,13 @@ export default function ComposeModal({
   onSubmit,
 }) {
   const [selectedSpaceId, setSelectedSpaceId] = useState(spaces[0]?.id || '');
-  const [postType, setPostType] = useState(initialPostType);
+  const [postType, setPostType] = useState(() => {
+    const firstAllowed = spaces[0]?.allowedPostTypes;
+    if (firstAllowed?.length && !firstAllowed.includes(initialPostType)) {
+      return firstAllowed[0];
+    }
+    return initialPostType;
+  });
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [tagsInput, setTagsInput] = useState('');
@@ -43,6 +49,7 @@ export default function ComposeModal({
   const [fieldErrors, setFieldErrors] = useState({});
 
   const selectedSpace = spaces.find((s) => s.id === selectedSpaceId) || spaces[0] || null;
+  const effectiveSpaceId = selectedSpace?.id || '';
   const allowedTypes = selectedSpace?.allowedPostTypes || null;
 
   // Contextual placeholders based on post type
@@ -135,7 +142,7 @@ export default function ComposeModal({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!title.trim() || !content.trim() || submitting) return;
+    if (!effectiveSpaceId || !title.trim() || !content.trim() || submitting) return;
     if (hasCriticalIssue) return;
 
     const tags = tagsInput
@@ -160,7 +167,7 @@ export default function ComposeModal({
     setFieldErrors({});
     try {
       await onSubmit({
-        spaceId: selectedSpaceId,
+        spaceId: effectiveSpaceId,
         type: postType,
         title,
         content,
@@ -236,7 +243,8 @@ export default function ComposeModal({
               Post In Space
             </label>
             <select
-              value={selectedSpaceId}
+              value={effectiveSpaceId}
+              disabled={spaces.length === 0}
               onChange={(e) => {
                 const nextId = e.target.value;
                 setSelectedSpaceId(nextId);
@@ -246,14 +254,21 @@ export default function ComposeModal({
                 }
                 if (!next?.anonymousAllowed) setIsAnonymous(false);
               }}
-              className="w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#0F1B2D] focus:border-[#0F1B2D] focus:bg-white focus:outline-none transition"
+              className="w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#0F1B2D] focus:border-[#0F1B2D] focus:bg-white focus:outline-none disabled:opacity-60 transition"
             >
-              {spaces.map((s) => (
-                <option key={s.id} value={s.id}>
-                  #{s.name} ({s.category})
-                </option>
-              ))}
+              {spaces.length === 0 ? (
+                <option value="">No spaces available</option>
+              ) : (
+                spaces.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    #{s.name} ({s.category})
+                  </option>
+                ))
+              )}
             </select>
+            {fieldErrors.space_id && (
+              <p className="mt-1 text-[11px] text-red-700">{fieldErrors.space_id}</p>
+            )}
           </div>
 
           {/* Title Input */}
@@ -397,7 +412,7 @@ export default function ComposeModal({
             </button>
             <button
               type="submit"
-              disabled={hasCriticalIssue || !title.trim() || !content.trim() || submitting}
+              disabled={!effectiveSpaceId || hasCriticalIssue || !title.trim() || !content.trim() || submitting}
               className="rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-40 transition shadow-sm"
             >
               {submitting ? 'Publishing…' : 'Publish Post'}

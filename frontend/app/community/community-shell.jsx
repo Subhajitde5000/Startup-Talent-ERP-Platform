@@ -259,9 +259,17 @@ export default function CommunityShell({
   // real post page; the demo feed (10e) is not touched. Errors propagate to
   // the compose modal, which renders the server message and field errors.
   const handleCreatePost = async (newPostData) => {
+    const targetSpace = spaces.find((s) => s.id === newPostData.spaceId);
+    const allowedRoles = targetSpace?.allowedRoles || ['all'];
+    const heldRoles = activePersona.roles || [];
+    const authorRole =
+      !allowedRoles.includes('all') && !allowedRoles.includes(activePersona.roleKey)
+        ? heldRoles.find((r) => allowedRoles.includes(r)) || activePersona.roleKey
+        : activePersona.roleKey;
+
     const created = await api.community.createPost({
       space_id: newPostData.spaceId,
-      author_role: activePersona.roleKey,
+      author_role: authorRole,
       post_type: postTypeValue(newPostData.type),
       title: newPostData.title,
       content: newPostData.content,
