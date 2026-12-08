@@ -172,6 +172,30 @@ export default function ProfileView({ userId }) {
         ? await api.communityProfiles.unfollow(profile.user.id)
         : await api.communityProfiles.follow(profile.user.id);
       setProfile(updated);
+      followers.setItems((prev) => {
+        if (!user?.id) return prev;
+        if (updated.is_following) {
+          if (prev.some((r) => r.user.id === user.id)) return prev;
+          return [
+            {
+              user: {
+                id: user.id,
+                display_name: user.display_name,
+                handle: user.handle || null,
+                avatar_url: user.avatar_url || null,
+                avatar_initials: user.avatar_initials || null,
+                verified: user.verification === 'verified',
+                headline: user.headline || null,
+              },
+              followed_at: new Date().toISOString(),
+              is_following: false,
+              is_me: true,
+            },
+            ...prev,
+          ];
+        }
+        return prev.filter((r) => r.user.id !== user.id);
+      });
       showToast(
         updated.is_following
           ? `You now follow ${updated.user.display_name}.`

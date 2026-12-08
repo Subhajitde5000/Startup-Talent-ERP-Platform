@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   CheckCircle2,
   ThumbsUp,
@@ -13,6 +14,8 @@ import {
   AlertTriangle,
   Check,
   Trash2,
+  UserPlus,
+  UserCheck,
 } from 'lucide-react';
 import PollWidget from './poll-widget';
 
@@ -22,14 +25,17 @@ export default function CommunityPostCard({
   onOpenThread,
   onUpvote,
   onToggleBookmark,
+  isFollowingAuthor = false,
+  onToggleFollow,
   onPollVote,
   onOpenReport,
   onDismissFlag,
   onRemovePost,
   onShowToast,
 }) {
-  const isPostAuthor = post.author?.handle === activePersona.handle;
+  const isPostAuthor = Boolean(post.author?.id && post.author.id === activePersona.id);
   const isAdmin = activePersona.roleKey === 'admin';
+  const authorProfileHref = post.author?.id ? `/community/profile/${post.author.id}` : null;
 
   return (
     <article
@@ -57,7 +63,7 @@ export default function CommunityPostCard({
               </div>
               {post.reportNotes && (
                 <p className="mt-1 text-[11px] text-red-800 italic">
-                  "{post.reportNotes}"
+                  &ldquo;{post.reportNotes}&rdquo;
                 </p>
               )}
               <div className="mt-2 flex items-center justify-end gap-2 border-t border-red-200/60 pt-2">
@@ -93,14 +99,32 @@ export default function CommunityPostCard({
       {/* Top Header: Author + Meta */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-xs shadow-xs">
-            {post.author?.avatar || 'U'}
-          </div>
+          {authorProfileHref ? (
+            <Link
+              href={authorProfileHref}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-xs shadow-xs hover:opacity-90 transition"
+            >
+              {post.author?.avatar || 'U'}
+            </Link>
+          ) : (
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-xs shadow-xs">
+              {post.author?.avatar || 'U'}
+            </div>
+          )}
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-[#0F1B2D]">
-                {post.author?.name}
-              </span>
+              {authorProfileHref ? (
+                <Link
+                  href={authorProfileHref}
+                  className="text-xs font-bold text-[#0F1B2D] hover:underline"
+                >
+                  {post.author?.name}
+                </Link>
+              ) : (
+                <span className="text-xs font-bold text-[#0F1B2D]">
+                  {post.author?.name}
+                </span>
+              )}
               {post.author?.verified && (
                 <CheckCircle2 size={12} className="text-[#B8955A]" />
               )}
@@ -116,10 +140,33 @@ export default function CommunityPostCard({
           </div>
         </div>
 
-        {/* Post Type Pill */}
-        <span className="rounded-full bg-[#FAF8F4] px-2 py-0.5 text-[10px] font-semibold text-[#0F1B2D] border border-[#E5E1D8] shrink-0">
-          {post.type}
-        </span>
+        {/* Follow CTA + Post Type Pill */}
+        <div className="flex items-center gap-2 shrink-0">
+          {authorProfileHref && !isPostAuthor && onToggleFollow && (
+            <button
+              type="button"
+              onClick={() => onToggleFollow(post.author.id, post.author.name)}
+              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                isFollowingAuthor
+                  ? 'border border-[#E5E1D8] bg-[#FAF8F4] text-[#5A6E85] hover:border-red-300 hover:text-red-600'
+                  : 'bg-[#0F1B2D] text-white hover:bg-[#1C2B42]'
+              }`}
+            >
+              {isFollowingAuthor ? (
+                <>
+                  <UserCheck size={11} /> Following
+                </>
+              ) : (
+                <>
+                  <UserPlus size={11} /> Follow
+                </>
+              )}
+            </button>
+          )}
+          <span className="rounded-full bg-[#FAF8F4] px-2 py-0.5 text-[10px] font-semibold text-[#0F1B2D] border border-[#E5E1D8]">
+            {post.type}
+          </span>
+        </div>
       </div>
 
       {/* Post Title & Content */}

@@ -58,7 +58,9 @@ export default function CommunityShell({
     return viewer;
   }, [user, role, myStats]);
 
-  // Contribution counters for the sidebar persona card (10e).
+  // Contribution counters for the sidebar persona card (10e) and followed author ids.
+  const [followingIds, setFollowingIds] = useState(() => new Set());
+
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
@@ -68,6 +70,14 @@ export default function CommunityShell({
         if (!cancelled) setMyStats(out);
       })
       .catch(() => {}); // the card keeps its "—" placeholders
+    api.communityProfiles
+      .following(user.id, { limit: 50 })
+      .then((page) => {
+        if (!cancelled) {
+          setFollowingIds(new Set((page.items || []).map((row) => row.user.id)));
+        }
+      })
+      .catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -214,6 +224,29 @@ export default function CommunityShell({
       setSelectedThread((prev) => apply(prev));
     }
     showToast('Vote recorded');
+  };
+
+  const handleToggleFollow = async (authorId, authorName) => {
+    if (!authorId || authorId === user?.id) return;
+    const wasFollowing = followingIds.has(authorId);
+    try {
+      const updated = wasFollowing
+        ? await api.communityProfiles.unfollow(authorId)
+        : await api.communityProfiles.follow(authorId);
+      setFollowingIds((prev) => {
+        const next = new Set(prev);
+        if (updated.is_following) next.add(authorId);
+        else next.delete(authorId);
+        return next;
+      });
+      showToast(
+        updated.is_following
+          ? `You now follow ${authorName || updated.user.display_name}`
+          : `Unfollowed ${authorName || updated.user.display_name}`
+      );
+    } catch (err) {
+      showToast(err?.message || 'Could not update the follow.');
+    }
   };
 
   // Toggle Bookmark Handler (10d API).
@@ -552,6 +585,8 @@ export default function CommunityShell({
               onOpenThread={setSelectedThread}
               onUpvote={handleUpvote}
               onToggleBookmark={handleToggleBookmark}
+              followingIds={followingIds}
+              onToggleFollow={handleToggleFollow}
               onPollVote={handlePollVote}
               onOpenReport={setReportPost}
               onDismissFlag={handleDismissFlag}

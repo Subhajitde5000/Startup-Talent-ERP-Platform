@@ -260,9 +260,18 @@ export default function ThreadDrawer({
                         </div>
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="font-bold text-[#0F1B2D]">
-                              {comm.author?.name}
-                            </span>
+                            {comm.author?.id ? (
+                              <Link
+                                href={`/community/profile/${comm.author.id}`}
+                                className="font-bold text-[#0F1B2D] hover:underline"
+                              >
+                                {comm.author?.name}
+                              </Link>
+                            ) : (
+                              <span className="font-bold text-[#0F1B2D]">
+                                {comm.author?.name}
+                              </span>
+                            )}
                             {comm.isExpertAnswer && (
                               <span className="flex items-center gap-1 rounded bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-[#8C6D37] border border-amber-200">
                                 <Award size={10} /> {comm.expertBadge || 'Expert'}
