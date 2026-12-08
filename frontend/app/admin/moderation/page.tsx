@@ -1080,7 +1080,7 @@ function AreaBanner({
           <p style={{ margin: '4px 0 0', fontSize: 13, color: 'var(--fm-muted)' }}>{description}</p>
         </div>
       </div>
-      <Link href={href} className="fm-btn fm-btn--dark">
+      <Link href={href} className="fm-btn fm-btn--dark" style={{ color: 'var(--fm-cream)' }}>
         <span>{ctaLabel}</span>
         <Icon name="openElsewhere" size={16} />
       </Link>

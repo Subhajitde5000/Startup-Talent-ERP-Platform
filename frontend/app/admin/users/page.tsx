@@ -707,7 +707,8 @@ function AdminUsersView({ initialTab = 'all' }: { initialTab?: string }) {
           title={selectedOrg ? `Startup: ${selectedOrg.name}` : 'Startup details'}
           description={selectedOrg ? `ID ${shortId(selectedOrg.id)} · ${selectedOrg.slug}` : undefined}
           footer={
-            <Button variant="ghost" onClick={() => setDrawerOpen(false)}>
+            <Button variant="ghost" onClick={() => setDrawerOpen(false)} style={{ color: 'var(--fm-ink)' }}>
+              <Icon name="close" size={16} />
               Close
             </Button>
           }
@@ -721,9 +722,13 @@ function AdminUsersView({ initialTab = 'all' }: { initialTab?: string }) {
                     Founders, team members, verification &amp; organization controls
                   </div>
                 </div>
-                <Link href={`/admin/organizations/${selectedOrg.id}`} className="fm-btn fm-btn--dark">
+                <Link
+                  href={`/admin/organizations/${selectedOrg.id}`}
+                  className="fm-btn fm-btn--dark"
+                  style={{ color: 'var(--fm-cream)' }}
+                >
                   <span>Open startup</span>
-                  <Icon name="next" size={16} />
+                  <Icon name="startupProfile" size={16} />
                 </Link>
               </Card>
 
@@ -767,7 +772,10 @@ function AdminUsersView({ initialTab = 'all' }: { initialTab?: string }) {
                   <Button
                     variant={selectedOrg.status === 'suspended' ? 'primary' : 'dark'}
                     onClick={() => setConfirming({ org: selectedOrg })}
-                    style={{ width: '100%' }}
+                    style={{
+                      width: '100%',
+                      color: selectedOrg.status === 'suspended' ? '#fff' : 'var(--fm-cream)',
+                    }}
                   >
                     <Icon name={selectedOrg.status === 'suspended' ? 'candidates' : 'moderation'} size={16} />
                     <span>
@@ -791,7 +799,8 @@ function AdminUsersView({ initialTab = 'all' }: { initialTab?: string }) {
           title={selectedUser ? `User: ${selectedUser.display_name}` : 'User details'}
           description={selectedUser ? `ID ${shortId(selectedUser.id)}` : undefined}
           footer={
-            <Button variant="ghost" onClick={() => setDrawerOpen(false)}>
+            <Button variant="ghost" onClick={() => setDrawerOpen(false)} style={{ color: 'var(--fm-ink)' }}>
+              <Icon name="close" size={16} />
               Close
             </Button>
           }

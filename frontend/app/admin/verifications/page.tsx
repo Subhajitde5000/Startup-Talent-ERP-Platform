@@ -683,10 +683,10 @@ function AdminVerificationView() {
               <Link
                 href={`/admin/verifications/${selectedCase.verification_type}/${selectedCase.id}`}
                 className="fm-btn fm-btn--dark"
-                style={{ width: '100%' }}
+                style={{ width: '100%', color: 'var(--fm-cream)' }}
               >
                 <span>Open full review workspace</span>
-                <Icon name="next" size={16} />
+                <Icon name="trust" size={16} />
               </Link>
 
               {canDecide ? (
