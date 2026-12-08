@@ -29,6 +29,7 @@ export default function CommunityFeed({
   followingIds,
   onToggleFollow,
   onToggleJoinDiscussion,
+  onEditPost,
   onPollVote,
   onOpenReport,
   onDismissFlag,
@@ -229,6 +230,7 @@ export default function CommunityFeed({
               isFollowingAuthor={Boolean(post.author?.id && followingIds?.has(post.author.id))}
               onToggleFollow={onToggleFollow}
               onToggleJoinDiscussion={onToggleJoinDiscussion}
+              onEditPost={onEditPost}
               onPollVote={onPollVote}
               onOpenReport={onOpenReport}
               onDismissFlag={onDismissFlag}

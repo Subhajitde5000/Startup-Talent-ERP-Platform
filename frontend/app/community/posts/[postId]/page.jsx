@@ -18,8 +18,10 @@ import {
   Trash2,
   CornerDownRight,
   Users,
+  Pencil,
 } from 'lucide-react';
 import CommunityHeader from '../../components/community-header';
+import ComposeModal from '../../components/compose-modal';
 import PollWidget from '../../components/poll-widget';
 import { api, fileFieldErrors } from '@/lib/api/client';
 import { useAuth } from '@/lib/auth-context';
@@ -35,6 +37,10 @@ export default function SinglePostThreadPage() {
 
   const [post, setPost] = useState(null);
   const [postError, setPostError] = useState(null); // {status, message}
+  const [editingPostOpen, setEditingPostOpen] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editCommentBody, setEditCommentBody] = useState('');
+  const [editCommentBusy, setEditCommentBusy] = useState(false);
   const [replyingTo, setReplyingTo] = useState(null);
   const [participants, setParticipants] = useState([]);
   const [showParticipants, setShowParticipants] = useState(false);
@@ -296,6 +302,65 @@ export default function SinglePostThreadPage() {
       router.push('/community');
     } catch (err) {
       showToast(err?.message || 'Could not delete the post.');
+    }
+  };
+
+  const handleSaveEditedPost = async (formData) => {
+    if (!post) return;
+    const updated = await api.community.updatePost(post.id, {
+      title: formData.title,
+      content: formData.content,
+      tags: formData.tags || [],
+    });
+    const mapped = mapPost(updated);
+    setPost((prev) => (prev ? { ...prev, ...mapped } : mapped));
+    setEditingPostOpen(false);
+    showToast('Post updated');
+  };
+
+  const handleSaveCommentEdit = async (commentId) => {
+    if (!editCommentBody.trim() || editCommentBusy) return;
+    setEditCommentBusy(true);
+    try {
+      const updated = await api.community.updateComment(commentId, {
+        body: editCommentBody.trim(),
+      });
+      const mapped = mapComment(updated);
+      setComments((prev) => prev.map((c) => (c.id === commentId ? mapped : c)));
+      setEditingCommentId(null);
+      setEditCommentBody('');
+      showToast('Comment updated');
+    } catch (err) {
+      showToast(err?.message || 'Could not update the comment.');
+    } finally {
+      setEditCommentBusy(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Delete this comment? This cannot be undone.')
+    ) {
+      return;
+    }
+    try {
+      await api.community.deleteComment(commentId);
+      setComments((prev) => prev.filter((c) => c.id !== commentId));
+      setPost((p) =>
+        p
+          ? {
+              ...p,
+              commentsCount: Math.max(0, (p.commentsCount ?? 1) - 1),
+              acceptedAnswerId: p.acceptedAnswerId === commentId ? null : p.acceptedAnswerId,
+              hasAcceptedAnswer:
+                p.acceptedAnswerId === commentId ? false : p.hasAcceptedAnswer,
+            }
+          : p
+      );
+      showToast('Comment deleted');
+    } catch (err) {
+      showToast(err?.message || 'Could not delete the comment.');
     }
   };
 
@@ -562,6 +627,17 @@ export default function SinglePostThreadPage() {
                   </>
                 )}
 
+                {isAuthor && post.canEdit && (
+                  <button
+                    type="button"
+                    onClick={() => setEditingPostOpen(true)}
+                    className="flex items-center gap-1 rounded-lg border border-[#E5E1D8] px-2.5 py-1.5 text-[11px] font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
+                  >
+                    <Pencil size={12} />
+                    Edit
+                  </button>
+                )}
+
                 {isAuthor && (
                   <button
                     type="button"
@@ -747,9 +823,40 @@ export default function SinglePostThreadPage() {
                           </div>
                         )}
 
-                        <div className="text-xs text-[#1E293B] leading-relaxed whitespace-pre-line">
-                          {ans.content}
-                        </div>
+                        {editingCommentId === ans.id ? (
+                          <div className="space-y-2">
+                            <textarea
+                              rows={3}
+                              value={editCommentBody}
+                              onChange={(e) => setEditCommentBody(e.target.value)}
+                              className="w-full rounded-lg border border-[#E5E1D8] p-2.5 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
+                            />
+                            <div className="flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCommentId(null);
+                                  setEditCommentBody('');
+                                }}
+                                className="rounded-md border border-[#E5E1D8] px-2.5 py-1 text-[11px] font-semibold text-[#5A6E85]"
+                              >
+                                Cancel
+                              </button>
+                              <button
+                                type="button"
+                                disabled={!editCommentBody.trim() || editCommentBusy}
+                                onClick={() => handleSaveCommentEdit(ans.id)}
+                                className="rounded-md bg-[#0F1B2D] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
+                              >
+                                {editCommentBusy ? 'Saving…' : 'Save'}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-xs text-[#1E293B] leading-relaxed whitespace-pre-line">
+                            {ans.content}
+                          </div>
+                        )}
 
                         <div className="pt-2 border-t border-[#E5E1D8] flex items-center justify-between text-xs text-[#64748B]">
                           <button
@@ -764,17 +871,40 @@ export default function SinglePostThreadPage() {
                             <ThumbsUp size={12} />
                             <span>Helpful ({ans.helpfulVotes ?? 0})</span>
                           </button>
-                          {!post.isLocked && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setReplyingTo({ id: ans.id, name: ans.author?.name || 'Member' })
-                              }
-                              className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D]"
-                            >
-                              <CornerDownRight size={11} /> Reply
-                            </button>
-                          )}
+                          <div className="flex items-center gap-3">
+                            {ans.canEdit && !post.isLocked && editingCommentId !== ans.id && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setEditingCommentId(ans.id);
+                                  setEditCommentBody(ans.content || '');
+                                }}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D]"
+                              >
+                                <Pencil size={11} /> Edit
+                              </button>
+                            )}
+                            {ans.author?.id && ans.author.id === viewer?.id && (
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteComment(ans.id)}
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7B8CA3] hover:text-red-600"
+                              >
+                                <Trash2 size={11} /> Delete
+                              </button>
+                            )}
+                            {!post.isLocked && (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setReplyingTo({ id: ans.id, name: ans.author?.name || 'Member' })
+                                }
+                                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D]"
+                              >
+                                <CornerDownRight size={11} /> Reply
+                              </button>
+                            )}
+                          </div>
                         </div>
                       </div>
                       {(ans.replies || []).map((child) => renderNode(child, depth + 1))}
@@ -873,6 +1003,26 @@ export default function SinglePostThreadPage() {
           </div>
         </div>
       </div>
+
+      {editingPostOpen && viewer && post && (
+        <ComposeModal
+          activePersona={viewer}
+          spaces={[]}
+          initialDraft={{
+            id: post.id,
+            spaceId: post.spaceId,
+            spaceName: post.spaceName,
+            type: post.type,
+            title: post.title,
+            content: post.content,
+            tags: post.tags || [],
+            isAnonymous: post.isAnonymous,
+            isPublished: true,
+          }}
+          onClose={() => setEditingPostOpen(false)}
+          onSubmit={handleSaveEditedPost}
+        />
+      )}
     </>
   );
 }

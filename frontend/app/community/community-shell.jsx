@@ -186,6 +186,7 @@ export default function CommunityShell({
   // Modals & Drawers
   const [composeOpen, setComposeOpen] = useState(false);
   const [composeInitialType, setComposeInitialType] = useState('Question');
+  const [editingPost, setEditingPost] = useState(null);
   const [selectedThread, setSelectedThread] = useState(null);
   const [reportPost, setReportPost] = useState(null);
 
@@ -354,6 +355,24 @@ export default function CommunityShell({
     }
     showToast(`Post published to #${created.space_name}`);
     router.push(`/community/posts/${created.id}`);
+  };
+
+  const handleSaveEditedPost = async (formData) => {
+    if (!editingPost) return;
+    const updated = await api.community.updatePost(editingPost.id, {
+      title: formData.title,
+      content: formData.content,
+      tags: formData.tags || [],
+    });
+    const mapped = mapPost(updated);
+    const apply = (p) => (p.id === mapped.id ? { ...p, ...mapped } : p);
+    setPosts((prev) => prev.map(apply));
+    setPinnedPosts((prev) => prev.map(apply));
+    if (selectedThread && selectedThread.id === mapped.id) {
+      setSelectedThread((prev) => (prev ? { ...prev, ...mapped } : prev));
+    }
+    setEditingPost(null);
+    showToast('Post updated');
   };
 
   // Toggle Space Join Handler — real API call (10a).
@@ -625,6 +644,7 @@ export default function CommunityShell({
               followingIds={followingIds}
               onToggleFollow={handleToggleFollow}
               onToggleJoinDiscussion={handleToggleJoinDiscussion}
+              onEditPost={setEditingPost}
               onPollVote={handlePollVote}
               onOpenReport={setReportPost}
               onDismissFlag={handleDismissFlag}
@@ -665,6 +685,27 @@ export default function CommunityShell({
         />
       )}
 
+      {/* Edit Published Post Modal */}
+      {editingPost && (
+        <ComposeModal
+          activePersona={activePersona}
+          spaces={spaces}
+          initialDraft={{
+            id: editingPost.id,
+            spaceId: editingPost.spaceId,
+            spaceName: editingPost.spaceName,
+            type: editingPost.type,
+            title: editingPost.title,
+            content: editingPost.content,
+            tags: editingPost.tags || [],
+            isAnonymous: editingPost.isAnonymous,
+            isPublished: true,
+          }}
+          onClose={() => setEditingPost(null)}
+          onSubmit={handleSaveEditedPost}
+        />
+      )}
+
       {/* Thread Drawer */}
       {selectedThread && (
         <ThreadDrawer
@@ -673,6 +714,7 @@ export default function CommunityShell({
           onClose={() => setSelectedThread(null)}
           onUpvotePost={handleUpvote}
           onToggleJoinDiscussion={handleToggleJoinDiscussion}
+          onEditPost={setEditingPost}
           onOpenReport={setReportPost}
           onShowToast={showToast}
         />

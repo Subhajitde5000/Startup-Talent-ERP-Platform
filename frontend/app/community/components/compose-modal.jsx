@@ -33,6 +33,7 @@ export default function ComposeModal({
   onSubmit,
 }) {
   const isEditingDraft = Boolean(initialDraft?.id);
+  const isPublishedEdit = Boolean(initialDraft?.id && initialDraft?.isPublished);
   const [selectedSpaceId, setSelectedSpaceId] = useState(
     initialDraft?.spaceId || spaces[0]?.id || ''
   );
@@ -429,20 +430,28 @@ export default function ComposeModal({
             >
               Cancel
             </button>
-            <button
-              type="button"
-              disabled={!effectiveSpaceId || !title.trim() || !content.trim() || submitting}
-              onClick={() => submitPost(true)}
-              className="rounded-lg border border-[#0F1B2D] px-4 py-2 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4] disabled:opacity-40 transition"
-            >
-              {submitting && submittingDraft ? 'Saving…' : 'Save Draft'}
-            </button>
+            {!isPublishedEdit && (
+              <button
+                type="button"
+                disabled={!effectiveSpaceId || !title.trim() || !content.trim() || submitting}
+                onClick={() => submitPost(true)}
+                className="rounded-lg border border-[#0F1B2D] px-4 py-2 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4] disabled:opacity-40 transition"
+              >
+                {submitting && submittingDraft ? 'Saving…' : 'Save Draft'}
+              </button>
+            )}
             <button
               type="submit"
               disabled={!effectiveSpaceId || hasCriticalIssue || !title.trim() || !content.trim() || submitting}
               className="rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-40 transition shadow-sm"
             >
-              {submitting && !submittingDraft ? 'Publishing…' : 'Publish Post'}
+              {isPublishedEdit
+                ? submitting
+                  ? 'Saving…'
+                  : 'Save Changes'
+                : submitting && !submittingDraft
+                  ? 'Publishing…'
+                  : 'Publish Post'}
             </button>
           </div>
         </form>

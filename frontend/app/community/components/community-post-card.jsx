@@ -17,6 +17,7 @@ import {
   UserPlus,
   UserCheck,
   Users,
+  Pencil,
 } from 'lucide-react';
 import PollWidget from './poll-widget';
 
@@ -29,6 +30,7 @@ export default function CommunityPostCard({
   isFollowingAuthor = false,
   onToggleFollow,
   onToggleJoinDiscussion,
+  onEditPost,
   onPollVote,
   onOpenReport,
   onDismissFlag,
@@ -281,8 +283,18 @@ export default function CommunityPostCard({
           )}
         </div>
 
-        {/* Right Action Icons: Bookmark, Share, Flag */}
+        {/* Right Action Icons: Edit, Bookmark, Share, Flag */}
         <div className="flex items-center gap-1">
+          {isPostAuthor && post.canEdit && onEditPost && (
+            <button
+              type="button"
+              onClick={() => onEditPost(post)}
+              title="Edit post"
+              className="rounded p-1.5 text-[#7B8CA3] hover:text-[#0F1B2D] transition"
+            >
+              <Pencil size={14} />
+            </button>
+          )}
           <button
             onClick={() => onToggleBookmark(post.id)}
             title="Bookmark"

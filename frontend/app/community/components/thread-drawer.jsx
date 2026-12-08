@@ -13,6 +13,8 @@ import {
   Lock,
   CornerDownRight,
   Users,
+  Pencil,
+  Trash2,
 } from 'lucide-react';
 import { api } from '@/lib/api/client';
 import { buildCommentTree, isApiId, mapComment } from '../community-api';
@@ -23,6 +25,7 @@ export default function ThreadDrawer({
   onClose,
   onUpvotePost,
   onToggleJoinDiscussion,
+  onEditPost,
   onOpenReport,
   onShowToast,
 }) {
@@ -30,6 +33,9 @@ export default function ThreadDrawer({
   const [replyingTo, setReplyingTo] = useState(null);
   const [replyError, setReplyError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [editingCommentId, setEditingCommentId] = useState(null);
+  const [editCommentBody, setEditCommentBody] = useState('');
+  const [editCommentBusy, setEditCommentBusy] = useState(false);
 
   // Real posts (UUID ids) load their comments from the API; demo feed
   // records keep the inline comments until Step 10e wires the feed.
@@ -122,6 +128,42 @@ export default function ThreadDrawer({
     }
   };
 
+  const handleSaveCommentEdit = async (commentId) => {
+    if (!editCommentBody.trim() || editCommentBusy) return;
+    setEditCommentBusy(true);
+    try {
+      const updated = await api.community.updateComment(commentId, {
+        body: editCommentBody.trim(),
+      });
+      const mapped = mapComment(updated);
+      setApiComments((prev) => prev.map((c) => (c.id === commentId ? mapped : c)));
+      setEditingCommentId(null);
+      setEditCommentBody('');
+      onShowToast?.('Comment updated');
+    } catch (err) {
+      onShowToast?.(err?.message || 'Could not update the comment.');
+    } finally {
+      setEditCommentBusy(false);
+    }
+  };
+
+  const handleDeleteComment = async (commentId) => {
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm('Delete this comment? This cannot be undone.')
+    ) {
+      return;
+    }
+    try {
+      await api.community.deleteComment(commentId);
+      setApiComments((prev) => prev.filter((c) => c.id !== commentId));
+      if (apiAcceptedId === commentId) setApiAcceptedId(null);
+      onShowToast?.('Comment deleted');
+    } catch (err) {
+      onShowToast?.(err?.message || 'Could not delete the comment.');
+    }
+  };
+
   const comments = apiMode ? apiComments : post.comments || post.answers || [];
   const commentTree = buildCommentTree(comments);
   const acceptedId = apiMode ? apiAcceptedId : post.acceptedAnswerId;
@@ -192,19 +234,73 @@ export default function ThreadDrawer({
             )}
           </div>
 
-          <p className="mt-3 text-xs leading-relaxed text-[#334155] whitespace-pre-line">
-            {comm.content || comm.body}
-          </p>
+          {editingCommentId === comm.id ? (
+            <div className="mt-3 space-y-2">
+              <textarea
+                rows={3}
+                value={editCommentBody}
+                onChange={(e) => setEditCommentBody(e.target.value)}
+                className="w-full rounded-lg border border-[#E5E1D8] p-2.5 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
+              />
+              <div className="flex items-center justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCommentId(null);
+                    setEditCommentBody('');
+                  }}
+                  className="rounded-md border border-[#E5E1D8] px-2.5 py-1 text-[11px] font-semibold text-[#5A6E85]"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={!editCommentBody.trim() || editCommentBusy}
+                  onClick={() => handleSaveCommentEdit(comm.id)}
+                  className="rounded-md bg-[#0F1B2D] px-3 py-1 text-[11px] font-semibold text-white disabled:opacity-40"
+                >
+                  {editCommentBusy ? 'Saving…' : 'Save'}
+                </button>
+              </div>
+            </div>
+          ) : (
+            <p className="mt-3 text-xs leading-relaxed text-[#334155] whitespace-pre-line">
+              {comm.content || comm.body}
+            </p>
+          )}
 
-          {!locked && apiMode && (
-            <div className="mt-2.5 flex items-center justify-end">
-              <button
-                type="button"
-                onClick={() => setReplyingTo({ id: comm.id, name: comm.author?.name || 'Member' })}
-                className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D]"
-              >
-                <CornerDownRight size={11} /> Reply
-              </button>
+          {apiMode && editingCommentId !== comm.id && (
+            <div className="mt-2.5 flex items-center justify-end gap-3">
+              {comm.canEdit && !locked && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingCommentId(comm.id);
+                    setEditCommentBody(comm.content || comm.body || '');
+                  }}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D]"
+                >
+                  <Pencil size={11} /> Edit
+                </button>
+              )}
+              {comm.author?.id && comm.author.id === activePersona.id && (
+                <button
+                  type="button"
+                  onClick={() => handleDeleteComment(comm.id)}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7B8CA3] hover:text-red-600"
+                >
+                  <Trash2 size={11} /> Delete
+                </button>
+              )}
+              {!locked && (
+                <button
+                  type="button"
+                  onClick={() => setReplyingTo({ id: comm.id, name: comm.author?.name || 'Member' })}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#5A6E85] hover:text-[#0F1B2D]"
+                >
+                  <CornerDownRight size={11} /> Reply
+                </button>
+              )}
             </div>
           )}
         </div>
@@ -312,13 +408,24 @@ export default function ThreadDrawer({
                 </button>
               )}
             </div>
-            {/* Report to Trust & Safety (10g). */}
-            <button
-              onClick={() => onOpenReport(post)}
-              className="text-[#7B8CA3] hover:text-red-600 flex items-center gap-1"
-            >
-              <Flag size={13} /> Report
-            </button>
+            {/* Edit / Report */}
+            <div className="flex items-center gap-3">
+              {apiMode && isAuthor && post.canEdit && onEditPost && (
+                <button
+                  type="button"
+                  onClick={() => onEditPost(post)}
+                  className="flex items-center gap-1 font-semibold text-[#0F1B2D] hover:text-[#B8955A]"
+                >
+                  <Pencil size={13} /> Edit
+                </button>
+              )}
+              <button
+                onClick={() => onOpenReport(post)}
+                className="text-[#7B8CA3] hover:text-red-600 flex items-center gap-1"
+              >
+                <Flag size={13} /> Report
+              </button>
+            </div>
           </div>
 
           {/* Verified Accepted Solution Card (demo records carry a preview) */}
