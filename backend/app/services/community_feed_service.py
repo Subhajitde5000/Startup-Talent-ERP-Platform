@@ -27,7 +27,7 @@ from collections import Counter
 from datetime import UTC, datetime, timedelta
 from typing import cast
 
-from sqlalchemy import ColumnElement, String, func, select
+from sqlalchemy import ColumnElement, String, func, or_, select
 from sqlalchemy import cast as sa_cast
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -130,6 +130,15 @@ def _tag_filter(tag: str) -> ColumnElement[bool]:
     cannot be confused by escapes."""
     needle = f'%"{tag.casefold()}"%'
     return func.lower(sa_cast(CommunityPost.tags, String)).like(needle)
+
+
+def _search_filter(query_text: str) -> ColumnElement[bool]:
+    term = f"%{query_text.strip().casefold()}%"
+    return or_(
+        func.lower(CommunityPost.title).like(term),
+        func.lower(CommunityPost.content).like(term),
+        func.lower(sa_cast(CommunityPost.tags, String)).like(term),
+    )
 
 
 # ----------------------------------------------------------------- viewer batch
@@ -236,6 +245,7 @@ async def get_feed(
     tab: FeedTab,
     space_slug: str | None,
     tag: str | None,
+    q: str | None = None,
     limit: int,
     cursor: str | None,
 ) -> FeedPage:
@@ -271,6 +281,8 @@ async def get_feed(
     ]
     if tag is not None:
         conditions.append(_tag_filter(tag))
+    if q is not None and q.strip():
+        conditions.append(_search_filter(q))
     if tab == "unanswered":
         conditions.append(CommunityPost.post_type == PostType.question.value)
         conditions.append(CommunityPost.comment_count == 0)

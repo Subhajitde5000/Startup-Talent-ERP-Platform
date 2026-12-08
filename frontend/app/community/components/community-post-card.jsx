@@ -14,10 +14,9 @@ import {
   AlertTriangle,
   Check,
   Trash2,
-  UserPlus,
-  UserCheck,
   Users,
   Pencil,
+  ArrowUpRight,
 } from 'lucide-react';
 import PollWidget from './poll-widget';
 
@@ -27,9 +26,8 @@ export default function CommunityPostCard({
   onOpenThread,
   onUpvote,
   onToggleBookmark,
-  isFollowingAuthor = false,
-  onToggleFollow,
   onToggleJoinDiscussion,
+  onSelectTag,
   onEditPost,
   onPollVote,
   onOpenReport,
@@ -144,28 +142,25 @@ export default function CommunityPostCard({
           </div>
         </div>
 
-        {/* Follow CTA + Post Type Pill */}
+        {/* Post Type Pill & ERP Deep-Link */}
         <div className="flex items-center gap-2 shrink-0">
-          {authorProfileHref && !isPostAuthor && onToggleFollow && (
-            <button
-              type="button"
-              onClick={() => onToggleFollow(post.author.id, post.author.name)}
-              className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-semibold transition ${
-                isFollowingAuthor
-                  ? 'border border-[#E5E1D8] bg-[#FAF8F4] text-[#5A6E85] hover:border-red-300 hover:text-red-600'
-                  : 'bg-[#0F1B2D] text-white hover:bg-[#1C2B42]'
-              }`}
+          {post.type === 'Looking for' && (
+            <Link
+              href={activePersona.roleKey === 'jobseeker' ? '/jobseeker/jobs' : '/startup/hiring'}
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5E1D8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] transition"
             >
-              {isFollowingAuthor ? (
-                <>
-                  <UserCheck size={11} /> Following
-                </>
-              ) : (
-                <>
-                  <UserPlus size={11} /> Follow
-                </>
-              )}
-            </button>
+              <span>{activePersona.roleKey === 'jobseeker' ? 'Browse Jobs' : 'Hiring Hub'}</span>
+              <ArrowUpRight size={10} />
+            </Link>
+          )}
+          {post.author?.roleKey === 'mentor' && activePersona.roleKey === 'startup' && (
+            <Link
+              href="/startup/mentors"
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5E1D8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] transition"
+            >
+              <span>Find Mentors</span>
+              <ArrowUpRight size={10} />
+            </Link>
           )}
           <span className="rounded-full bg-[#FAF8F4] px-2 py-0.5 text-[10px] font-semibold text-[#0F1B2D] border border-[#E5E1D8]">
             {post.type}
@@ -226,12 +221,14 @@ export default function CommunityPostCard({
       {post.tags && post.tags.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1">
           {post.tags.map((tag) => (
-            <span
+            <button
               key={tag}
-              className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[10px] font-medium text-[#5A6E85] border border-[#E5E1D8]"
+              type="button"
+              onClick={() => onSelectTag?.(tag)}
+              className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[10px] font-medium text-[#5A6E85] border border-[#E5E1D8] hover:border-[#0F1B2D] hover:text-[#0F1B2D] transition"
             >
               #{tag}
-            </span>
+            </button>
           ))}
         </div>
       )}

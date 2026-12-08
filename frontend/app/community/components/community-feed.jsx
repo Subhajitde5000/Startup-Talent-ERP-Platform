@@ -9,6 +9,8 @@ import {
   Vote,
   MessageSquare,
   AlertTriangle,
+  Search,
+  X,
 } from 'lucide-react';
 import CommunityPostCard from './community-post-card';
 
@@ -18,6 +20,10 @@ export default function CommunityFeed({
   activePersona,
   selectedSpaceSlug,
   onClearSpaceFilter,
+  selectedTag = null,
+  onSelectTag,
+  searchQuery = '',
+  onSearchChange,
   activeTab,
   onTabChange,
   postTypeFilter,
@@ -26,8 +32,6 @@ export default function CommunityFeed({
   onOpenThread,
   onUpvote,
   onToggleBookmark,
-  followingIds,
-  onToggleFollow,
   onToggleJoinDiscussion,
   onEditPost,
   onPollVote,
@@ -102,12 +106,38 @@ export default function CommunityFeed({
         </div>
       </div>
 
+      {/* Server-side Search Bar */}
+      {onSearchChange && (
+        <div className="relative">
+          <Search
+            size={14}
+            className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#7B8CA3]"
+          />
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => onSearchChange(e.target.value)}
+            placeholder="Search all posts, topics, and #tags..."
+            className="w-full rounded-xl border border-[#E5E1D8] bg-white py-2 pl-9 pr-8 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none shadow-2xs transition"
+          />
+          {searchQuery && (
+            <button
+              type="button"
+              onClick={() => onSearchChange('')}
+              aria-label="Clear search"
+              className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#7B8CA3] hover:text-[#0F1B2D]"
+            >
+              <X size={14} />
+            </button>
+          )}
+        </div>
+      )}
+
       {/* Filter Tabs & Post Type Selector */}
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E1D8] pb-1 text-xs">
         <div className="flex flex-wrap items-center gap-1 sm:gap-2">
           {[
             { id: 'for-you', label: 'For You' },
-            { id: 'following', label: 'Following Spaces' },
             { id: 'joined', label: 'Joined Discussions' },
             { id: 'unanswered', label: 'Unanswered Q&A' },
             { id: 'top', label: 'Top This Week' },
@@ -162,21 +192,42 @@ export default function CommunityFeed({
         </div>
       </div>
 
-      {/* Active Space Indicator Banner */}
-      {selectedSpaceSlug !== 'all' && (
-        <div className="flex items-center justify-between rounded-lg bg-white border border-[#E5E1D8] p-3 text-xs">
-          <div className="flex items-center gap-2">
-            <span className="font-bold text-[#0F1B2D]">
-              #{spaces.find((s) => s.slug === selectedSpaceSlug)?.name || selectedSpaceSlug}
-            </span>
+      {/* Active Space / Tag Indicator Banner */}
+      {(selectedSpaceSlug !== 'all' || selectedTag) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white border border-[#E5E1D8] p-3 text-xs">
+          <div className="flex flex-wrap items-center gap-2">
+            {selectedSpaceSlug !== 'all' && (
+              <span className="font-bold text-[#0F1B2D]">
+                #{spaces.find((s) => s.slug === selectedSpaceSlug)?.name || selectedSpaceSlug}
+              </span>
+            )}
+            {selectedTag && (
+              <span className="rounded bg-[#FAF8F4] border border-[#E5E1D8] px-2 py-0.5 font-semibold text-[#0F1B2D]">
+                Tag: #{selectedTag}
+              </span>
+            )}
             <span className="text-[#5A6E85]">• {posts.length} posts</span>
           </div>
-          <button
-            onClick={onClearSpaceFilter}
-            className="text-xs font-semibold text-[#B8955A] hover:underline"
-          >
-            Clear filter
-          </button>
+          <div className="flex items-center gap-3">
+            {selectedTag && onSelectTag && (
+              <button
+                type="button"
+                onClick={() => onSelectTag(null)}
+                className="text-xs font-semibold text-[#B8955A] hover:underline"
+              >
+                Clear tag
+              </button>
+            )}
+            {selectedSpaceSlug !== 'all' && (
+              <button
+                type="button"
+                onClick={onClearSpaceFilter}
+                className="text-xs font-semibold text-[#B8955A] hover:underline"
+              >
+                Clear space
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -227,9 +278,8 @@ export default function CommunityFeed({
               onOpenThread={onOpenThread}
               onUpvote={onUpvote}
               onToggleBookmark={onToggleBookmark}
-              isFollowingAuthor={Boolean(post.author?.id && followingIds?.has(post.author.id))}
-              onToggleFollow={onToggleFollow}
               onToggleJoinDiscussion={onToggleJoinDiscussion}
+              onSelectTag={onSelectTag}
               onEditPost={onEditPost}
               onPollVote={onPollVote}
               onOpenReport={onOpenReport}

@@ -30,7 +30,8 @@ export default function CommunitySidebar({
   onSelectSpace,
   postsCount,
   onShowToast,
-  currentRole = 'startup',
+  roleHelpQuestions = null,
+  onOpenThread,
 }) {
   // Check access to a space. With the real API, lounges the viewer cannot
   // enter are not returned at all; this guard also covers multi-role users.
@@ -87,54 +88,6 @@ export default function CommunitySidebar({
             <p className="text-[10px] text-[#5A6E85]">Accepted Solutions</p>
           </div>
         </div>
-      </div>
-
-      {/* Global Community Hub Card */}
-      <div className="rounded-xl border border-[#E5E1D8] bg-white p-3 shadow-sm">
-        <Link
-          href="/community"
-          className={`flex items-center justify-between rounded-lg p-2.5 text-xs font-medium transition ${
-            currentRole === 'global'
-              ? 'bg-[#0F1B2D] text-white shadow-xs'
-              : 'border border-[#E5E1D8] bg-[#FAF8F4] text-[#0F1B2D] hover:bg-white hover:border-[#0F1B2D]'
-          }`}
-        >
-          <div className="flex items-center gap-2.5">
-            <div
-              className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                currentRole === 'global'
-                  ? 'bg-[#1C2B42] text-[#B8955A]'
-                  : 'bg-[#0F1B2D] text-[#B8955A]'
-              }`}
-            >
-              <Globe size={16} />
-            </div>
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-bold text-xs">Global Hub</span>
-                {currentRole === 'global' ? (
-                  <span className="rounded bg-[#B8955A]/20 px-1.5 py-0.2 text-[9px] font-bold text-[#B8955A]">
-                    Active
-                  </span>
-                ) : (
-                  <span className="rounded bg-emerald-50 px-1.5 py-0.2 text-[9px] font-bold text-emerald-800">
-                    Open
-                  </span>
-                )}
-              </div>
-              <p
-                className={`text-[10px] ${
-                  currentRole === 'global' ? 'text-[#94A3B8]' : 'text-[#5A6E85]'
-                }`}
-              >
-                All-role discussions & AMAs
-              </p>
-            </div>
-          </div>
-          {currentRole !== 'global' && (
-            <ArrowUpRight size={14} className="text-[#7B8CA3]" />
-          )}
-        </Link>
       </div>
 
       {/* Topic Spaces Navigation */}
@@ -289,6 +242,28 @@ export default function CommunitySidebar({
           <ShieldCheck size={13} />
         </div>
       </div>
+
+      {Array.isArray(roleHelpQuestions) && roleHelpQuestions.length > 0 && onOpenThread && (
+        <div className="rounded-xl border border-[#E5E1D8] bg-white p-4 shadow-sm">
+          <h3 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-[#0F1B2D] flex items-center gap-1.5">
+            <HelpCircle size={14} className="text-[#B8955A]" />
+            Questions to Help With
+          </h3>
+          <div className="space-y-2">
+            {roleHelpQuestions.map((q) => (
+              <button
+                key={q.id}
+                type="button"
+                onClick={() => onOpenThread(q)}
+                className="w-full text-left rounded-lg border border-[#F2EFE9] p-2 text-xs hover:border-[#B8955A] hover:bg-[#FAF8F4] transition"
+              >
+                <p className="font-medium text-[#0F1B2D] line-clamp-2 leading-snug">{q.title}</p>
+                <p className="mt-1 text-[10px] text-[#7B8CA3]">#{q.spaceName}</p>
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
     </aside>
   );
 }

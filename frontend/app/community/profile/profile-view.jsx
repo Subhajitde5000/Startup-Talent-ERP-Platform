@@ -432,8 +432,6 @@ export default function ProfileView({ userId }) {
 
   const tabs = [
     ['Posts', profile.post_count],
-    ['Followers', profile.follower_count],
-    ['Following', profile.following_count],
     ...(isMe
       ? [
           ['Drafts', drafts.items.length],

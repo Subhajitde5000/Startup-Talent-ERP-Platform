@@ -460,6 +460,22 @@ export type CommunityParticipantPage = {
   next_cursor: string | null;
   has_more: boolean;
 };
+export type CommunityNotificationRead = {
+  id: string;
+  post_id: string;
+  comment_id?: string | null;
+  kind: string;
+  title: string;
+  body: string;
+  unread: boolean;
+  created_at: string;
+};
+export type CommunityNotificationPage = {
+  items: CommunityNotificationRead[];
+  unread_count: number;
+  next_cursor: string | null;
+  has_more: boolean;
+};
 export type CommunityCommentCreate = components["schemas"]["CommentCreate"];
 export type CommunityCommentUpdate = components["schemas"]["CommentUpdate"];
 export type CommunityCommentRead = components["schemas"]["CommentRead"];
@@ -4909,11 +4925,34 @@ export const api = {
         tab?: CommunityFeedTab | "joined";
         space?: string;
         tag?: string;
+        q?: string;
         cursor?: string;
         limit?: number;
       },
       signal?: AbortSignal,
     ) => apiRequest<CommunityFeedPage>("/community/feed", { method: "GET", query, signal }),
+
+    listNotifications: (
+      query?: { limit?: number; cursor?: string },
+      signal?: AbortSignal,
+    ) =>
+      apiRequest<CommunityNotificationPage>("/community/notifications", {
+        method: "GET",
+        query,
+        signal,
+      }),
+
+    markNotificationRead: (notificationId: string) =>
+      apiRequest<CommunityNotificationRead>(`/community/notifications/${notificationId}/read`, {
+        method: "POST",
+        body: {},
+      }),
+
+    markAllNotificationsRead: () =>
+      apiRequest<{ updated: number }>("/community/notifications/read-all", {
+        method: "POST",
+        body: {},
+      }),
 
     /** Trending tags of the last 7 days. */
     getTrendingTags: (query?: { limit?: number }, signal?: AbortSignal) =>

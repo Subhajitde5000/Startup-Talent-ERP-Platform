@@ -4,6 +4,7 @@ Every read is scoped to the spaces the caller's roles may see; lounge
 posts never leak into another role's feed. Cursor pagination only.
 """
 
+import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
@@ -12,8 +13,15 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.dependencies import get_current_user
 from app.db.session import get_db
 from app.models.user import User
-from app.schemas.community import FeedPage, FeedTab, MyCommunityStatsOut, TrendingTagsOut
-from app.services import community_feed_service
+from app.schemas.community import (
+    CommunityNotificationPage,
+    CommunityNotificationRead,
+    FeedPage,
+    FeedTab,
+    MyCommunityStatsOut,
+    TrendingTagsOut,
+)
+from app.services import community_feed_service, community_notification_service
 
 router = APIRouter(prefix="/community", tags=["community"])
 
@@ -45,11 +53,12 @@ async def get_feed(
     tab: FeedTab = "for-you",
     space: Annotated[str | None, Query(min_length=3, max_length=80)] = None,
     tag: Annotated[str | None, Query(min_length=1, max_length=30)] = None,
+    q: Annotated[str | None, Query(min_length=1, max_length=120)] = None,
     cursor: Annotated[str | None, Query(max_length=200)] = None,
     limit: Annotated[int, Query(ge=1, le=50)] = 20,
 ) -> FeedPage:
     return await community_feed_service.get_feed(
-        db, user, tab=tab, space_slug=space, tag=tag, limit=limit, cursor=cursor
+        db, user, tab=tab, space_slug=space, tag=tag, q=q, limit=limit, cursor=cursor
     )
 
 
@@ -81,3 +90,45 @@ async def get_trending_tags(
 )
 async def get_my_stats(db: DB, user: Actor) -> MyCommunityStatsOut:
     return await community_feed_service.my_stats(db, user)
+
+
+@router.get(
+    "/notifications",
+    response_model=CommunityNotificationPage,
+    summary="List my community notifications",
+    responses={401: {"description": "Not signed in"}},
+)
+async def list_notifications(
+    db: DB,
+    user: Actor,
+    cursor: Annotated[str | None, Query(max_length=200)] = None,
+    limit: Annotated[int, Query(ge=1, le=50)] = 20,
+) -> CommunityNotificationPage:
+    return await community_notification_service.list_notifications(
+        db, user, limit=limit, cursor=cursor
+    )
+
+
+@router.post(
+    "/notifications/read-all",
+    summary="Mark all my community notifications read",
+    responses={401: {"description": "Not signed in"}},
+)
+async def mark_all_notifications_read(db: DB, user: Actor) -> dict[str, int]:
+    updated = await community_notification_service.mark_all_read(db, user)
+    return {"updated": updated}
+
+
+@router.post(
+    "/notifications/{notification_id}/read",
+    response_model=CommunityNotificationRead,
+    summary="Mark one community notification read",
+    responses={
+        401: {"description": "Not signed in"},
+        404: {"description": "Notification not found"},
+    },
+)
+async def mark_notification_read(
+    notification_id: uuid.UUID, db: DB, user: Actor
+) -> CommunityNotificationRead:
+    return await community_notification_service.mark_read(db, user, notification_id)

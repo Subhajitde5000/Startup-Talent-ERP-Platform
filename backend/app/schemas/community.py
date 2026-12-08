@@ -504,6 +504,24 @@ class ParticipantPage(BaseModel):
     has_more: bool
 
 
+class CommunityNotificationRead(BaseModel):
+    id: uuid.UUID
+    post_id: uuid.UUID
+    comment_id: uuid.UUID | None = None
+    kind: str
+    title: str
+    body: str
+    unread: bool
+    created_at: datetime
+
+
+class CommunityNotificationPage(BaseModel):
+    items: list[CommunityNotificationRead]
+    unread_count: int
+    next_cursor: str | None
+    has_more: bool
+
+
 # ------------------------------------------------------------- 10e feed
 
 FeedTab = Literal["for-you", "following", "joined", "unanswered", "top"]

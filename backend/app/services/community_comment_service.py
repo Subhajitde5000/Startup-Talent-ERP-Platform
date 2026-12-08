@@ -191,6 +191,7 @@ async def create_comment(
             422,
         )
 
+    parent_author_id: uuid.UUID | None = None
     if payload.parent_id is not None:
         parent = (
             await db.execute(
@@ -214,6 +215,7 @@ async def create_comment(
                 f"Comments can be nested at most {MAX_COMMENT_DEPTH} levels deep.",
                 422,
             )
+        parent_author_id = parent.author_id
 
     # Server-set expert label (never from the client).
     expert_label = None
@@ -243,6 +245,11 @@ async def create_comment(
     )
     db.add(comment)
     await posts.bump_comment_count(db, post.id, 1)
+    from app.services import community_notification_service as notifs  # noqa: PLC0415
+
+    await notifs.notify_on_comment(
+        db, comment, post, user, parent_author_id=parent_author_id
+    )
     await db.commit()
     await db.refresh(comment)
     return build_comment_read(comment, user, user)
@@ -402,6 +409,9 @@ async def accept_answer(
         await db.flush()
     comment.is_accepted = True
     post.accepted_comment_id = comment.id
+    from app.services import community_notification_service as notifs  # noqa: PLC0415
+
+    await notifs.notify_on_accepted_answer(db, comment, post, user)
     await db.commit()
     await db.refresh(post)
     author = await posts.author_of(db, post)

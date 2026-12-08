@@ -4,9 +4,9 @@ import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
+  Bell,
   CheckCircle2,
   Sliders,
-  Globe,
 } from 'lucide-react';
 import CommunityHeader from './components/community-header';
 import CommunitySidebar from './components/community-sidebar';
@@ -58,8 +58,20 @@ export default function CommunityShell({
     return viewer;
   }, [user, role, myStats]);
 
-  // Contribution counters for the sidebar persona card (10e) and followed author ids.
-  const [followingIds, setFollowingIds] = useState(() => new Set());
+  // Contribution counters for the sidebar persona card (10e) + community notifications.
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [notifOpen, setNotifOpen] = useState(false);
+
+  const loadNotifications = useCallback(async () => {
+    try {
+      const res = await api.community.listNotifications({ limit: 15 });
+      setNotifications(res.items || []);
+      setUnreadCount(res.unread_count ?? 0);
+    } catch {
+      // silent
+    }
+  }, []);
 
   useEffect(() => {
     if (!user) return;
@@ -70,18 +82,11 @@ export default function CommunityShell({
         if (!cancelled) setMyStats(out);
       })
       .catch(() => {}); // the card keeps its "—" placeholders
-    api.communityProfiles
-      .following(user.id, { limit: 50 })
-      .then((page) => {
-        if (!cancelled) {
-          setFollowingIds(new Set((page.items || []).map((row) => row.user.id)));
-        }
-      })
-      .catch(() => {});
+    loadNotifications();
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, loadNotifications]);
 
   // Spaces (10a) and the feed (10e) come from the real API.
   const [spaces, setSpaces] = useState([]);
@@ -116,9 +121,16 @@ export default function CommunityShell({
 
   // Filter States
   const [selectedSpaceSlug, setSelectedSpaceSlug] = useState('all');
-  const [activeTab, setActiveTab] = useState('for-you'); // 'for-you' | 'following' | 'unanswered' | 'top' | 'reported'
+  const [selectedTag, setSelectedTag] = useState(null);
+  const [activeTab, setActiveTab] = useState('for-you'); // 'for-you' | 'joined' | 'unanswered' | 'top' | 'reported'
   const [postTypeFilter, setPostTypeFilter] = useState('all');
   const [searchQuery, setSearchQuery] = useState('');
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedQuery(searchQuery.trim()), 350);
+    return () => clearTimeout(t);
+  }, [searchQuery]);
 
   const [toastMessage, setToastMessage] = useState('');
   const showToast = (msg) => {
@@ -144,6 +156,8 @@ export default function CommunityShell({
         const out = await api.community.getFeed({
           tab: activeTab,
           space: selectedSpaceSlug !== 'all' ? selectedSpaceSlug : undefined,
+          tag: selectedTag || undefined,
+          q: debouncedQuery || undefined,
           limit: 20,
         });
         setPosts(out.items.map(mapPost));
@@ -155,7 +169,7 @@ export default function CommunityShell({
     } finally {
       setPostsLoading(false);
     }
-  }, [activeTab, selectedSpaceSlug]);
+  }, [activeTab, selectedSpaceSlug, selectedTag, debouncedQuery]);
 
   useEffect(() => {
     if (user) loadFeed();
@@ -168,6 +182,8 @@ export default function CommunityShell({
       const out = await api.community.getFeed({
         tab: activeTab,
         space: selectedSpaceSlug !== 'all' ? selectedSpaceSlug : undefined,
+        tag: selectedTag || undefined,
+        q: debouncedQuery || undefined,
         cursor: nextCursor,
         limit: 20,
       });
@@ -181,7 +197,7 @@ export default function CommunityShell({
     } finally {
       setLoadingMore(false);
     }
-  }, [nextCursor, loadingMore, activeTab, selectedSpaceSlug]);
+  }, [nextCursor, loadingMore, activeTab, selectedSpaceSlug, selectedTag, debouncedQuery]);
 
   // Modals & Drawers
   const [composeOpen, setComposeOpen] = useState(false);
@@ -227,26 +243,25 @@ export default function CommunityShell({
     showToast('Vote recorded');
   };
 
-  const handleToggleFollow = async (authorId, authorName) => {
-    if (!authorId || authorId === user?.id) return;
-    const wasFollowing = followingIds.has(authorId);
-    try {
-      const updated = wasFollowing
-        ? await api.communityProfiles.unfollow(authorId)
-        : await api.communityProfiles.follow(authorId);
-      setFollowingIds((prev) => {
-        const next = new Set(prev);
-        if (updated.is_following) next.add(authorId);
-        else next.delete(authorId);
-        return next;
-      });
-      showToast(
-        updated.is_following
-          ? `You now follow ${authorName || updated.user.display_name}`
-          : `Unfollowed ${authorName || updated.user.display_name}`
+  const handleOpenNotification = async (n) => {
+    if (n.unread) {
+      api.community.markNotificationRead(n.id).catch(() => {});
+      setNotifications((prev) =>
+        prev.map((item) => (item.id === n.id ? { ...item, unread: false } : item))
       );
-    } catch (err) {
-      showToast(err?.message || 'Could not update the follow.');
+      setUnreadCount((c) => Math.max(0, c - 1));
+    }
+    setNotifOpen(false);
+    router.push(`/community/posts/${n.post_id}`);
+  };
+
+  const handleMarkAllNotificationsRead = async () => {
+    try {
+      await api.community.markAllNotificationsRead();
+      setNotifications((prev) => prev.map((item) => ({ ...item, unread: false })));
+      setUnreadCount(0);
+    } catch {
+      // silent
     }
   };
 
@@ -482,14 +497,6 @@ export default function CommunityShell({
       if (postTypeFilter !== 'all' && post.type !== postTypeFilter) {
         return false;
       }
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesTitle = (post.title || '').toLowerCase().includes(q);
-        const matchesContent = (post.content || post.body || '').toLowerCase().includes(q);
-        const matchesAuthor = (post.author?.name || '').toLowerCase().includes(q);
-        const matchesTags = (post.tags || []).some((t) => t.toLowerCase().includes(q));
-        if (!matchesTitle && !matchesContent && !matchesAuthor && !matchesTags) return false;
-      }
       return true;
     };
 
@@ -497,7 +504,7 @@ export default function CommunityShell({
     const pinned = selectedSpaceSlug !== 'all' ? pinnedPosts.filter(matches) : [];
     const pinnedIds = new Set(pinned.map((p) => p.id));
     return [...pinned, ...posts.filter((p) => !pinnedIds.has(p.id) && matches(p))];
-  }, [posts, pinnedPosts, reportedItems, selectedSpaceSlug, activeTab, postTypeFilter, searchQuery]);
+  }, [posts, pinnedPosts, reportedItems, selectedSpaceSlug, activeTab, postTypeFilter]);
 
   // Null until the queue has actually been loaded — the tab label must
   // never show a number we have not fetched.
@@ -556,37 +563,79 @@ export default function CommunityShell({
                 <h1 className="font-serif text-lg font-bold text-[#0F1B2D] sm:text-xl">
                   {roleConfig.banner.title}
                 </h1>
-                {role === 'global' ? (
-                  <span className="flex items-center gap-1 rounded-full bg-[#B8955A]/15 border border-[#B8955A]/30 px-2.5 py-0.5 text-[10px] font-bold text-[#8C6D37]">
-                    <Globe size={11} className="text-[#B8955A]" />
-                    Global Hub
-                  </span>
-                ) : activePersona.verified ? (
+                {activePersona.verified ? (
                   <span className="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-800">
                     {activePersona.role} Verified
                   </span>
-                ) : (
+                ) : activePersona.role ? (
                   <span className="rounded-full bg-[#FAF8F4] border border-[#E5E1D8] px-2.5 py-0.5 text-[10px] font-bold text-[#7B8CA3]">
                     {activePersona.role}
                   </span>
-                )}
+                ) : null}
               </div>
               <p className="text-xs text-[#5A6E85] sm:text-sm">
                 {roleConfig.banner.description}
               </p>
             </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              {role !== 'global' && (
-                <Link
-                  href="/community"
-                  className="flex items-center gap-1.5 rounded-lg border border-[#E5E1D8] bg-white px-3 py-1.5 text-xs font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] hover:bg-[#FAF8F4] transition shadow-xs"
-                  title="Switch to Global Community Hub"
+            <div className="relative flex items-center gap-2 shrink-0">
+              {/* Community Notifications Bell */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((o) => !o)}
+                  className="relative flex items-center justify-center rounded-lg border border-[#E5E1D8] bg-white p-2 text-[#0F1B2D] hover:bg-[#FAF8F4] transition"
+                  title="Community notifications"
                 >
-                  <Globe size={14} className="text-[#B8955A]" />
-                  <span>Global Hub</span>
-                </Link>
-              )}
+                  <Bell size={15} />
+                  {unreadCount > 0 && (
+                    <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#B8955A] px-1 text-[9px] font-bold text-white">
+                      {unreadCount > 9 ? '9+' : unreadCount}
+                    </span>
+                  )}
+                </button>
+                {notifOpen && (
+                  <div className="absolute right-0 z-40 mt-2 w-80 rounded-xl border border-[#E5E1D8] bg-white shadow-xl">
+                    <div className="flex items-center justify-between border-b border-[#F2EFE9] px-3.5 py-2.5">
+                      <span className="text-xs font-bold text-[#0F1B2D]">
+                        Community Notifications
+                      </span>
+                      {unreadCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={handleMarkAllNotificationsRead}
+                          className="text-[11px] font-semibold text-[#B8955A] hover:underline"
+                        >
+                          Mark all read
+                        </button>
+                      )}
+                    </div>
+                    <div className="max-h-72 overflow-y-auto divide-y divide-[#F2EFE9]">
+                      {notifications.length === 0 ? (
+                        <p className="px-4 py-6 text-center text-xs text-[#7B8CA3]">
+                          No community notifications yet.
+                        </p>
+                      ) : (
+                        notifications.map((n) => (
+                          <button
+                            key={n.id}
+                            type="button"
+                            onClick={() => handleOpenNotification(n)}
+                            className={`w-full px-3.5 py-2.5 text-left transition hover:bg-[#FAF8F4] ${
+                              n.unread ? 'bg-amber-50/40' : ''
+                            }`}
+                          >
+                            <p className="text-xs font-semibold text-[#0F1B2D]">{n.title}</p>
+                            <p className="mt-0.5 line-clamp-2 text-[11px] text-[#5A6E85]">
+                              {n.body}
+                            </p>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
 
               {role === 'admin' && (
                 <Link
@@ -607,7 +656,7 @@ export default function CommunityShell({
           </div>
         </div>
 
-        {/* 3-Column Grid */}
+        {/* Responsive Grid: 2-column inside ERP shells for a spacious feed, 3-column standalone */}
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           {/* LEFT COLUMN: Sidebar (3 cols) */}
           <div className="lg:col-span-3">
@@ -621,18 +670,23 @@ export default function CommunityShell({
               onSelectSpace={setSelectedSpaceSlug}
               postsCount={posts.length}
               onShowToast={showToast}
-              currentRole={role}
+              roleHelpQuestions={shellMode !== 'none' ? roleHelpQuestions : null}
+              onOpenThread={setSelectedThread}
             />
           </div>
 
-          {/* MIDDLE COLUMN: Feed (6 cols) */}
-          <div className="lg:col-span-6">
+          {/* MIDDLE COLUMN: Feed (9 cols inside ERP shells, 6 cols standalone) */}
+          <div className={shellMode !== 'none' ? 'lg:col-span-9' : 'lg:col-span-6'}>
             <CommunityFeed
               posts={filteredPosts}
               spaces={spaces}
               activePersona={activePersona}
               selectedSpaceSlug={selectedSpaceSlug}
               onClearSpaceFilter={() => setSelectedSpaceSlug('all')}
+              selectedTag={selectedTag}
+              onSelectTag={setSelectedTag}
+              searchQuery={searchQuery}
+              onSearchChange={setSearchQuery}
               activeTab={activeTab}
               onTabChange={setActiveTab}
               postTypeFilter={postTypeFilter}
@@ -641,8 +695,6 @@ export default function CommunityShell({
               onOpenThread={setSelectedThread}
               onUpvote={handleUpvote}
               onToggleBookmark={handleToggleBookmark}
-              followingIds={followingIds}
-              onToggleFollow={handleToggleFollow}
               onToggleJoinDiscussion={handleToggleJoinDiscussion}
               onEditPost={setEditingPost}
               onPollVote={handlePollVote}
@@ -660,16 +712,18 @@ export default function CommunityShell({
             />
           </div>
 
-          {/* RIGHT COLUMN: Right Rail (3 cols) */}
-          <div className="lg:col-span-3">
-            <CommunityRightRail
-              activePersona={activePersona}
-              roleHelpQuestions={roleHelpQuestions}
-              spaces={spaces}
-              onToggleJoinSpace={handleToggleJoinSpace}
-              onOpenThread={setSelectedThread}
-            />
-          </div>
+          {/* RIGHT COLUMN: only in standalone view */}
+          {shellMode === 'none' && (
+            <div className="lg:col-span-3">
+              <CommunityRightRail
+                activePersona={activePersona}
+                roleHelpQuestions={roleHelpQuestions}
+                spaces={spaces}
+                onToggleJoinSpace={handleToggleJoinSpace}
+                onOpenThread={setSelectedThread}
+              />
+            </div>
+          )}
         </div>
       </main>
       )}
