@@ -487,9 +487,13 @@ function DashboardView() {
                 <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                   {nextUpTask ? (
                     <>
-                      <Link href={nextUpTask.link} className="fm-btn fm-btn--light">
+                      <Link
+                        href={nextUpTask.link}
+                        className="fm-btn fm-btn--light"
+                        style={{ color: 'var(--fm-green-deep)' }}
+                      >
                         <span>Start review</span>
-                        <Icon name="next" size={16} />
+                        <Icon name="moderation" size={16} />
                       </Link>
                       <Button
                         variant="ghost"
