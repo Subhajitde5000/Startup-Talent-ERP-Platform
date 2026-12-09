@@ -123,6 +123,10 @@ function MentorProfileContent() {
           subtitle="How founders see your expertise, availability, and advisory track record."
           actions={
             <>
+              <Link href="/community/profile" className="fm-btn fm-btn--ghost">
+                <Icon name="community" size={16} />
+                <span>Community Profile</span>
+              </Link>
               <Button
                 variant="ghost"
                 onClick={() => {

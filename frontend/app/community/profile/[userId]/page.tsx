@@ -279,7 +279,12 @@ function MemberProfileContent() {
               Back to community
             </Link>
             {isMe && (
-              <Link href="/community/profile" className="fm-btn fm-btn--dark">
+              <Link
+                href="/community/profile"
+                className="fm-btn fm-btn--dark"
+                style={{ color: 'var(--fm-cream)' }}
+              >
+                <Icon name="edit" size={16} />
                 Manage my profile
               </Link>
             )}

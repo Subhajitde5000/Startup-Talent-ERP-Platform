@@ -400,9 +400,13 @@ function CommunityProfileContent() {
             </div>
           </div>
 
-          <Link href="/startup/community" className="fm-btn fm-btn--light">
+          <Link
+            href="/startup/community"
+            className="fm-btn fm-btn--light"
+            style={{ color: 'var(--fm-green-deep)' }}
+          >
+            <Icon name="message" size={16} />
             Start conversation
-            <Icon name="next" size={16} />
           </Link>
         </Card>
 

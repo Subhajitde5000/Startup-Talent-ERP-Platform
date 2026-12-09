@@ -203,6 +203,10 @@ function InvestorProfileContent() {
           subtitle="Your firm thesis, check size, target sectors, and verified portfolio."
           actions={
             <>
+              <Link href="/community/profile" className="fm-btn fm-btn--ghost">
+                <Icon name="community" size={16} />
+                <span>Community Profile</span>
+              </Link>
               {orgStatus === 'ready' && (
                 <>
                 <Button

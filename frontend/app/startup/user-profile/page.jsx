@@ -101,6 +101,10 @@ function StartupUserProfileInner() {
                   <Icon name="startupProfile" size={16} />
                   Startup profile
                 </Link>
+                <Link href="/community/profile" className="fm-btn fm-btn--ghost">
+                  <Icon name="community" size={16} />
+                  <span>Community Profile</span>
+                </Link>
                 <Button variant="ghost" onClick={handleShare}>
                   <Icon name="integrations" size={16} />
                   Share

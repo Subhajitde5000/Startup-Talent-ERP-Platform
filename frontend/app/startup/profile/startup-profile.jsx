@@ -498,6 +498,10 @@ function StartupProfileInner() {
             subtitle="Keep your story, details and sharing preferences up to date."
             actions={
               <>
+                <Link href="/community/profile" className="fm-btn fm-btn--ghost">
+                  <Icon name="community" size={16} />
+                  <span>Community Profile</span>
+                </Link>
                 <FilterChips
                   options={VIEW_CHIPS}
                   value={view}
