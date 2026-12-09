@@ -232,6 +232,7 @@ async def build_post_items(
                 poll=poll_reads.get(post.id),
             )
         )
+    await spaces.enrich_author_cards(db, [item.author for item in items])
     return items
 
 

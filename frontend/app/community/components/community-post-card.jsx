@@ -19,6 +19,7 @@ import {
   ArrowUpRight,
 } from 'lucide-react';
 import PollWidget from './poll-widget';
+import { authorDiscoveryLink } from '../community-api';
 
 export default function CommunityPostCard({
   post,
@@ -38,6 +39,7 @@ export default function CommunityPostCard({
   const isPostAuthor = Boolean(post.author?.id && post.author.id === activePersona.id);
   const isAdmin = activePersona.roleKey === 'admin';
   const authorProfileHref = post.author?.id ? `/community/profile/${post.author.id}` : null;
+  const discoveryLink = authorDiscoveryLink(post.author, activePersona.roleKey);
 
   return (
     <article
@@ -153,12 +155,12 @@ export default function CommunityPostCard({
               <ArrowUpRight size={10} />
             </Link>
           )}
-          {post.author?.roleKey === 'mentor' && activePersona.roleKey === 'startup' && (
+          {discoveryLink && (
             <Link
-              href="/startup/mentors"
+              href={discoveryLink.href}
               className="inline-flex items-center gap-1 rounded-full border border-[#E5E1D8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] transition"
             >
-              <span>Find Mentors</span>
+              <span>{discoveryLink.label}</span>
               <ArrowUpRight size={10} />
             </Link>
           )}

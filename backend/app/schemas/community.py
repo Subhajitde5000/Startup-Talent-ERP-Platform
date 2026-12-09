@@ -324,6 +324,9 @@ class AuthorRead(BaseModel):
     # Profile headline ("CEO @ SaaSify"); the author writes it in profile
     # edit (Step 3). Shown under names on posts and comments.
     headline: str | None
+    startup_org_id: uuid.UUID | None = None
+    investor_org_id: uuid.UUID | None = None
+    mentor_handle: str | None = None
 
 
 class SpaceRead(BaseModel):

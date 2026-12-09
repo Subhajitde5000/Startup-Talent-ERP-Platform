@@ -96,6 +96,9 @@ const ANONYMOUS_AUTHOR = Object.freeze({
   verified: false,
   organization: '',
   expertLabel: null,
+  startupOrgId: null,
+  investorOrgId: null,
+  mentorHandle: null,
 });
 
 /** API AuthorRead (+ author_role) -> UI author card shape. */
@@ -112,7 +115,56 @@ export function mapAuthor(author, authorRole, expertLabel = null) {
     verified: Boolean(author.verified),
     organization: author.headline || '',
     expertLabel: expertLabel || null,
+    startupOrgId: author.startup_org_id || null,
+    investorOrgId: author.investor_org_id || null,
+    mentorHandle: author.mentor_handle || null,
   };
+}
+
+/**
+ * Role-aware ERP discovery CTA for a post author:
+ * - Startup sees "Find Mentor" (/startup/mentors/find/[mentorId]) on mentor posts
+ *   and "Find Investor" (/startup/investors/[investorId]) on investor posts.
+ * - Mentor sees "Find Startup" (/mentor/discover/[startupId]) on startup posts.
+ * - Investor sees "Find Startup" (/investor/startups/[startupId]) on startup posts.
+ */
+export function authorDiscoveryLink(author, viewerRole) {
+  if (!author || !author.roleKey || !viewerRole) return null;
+  if (viewerRole === 'startup') {
+    if (author.roleKey === 'mentor') {
+      return {
+        href: author.mentorHandle
+          ? `/startup/mentors/find/${encodeURIComponent(author.mentorHandle)}`
+          : '/startup/mentors/find',
+        label: 'Find Mentor',
+      };
+    }
+    if (author.roleKey === 'investor') {
+      return {
+        href: author.investorOrgId
+          ? `/startup/investors/${author.investorOrgId}`
+          : '/startup/investors/discover',
+        label: 'Find Investor',
+      };
+    }
+  }
+  if (viewerRole === 'mentor' && author.roleKey === 'startup') {
+    return {
+      href: author.startupOrgId
+        ? `/mentor/discover/${author.startupOrgId}`
+        : '/mentor/discover',
+      label: 'Find Startup',
+    };
+  }
+  if (viewerRole === 'investor' && author.roleKey === 'startup') {
+    return {
+      href: author.startupOrgId
+        ? `/investor/startups/${author.startupOrgId}`
+        : '/investor/discover',
+      label: 'Find Startup',
+    };
+  }
+  return null;
 }
 
 /** API SpaceRead -> UI space shape used by sidebar/compose/right rail. */

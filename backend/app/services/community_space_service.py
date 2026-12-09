@@ -23,6 +23,7 @@ come from ``seed_spaces`` via ``scripts/bootstrap_community_spaces.py``
 """
 
 import uuid
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
@@ -47,6 +48,8 @@ from app.models.community import (
     SpaceCategory,
     SpaceRole,
 )
+from app.models.organization import MemberStatus, Organization, OrganizationMember, OrgType
+from app.models.talent import MentorProfile
 from app.models.user import ReviewState, User, UserRole, UserRoleRow
 from app.schemas.community import (
     AdminSpaceListOut,
@@ -188,6 +191,54 @@ def author_card(user: User | None) -> AuthorRead | None:
         verified=user.verification == ReviewState.verified,
         headline=user.headline,
     )
+
+
+async def enrich_author_cards(db: AsyncSession, cards: Sequence[AuthorRead | None]) -> None:
+    """Batch-populate startup_org_id, investor_org_id, and mentor_handle on
+    public AuthorRead cards in two lightweight queries (no N+1)."""
+    by_user: dict[uuid.UUID, list[AuthorRead]] = {}
+    for card in cards:
+        if card is not None:
+            by_user.setdefault(card.id, []).append(card)
+    if not by_user:
+        return
+
+    user_ids = list(by_user)
+    org_rows = (
+        await db.execute(
+            select(OrganizationMember.user_id, Organization.id, Organization.type)
+            .join(Organization, Organization.id == OrganizationMember.org_id)
+            .where(
+                OrganizationMember.user_id.in_(user_ids),
+                OrganizationMember.status == MemberStatus.active,
+                Organization.deleted_at.is_(None),
+                Organization.type.in_([OrgType.startup, OrgType.investor_firm]),
+            )
+            .order_by(Organization.created_at.asc())
+        )
+    ).all()
+    for uid, org_id, org_type in org_rows:
+        for card in by_user.get(uid, ()):
+            if org_type == OrgType.startup and card.startup_org_id is None:
+                card.startup_org_id = org_id
+            elif org_type == OrgType.investor_firm and card.investor_org_id is None:
+                card.investor_org_id = org_id
+
+    mentor_rows = (
+        await db.execute(
+            select(User.id, User.handle)
+            .join(MentorProfile, MentorProfile.user_id == User.id)
+            .where(
+                User.id.in_(user_ids),
+                User.deleted_at.is_(None),
+                User.profile_public.is_(True),
+            )
+        )
+    ).all()
+    for uid, handle in mentor_rows:
+        public_key = handle or str(uid)
+        for card in by_user.get(uid, ()):
+            card.mentor_handle = public_key
 
 
 def _space_read(space: CommunitySpace, member: CommunitySpaceMember | None) -> SpaceRead:

@@ -356,7 +356,7 @@ async def get_post(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead
     participant_count, is_joined = await _participation_state(db, user, post.id)
     author = await author_of(db, post)
     poll_read = await polls.poll_read_for_post(db, user, post)
-    return build_post_read(
+    read = build_post_read(
         post,
         space,
         author,
@@ -367,6 +367,8 @@ async def get_post(db: AsyncSession, user: User, post_id: uuid.UUID) -> PostRead
         is_joined=is_joined,
         poll=poll_read,
     )
+    await spaces.enrich_author_cards(db, [read.author])
+    return read
 
 
 async def update_post(

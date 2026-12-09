@@ -9,6 +9,7 @@ import { api, fileFieldErrors } from '@/lib/api/client';
 import type { IconName } from '@/lib/icons';
 import {
   REPORT_OPTIONS,
+  authorDiscoveryLink,
   buildCommentTree,
   isApiId,
   mapComment,
@@ -55,6 +56,9 @@ interface AuthorInfo {
   verified: boolean;
   organization: string;
   expertLabel?: string | null;
+  startupOrgId?: string | null;
+  investorOrgId?: string | null;
+  mentorHandle?: string | null;
 }
 
 interface CommunitySpace {
@@ -1136,6 +1140,7 @@ function StartupCommunityContent() {
               {filteredPosts.map((post) => {
                 const isPostAuthor = Boolean(post.author?.id && post.author.id === activePersona.id);
                 const authorProfileHref = post.author?.id ? `/community/profile/${post.author.id}` : null;
+                const discoveryLink = authorDiscoveryLink(post.author, 'startup');
 
                 return (
                   <Card key={post.queueMeta ? post.queueMeta.reportId : post.id}>
@@ -1209,9 +1214,9 @@ function StartupCommunityContent() {
                             <Icon name="openElsewhere" size={13} />
                           </Link>
                         )}
-                        {post.author?.roleKey === 'mentor' && (
-                          <Link href="/startup/mentors" className="fm-btn fm-btn--sm">
-                            Find mentors
+                        {discoveryLink && (
+                          <Link href={discoveryLink.href} className="fm-btn fm-btn--sm">
+                            {discoveryLink.label}
                             <Icon name="openElsewhere" size={13} />
                           </Link>
                         )}
