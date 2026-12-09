@@ -26,6 +26,11 @@ Everything below is runnable as written. Where a gate is known to fail today, it
 listed in [Known gaps and honest status](#known-gaps-and-honest-status) instead of
 being hidden behind a green checkmark.
 
+**Verified on this branch:** `ruff check` ✅ · `mypy app` ✅ · `npm run lint` ✅ ·
+`npm run typecheck` ✅ · `npm run build` ✅ (with Google Fonts reachable) ·
+`node --test tests/*.test.cjs` 31/31 ✅ · `pytest` 2,514 passed / 19 skipped / 6 pre-existing
+failures.
+
 ---
 
 ## Table of contents
@@ -717,11 +722,18 @@ Listed so nobody trusts a green check that isn't there:
   legacy admin pages (`/admin/configuration`, `/admin/rubrics`) had broken named-vs-default
   imports and two pages (`/employer/billing`, `/jobseeker/messages`) imported demo modules that
   had been deleted; both are fixed by inlining their demo arrays so the build is green.
-- **Full pytest run duration:** 2,539 tests against in-memory SQLite take a long time; run the
-  relevant modules while iterating and the full suite in CI. One test
-  (`app/tests/test_applicant_wiring.py::test_7d_seed_idempotent_and_does_not_overwrite_or_resurrect`)
-  asserts `len(rows) == 3` while the job seed currently produces 4 applications — a pre-existing
-  seed/test drift, not a regression.
+- **Full pytest run duration:** 2,539 tests against in-memory SQLite take ~75 minutes here; run
+  the modules you touched while iterating and the whole suite in CI.
+- **Current suite result:** `2,514 passed, 19 skipped, 6 failed`. The 6 failures are
+  pre-existing drift in seeds/specs, not environment errors:
+  `test_applicant_pipeline::test_rates_input_limits_and_openapi`,
+  `test_applicant_wiring::test_7d_seed_idempotent_and_does_not_overwrite_or_resurrect`
+  (asserts 3 seeded applications, seed now creates 4),
+  `test_data_room_access::test_public_folder_and_public_documents_visibility_and_hide`,
+  `test_data_rooms::test_validation_and_mass_assignment[/documents-post-body7]`,
+  `test_startup_hiring::test_startup_hiring_7r_7s_happy_path`,
+  `test_startup_hiring::test_startup_hiring_auth_roles_and_permissions`.
+  They fail identically on the base commit.
 - **`docs/design.md` (Step 0)** is still unticked in `PROGRESS.md`; the reference SQL and
   `BUILD_PLAN.md` decisions were used instead.
 - **`node_modules` is not committed** — run `npm ci`.
