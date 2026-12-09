@@ -41,10 +41,6 @@ interface CommunityProfileData {
   user: ProfileUser;
   joined_at: string;
   post_count: number;
-  follower_count: number;
-  following_count: number;
-  is_following: boolean;
-  follows_me: boolean;
   is_me: boolean;
 }
 
@@ -73,13 +69,6 @@ interface SavedBookmarkItem {
   comment_count: number;
   bookmarked_at: string;
   author?: { display_name?: string } | null;
-}
-
-interface FollowRowItem {
-  user: ProfileUser;
-  followed_at: string;
-  is_following: boolean;
-  is_me: boolean;
 }
 
 interface MyStats {
@@ -181,7 +170,7 @@ function CommunityProfileContent() {
   const [myStats, setMyStats] = useState<MyStats | null>(null);
   const [profileError, setProfileError] = useState<{ status: number; message: string } | null>(null);
   const [profileLoading, setProfileLoading] = useState(true);
-  const [tab, setTab] = useState<'Posts' | 'Drafts' | 'Saved' | 'Followers' | 'Following'>('Posts');
+  const [tab, setTab] = useState<'Posts' | 'Drafts' | 'Saved'>('Posts');
   const [editingDraft, setEditingDraft] = useState<DraftToEdit | null>(null);
 
   const loadProfile = useCallback(
@@ -228,20 +217,6 @@ function CommunityProfileContent() {
         : emptyPage(),
     [profileId, canFetch]
   );
-  const followers = usePagedList<FollowRowItem>(
-    (cursor, signal) =>
-      canFetch && profileId
-        ? api.communityProfiles.followers(profileId, { limit: PAGE_SIZE, cursor: cursor || undefined }, signal)
-        : emptyPage(),
-    [profileId, canFetch]
-  );
-  const following = usePagedList<FollowRowItem>(
-    (cursor, signal) =>
-      canFetch && profileId
-        ? api.communityProfiles.following(profileId, { limit: PAGE_SIZE, cursor: cursor || undefined }, signal)
-        : emptyPage(),
-    [profileId, canFetch]
-  );
   const drafts = usePagedList<ProfilePostItem>(
     (cursor, signal) =>
       canFetchOwn && profileId
@@ -260,49 +235,6 @@ function CommunityProfileContent() {
         : emptyPage(),
     [canFetchOwn]
   );
-
-  const toggleRowFollow = async (row: FollowRowItem, listState: typeof followers) => {
-    try {
-      const updated = row.is_following
-        ? await api.communityProfiles.unfollow(row.user.id)
-        : await api.communityProfiles.follow(row.user.id);
-      listState.setItems((prev) =>
-        prev.map((r) => (r.user.id === row.user.id ? { ...r, is_following: updated.is_following } : r))
-      );
-      if (isMe) {
-        setProfile((p) =>
-          p ? { ...p, following_count: Math.max(0, p.following_count + (updated.is_following ? 1 : -1)) } : p
-        );
-      }
-    } catch (err) {
-      notify((err as Error)?.message || 'Could not update the follow.', 'warn');
-    }
-  };
-
-  const removeFollower = async (row: FollowRowItem) => {
-    if (typeof window !== 'undefined' && !window.confirm(`Remove ${row.user.display_name} from your followers?`)) {
-      return;
-    }
-    try {
-      await api.communityProfiles.removeFollower(row.user.id);
-      followers.setItems((prev) => prev.filter((r) => r.user.id !== row.user.id));
-      setProfile((p) => (p ? { ...p, follower_count: Math.max(0, p.follower_count - 1) } : p));
-      notify(`${row.user.display_name} no longer follows you.`);
-    } catch (err) {
-      notify((err as Error)?.message || 'Could not remove the follower.', 'warn');
-    }
-  };
-
-  const unfollowFromList = async (row: FollowRowItem) => {
-    try {
-      await api.communityProfiles.unfollow(row.user.id);
-      following.setItems((prev) => prev.filter((r) => r.user.id !== row.user.id));
-      setProfile((p) => (p ? { ...p, following_count: Math.max(0, p.following_count - 1) } : p));
-      notify(`Unfollowed ${row.user.display_name}.`);
-    } catch (err) {
-      notify((err as Error)?.message || 'Could not unfollow.', 'warn');
-    }
-  };
 
   const deletePost = async (post: ProfilePostItem, { isDraft = false } = {}) => {
     if (
@@ -361,10 +293,8 @@ function CommunityProfileContent() {
             { value: 'Saved', label: 'Saved', count: saved.items.length || undefined },
           ]
         : []),
-      { value: 'Followers', label: 'Followers', count: profile?.follower_count || undefined },
-      { value: 'Following', label: 'Following', count: profile?.following_count || undefined },
     ],
-    [isMe, profile?.post_count, profile?.follower_count, profile?.following_count, drafts.items.length, saved.items.length]
+    [isMe, profile?.post_count, drafts.items.length, saved.items.length]
   );
 
   if (authLoading || (user && profileLoading)) {
@@ -377,7 +307,7 @@ function CommunityProfileContent() {
         <EmptyState
           icon="community"
           title="Sign in to view your community profile"
-          description="Manage your posts, drafts, saved discussions, and followers after signing in."
+          description="Manage your posts, drafts, and saved discussions after signing in."
           actionLabel="Sign in"
           actionHref="/login"
         />
@@ -409,101 +339,6 @@ function CommunityProfileContent() {
       </Card>
     );
   }
-
-  const renderFollowList = (state: typeof followers, emptyTitle: string, emptyDesc: string, manage: 'followers' | 'unfollow') => {
-    if (state.loading) return <SkeletonTable rows={4} />;
-    if (state.error) {
-      return (
-        <Card variant="warn">
-          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
-            <span style={{ fontSize: 13 }}>{state.error}</span>
-            <Button variant="ghost" onClick={state.retry}>
-              Retry
-            </Button>
-          </div>
-        </Card>
-      );
-    }
-    if (state.items.length === 0) {
-      return (
-        <EmptyState
-          icon="team"
-          title={emptyTitle}
-          description={emptyDesc}
-          actionLabel="Explore community"
-          actionHref="/startup/community"
-        />
-      );
-    }
-    return (
-      <div>
-        <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-          {state.items.map((row, idx) => (
-            <li
-              key={row.user.id}
-              style={{
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: 12,
-                padding: '14px 0',
-                borderTop: idx === 0 ? 'none' : '1px solid var(--fm-track)',
-              }}
-            >
-              <Link
-                href={`/community/profile/${row.user.id}`}
-                style={{ display: 'flex', alignItems: 'center', gap: 12, minWidth: 0, flex: 1 }}
-              >
-                <Avatar name={row.user.display_name} src={row.user.avatar_url || undefined} size={38} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                    <span style={{ fontWeight: 700, fontSize: 14 }}>{row.user.display_name}</span>
-                    {row.user.verified && <Badge variant="soft">Verified</Badge>}
-                  </div>
-                  <div style={{ fontSize: 12, color: 'var(--fm-muted)', marginTop: 2 }}>
-                    {row.user.headline || `Member since ${memberSince(row.followed_at)}`}
-                  </div>
-                </div>
-              </Link>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                {!row.is_me &&
-                  (manage === 'unfollow' ? (
-                    <Button variant="ghost" onClick={() => unfollowFromList(row)} style={{ minHeight: 34, padding: '0 12px', fontSize: 12 }}>
-                      Unfollow
-                    </Button>
-                  ) : (
-                    <Button
-                      variant={row.is_following ? 'ghost' : 'primary'}
-                      onClick={() => toggleRowFollow(row, state)}
-                      style={{ minHeight: 34, padding: '0 12px', fontSize: 12 }}
-                    >
-                      {row.is_following ? 'Following' : 'Follow back'}
-                    </Button>
-                  ))}
-                {manage === 'followers' && isMe && !row.is_me && (
-                  <Button
-                    variant="ghost"
-                    onClick={() => removeFollower(row)}
-                    style={{ minHeight: 34, padding: '0 12px', fontSize: 12 }}
-                  >
-                    Remove
-                  </Button>
-                )}
-              </div>
-            </li>
-          ))}
-        </ul>
-        {state.cursor && (
-          <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 12 }}>
-            <Button variant="ghost" loading={state.loadingMore} onClick={state.loadMore}>
-              Load more
-            </Button>
-          </div>
-        )}
-      </div>
-    );
-  };
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 'var(--fm-gap)' }}>
@@ -604,24 +439,28 @@ function CommunityProfileContent() {
             onAction={profile.post_count > 0 ? () => setTab('Posts') : undefined}
           />
         </div>
-        <div style={{ flex: '1 1 220px' }}>
-          <StatCard
-            icon="team"
-            label="Followers"
-            value={profile.follower_count > 0 ? profile.follower_count : null}
-            actionLabel="View followers"
-            onAction={() => setTab('Followers')}
-          />
-        </div>
-        <div style={{ flex: '1 1 220px' }}>
-          <StatCard
-            icon="candidates"
-            label="Following"
-            value={profile.following_count > 0 ? profile.following_count : null}
-            actionLabel="Manage following"
-            onAction={() => setTab('Following')}
-          />
-        </div>
+        {isMe && (
+          <>
+            <div style={{ flex: '1 1 220px' }}>
+              <StatCard
+                icon="message"
+                label="Drafts"
+                value={drafts.items.length > 0 ? drafts.items.length : null}
+                actionLabel="Manage drafts"
+                onAction={() => setTab('Drafts')}
+              />
+            </div>
+            <div style={{ flex: '1 1 220px' }}>
+              <StatCard
+                icon="done"
+                label="Saved posts"
+                value={saved.items.length > 0 ? saved.items.length : null}
+                actionLabel="View saved"
+                onAction={() => setTab('Saved')}
+              />
+            </div>
+          </>
+        )}
       </div>
 
       {/* 4. Tabs + List Card */}
@@ -907,22 +746,6 @@ function CommunityProfileContent() {
               )}
             </div>
           ))}
-
-        {tab === 'Followers' &&
-          renderFollowList(
-            followers,
-            'No followers yet',
-            'When founders, mentors, or investors follow your profile, they appear here.',
-            'followers'
-          )}
-
-        {tab === 'Following' &&
-          renderFollowList(
-            following,
-            'Not following anyone yet',
-            'Follow founders and mentors from their community profiles.',
-            'unfollow'
-          )}
       </Card>
 
       {/* Edit Draft Modal */}

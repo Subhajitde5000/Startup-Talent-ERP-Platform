@@ -712,7 +712,7 @@ class AmaPage(BaseModel):
 
 
 class CommunityProfileRead(BaseModel):
-    """Public community profile card plus the viewer's follow state.
+    """Public community profile card.
 
     ``post_count`` counts only what the viewer may see: for the owner
     every non-deleted post of theirs; for everyone else only visible,
@@ -722,27 +722,7 @@ class CommunityProfileRead(BaseModel):
     user: AuthorRead
     joined_at: datetime
     post_count: int
-    follower_count: int
-    following_count: int
     is_me: bool
-    is_following: bool
-    follows_me: bool
-
-
-class FollowRead(BaseModel):
-    """One row of a followers/following list."""
-
-    user: AuthorRead
-    followed_at: datetime
-    # Viewer state for follow-back buttons; never trusted from a client.
-    is_following: bool
-    is_me: bool
-
-
-class FollowPage(BaseModel):
-    items: list[FollowRead]
-    next_cursor: str | None
-    has_more: bool
 
 
 class ProfilePostPage(BaseModel):

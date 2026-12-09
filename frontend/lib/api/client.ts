@@ -505,9 +505,8 @@ export type EventRead = components["schemas"]["EventRead"];
 export type EventPage = components["schemas"]["EventPage"];
 export type EventMyRegistrationPage = components["schemas"]["MyRegistrationPage"];
 export type EventRegistrationPage = components["schemas"]["RegistrationPage"];
-// Community user profiles (posts, followers, following).
+// Community user profiles (profile card & posts).
 export type CommunityProfileRead = components["schemas"]["CommunityProfileRead"];
-export type CommunityFollowPage = components["schemas"]["FollowPage"];
 export type CommunityProfilePostPage = components["schemas"]["ProfilePostPage"];
 
 /** Query for GET /events. */
@@ -5130,46 +5129,6 @@ export const api = {
         method: "GET",
         query,
         signal,
-      }),
-
-    followers: (
-      userId: string,
-      query?: { cursor?: string; limit?: number },
-      signal?: AbortSignal,
-    ) =>
-      apiRequest<CommunityFollowPage>(`/community/users/${userId}/followers`, {
-        method: "GET",
-        query,
-        signal,
-      }),
-
-    following: (
-      userId: string,
-      query?: { cursor?: string; limit?: number },
-      signal?: AbortSignal,
-    ) =>
-      apiRequest<CommunityFollowPage>(`/community/users/${userId}/following`, {
-        method: "GET",
-        query,
-        signal,
-      }),
-
-    /** Idempotent; 409 SELF_ACTION for yourself. Returns the refreshed card. */
-    follow: (userId: string) =>
-      apiRequest<CommunityProfileRead>(`/community/users/${userId}/follow`, {
-        method: "PUT",
-        body: {},
-      }),
-
-    unfollow: (userId: string) =>
-      apiRequest<CommunityProfileRead>(`/community/users/${userId}/follow`, {
-        method: "DELETE",
-      }),
-
-    /** Drop one of MY followers (idempotent, 204). */
-    removeFollower: (followerId: string) =>
-      apiRequest<void>(`/community/users/me/followers/${followerId}`, {
-        method: "DELETE",
       }),
   },
 

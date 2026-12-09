@@ -588,40 +588,6 @@ class CommunityRsvp(Base):
     __table_args__ = (Index("community_rsvps_user_idx", "user_id"),)
 
 
-class CommunityFollow(Base):
-    """Member-to-member follow edge for the community profile page.
-
-    One row per (follower, followee) pair is the primary key — the edge
-    is idempotent by construction. Counts are computed with ``COUNT``
-    over the two indexes below; there is no denormalized counter to
-    drift. Self-follows are rejected in the service AND by the CHECK.
-    """
-
-    __tablename__ = "community_follows"
-
-    follower_id: Mapped[uuid.UUID] = mapped_column(
-        PG_UUID(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    followee_id: Mapped[uuid.UUID] = mapped_column(
-        PG_UUID(as_uuid=True),
-        ForeignKey("users.id", ondelete="CASCADE"),
-        primary_key=True,
-    )
-    created_at: Mapped[datetime] = mapped_column(
-        DateTime(timezone=True), nullable=False, default=_utcnow, server_default=func.now()
-    )
-
-    __table_args__ = (
-        CheckConstraint("follower_id <> followee_id", name="community_follow_not_self"),
-        # Followers of a user, newest first (keyset on created_at, follower_id).
-        Index("community_follows_followee_idx", "followee_id", "created_at", "follower_id"),
-        # Who a user follows, newest first (keyset on created_at, followee_id).
-        Index("community_follows_follower_idx", "follower_id", "created_at", "followee_id"),
-    )
-
-
 class CommunityPostParticipant(Base):
     """Topic-room membership for discussion posts.
 
