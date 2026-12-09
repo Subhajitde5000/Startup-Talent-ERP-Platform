@@ -49,6 +49,7 @@ from sqlalchemy import (
     ForeignKey,
     Index,
     Integer,
+    SmallInteger,
     String,
     Text,
     func,
@@ -127,17 +128,28 @@ class ReportCategory(enum.StrEnum):
     other = "other"
 
 
-# Targets that can be reported or opened as a case today (plan D1). Post,
-# comment and message wait for Step 10 / messaging; application, offer and
-# document are private objects with their own visibility rules.
+# Targets that can be reported or opened as a case today (15e plan D1;
+# post and comment arrived with Step 10g). Message waits for messaging;
+# application, offer and document are private objects with their own
+# visibility rules.
 SUPPORTED_TARGETS: frozenset[ModerationTarget] = frozenset(
     {
         ModerationTarget.user,
         ModerationTarget.organization,
         ModerationTarget.job,
         ModerationTarget.review,
+        ModerationTarget.post,
+        ModerationTarget.comment,
     }
 )
+
+
+class ScanVerdict(enum.StrEnum):
+    """Step 10g pre-publication scan outcome."""
+
+    allow = "allow"
+    flag = "flag"
+    block = "block"
 
 ACTIVE_STATUSES: tuple[CaseStatus, ...] = (
     CaseStatus.open,
@@ -309,4 +321,40 @@ class UserReport(Base):
             sqlite_where=text("status = 'open' AND reporter_id IS NOT NULL"),
             postgresql_where=text("status = 'open' AND reporter_id IS NOT NULL"),
         ),
+    )
+
+
+class ModerationScan(Base):
+    """Step 10g: one stored pre-publication scan per piece of content.
+
+    Only rule ids and the risk score are kept - never the scanned text
+    (plan D3). ``target_id`` has no FK on purpose: a blocked post is
+    never inserted, yet its scan row remains as evidence.
+    """
+
+    __tablename__ = "moderation_scans"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        PG_UUID(as_uuid=True), primary_key=True, default=uuid.uuid4
+    )
+    target_type: Mapped[str] = mapped_column(String(16), nullable=False)
+    target_id: Mapped[uuid.UUID] = mapped_column(PG_UUID(as_uuid=True), nullable=False)
+    engine: Mapped[str] = mapped_column(String(32), nullable=False, default="rules")
+    risk_score: Mapped[int | None] = mapped_column(SmallInteger)
+    verdict: Mapped[str] = mapped_column(String(8), nullable=False)
+    matched_rules: Mapped[list[Any]] = mapped_column(JSON, nullable=False, default=list)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now()
+    )
+
+    __table_args__ = (
+        CheckConstraint(
+            f"target_type IN ({_in(ModerationTarget)})", name="moderation_scan_target_valid"
+        ),
+        CheckConstraint(
+            "risk_score IS NULL OR (risk_score >= 0 AND risk_score <= 100)",
+            name="moderation_scan_risk_valid",
+        ),
+        CheckConstraint(f"verdict IN ({_in(ScanVerdict)})", name="moderation_scan_verdict_valid"),
+        Index("moderation_scans_target_idx", "target_type", "target_id", "created_at"),
     )

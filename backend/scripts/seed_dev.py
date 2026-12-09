@@ -5697,6 +5697,625 @@ async def seed_step15q(db) -> int:
     return added
 
 
+async def seed_step10_community(db: AsyncSession) -> tuple[int, int, int, int, int]:
+    """Step 10a-10d: the default spaces plus the demo posts, comments and
+    helpful reactions ported from the frontend's INITIAL_POSTS demo data
+    (frontend/app/community/community-data.js). Helpful-vote counters equal
+    the real reaction rows this helper inserts (the demo numbers were
+    decoration), and poll option counts equal the real vote rows (Step 10f
+    ported the poll demo post here). Idempotent: a post whose title already
+    exists in its space is skipped with its comments, reactions and poll."""
+    from app.models.community import (  # noqa: PLC0415
+        EXPERT_LABELS,
+        CommunityComment,
+        CommunityPollOption,
+        CommunityPollVote,
+        CommunityPost,
+        CommunityReaction,
+        CommunitySpace,
+        CommunitySpaceMember,
+        PostType,
+        ReactionKind,
+        SpaceRole,
+    )
+    from app.services.community_space_service import seed_spaces  # noqa: PLC0415
+
+    spaces_added = await seed_spaces(db)
+    await db.flush()
+
+    now = datetime.now(UTC)
+
+    posts_spec: tuple[dict, ...] = (
+        {
+            "slug": "ask-community",
+            "author": "founder@forma.dev",
+            "role": UserRole.startup,
+            "post_type": PostType.question,
+            "title": (
+                "How should a B2B SaaS startup in India structure GST & export "
+                "invoices for Stripe payments from overseas US/EU customers?"
+            ),
+            "content": (
+                "We are a DPIIT-recognized SaaS startup based in Pune. We recently "
+                "launched on ProductHunt and got our first 18 paying customers from "
+                "the US and Germany via Stripe.\n\n"
+                "We currently have a regular GSTIN. My chartered accountant says we "
+                "need a Letter of Undertaking (LUT) to export services without paying "
+                "18% IGST upfront, and that we must file Form GSTR-1 as zero-rated "
+                "export.\n\n"
+                "What have we tried:\n"
+                "1. Filed LUT on the GST portal under Form GST RFD-11 for FY 2026-27.\n"
+                "2. Configured Stripe Billing with FIRC (Foreign Inward Remittance "
+                "Certificate) auto-generation.\n\n"
+                "Our questions:\n"
+                "- Do we need separate invoicing series for export invoices vs "
+                "domestic Indian GSTIN invoices?\n"
+                "- How do you handle FIRC/e-BRC matching with your authorized dealer "
+                "(AD Code) bank in India?"
+            ),
+            "tags": ["GST", "SaaS", "ExportOfServices", "Taxes", "Finance"],
+            "stage_badge": "early_revenue",
+            "hours_ago": 3,
+            "voters": ("mentor@forma.dev", "investor@forma.dev", "jobseeker@forma.dev"),
+            "comments": (
+                {
+                    "author": "mentor@forma.dev",
+                    "role": UserRole.mentor,
+                    "hours_ago": 2,
+                    "accepted": True,
+                    "voters": ("founder@forma.dev", "investor@forma.dev"),
+                    "body": (
+                        "Here is the clean, battle-tested playbook we use across our "
+                        "portfolio startups:\n\n"
+                        "1. Invoicing Series: YES. Mandatory under Rule 46 of CGST "
+                        "Rules. Create a distinct invoice series like EXP/26-27/001 "
+                        "separate from domestic DOM/26-27/001. The export invoice must "
+                        "carry the statutory endorsement: \"SUPPLY MEANT FOR EXPORT "
+                        "UNDER BOND OR LETTER OF UNDERTAKING WITHOUT PAYMENT OF "
+                        "INTEGRATED TAX\".\n"
+                        "2. LUT Status: Since your RFD-11 is filed, you can bill "
+                        "without 18% IGST. Keep the ARN handy for your quarterly "
+                        "GSTR-1.\n"
+                        "3. FIRC & e-BRC: If using Stripe India, Stripe automatically "
+                        "issues monthly FIRC certificates through Standard Chartered / "
+                        "Citibank. Provide your bank's AD Code to Stripe so your bank "
+                        "can log the e-BRC in the DGFT portal within 9 months.\n"
+                        "4. Currency Display: Show both USD and equivalent INR (RBI "
+                        "reference rate on invoice date) to stay completely compliant "
+                        "with MCA & GST auditors."
+                    ),
+                },
+                {
+                    "author": "investor@forma.dev",
+                    "role": UserRole.investor,
+                    "hours_ago": 1,
+                    "accepted": False,
+                    "voters": ("founder@forma.dev",),
+                    "body": (
+                        "Double-down on what the mentor noted regarding e-BRC. During "
+                        "Series A institutional diligence, foreign VC lawyers will "
+                        "specifically inspect your inward remittance proofs to ensure "
+                        "you don't face unexpected FEMA tax clawbacks. Store all "
+                        "Stripe FIRCs in your platform Data Room."
+                    ),
+                },
+            ),
+        },
+        {
+            "slug": "product-tech",
+            "author": "jobseeker@forma.dev",
+            "role": UserRole.jobseeker,
+            "post_type": PostType.discussion,
+            "title": (
+                "Server Components vs Client WebSockets for Real-Time B2B "
+                "Workspaces: 60-Day Benchmarks"
+            ),
+            "content": (
+                "Over the past two months, we migrated our ERP table views from pure "
+                "client-side React Query polling to Next.js 14 Server Actions "
+                "combined with a lightweight Redis pub/sub WebSocket bridge.\n\n"
+                "The Results:\n"
+                "- Initial Page Load: Dropped from 3.4s to 820ms on Tier-2 mobile "
+                "networks (Jio 4G).\n"
+                "- DOM Node Count: Reduced by 48% by streaming SSR rows instead of "
+                "hydrating heavy client bundles.\n"
+                "- WebSocket Footprint: We only open socket connections when an admin "
+                "enters a live inspection drawer.\n\n"
+                "Would love to hear how other teams handle optimistic UI updates when "
+                "multiple admins are triaging the same queue simultaneously."
+            ),
+            "tags": ["NextJS", "Architecture", "WebSockets", "React", "Performance"],
+            "stage_badge": "prototype",
+            "hours_ago": 5,
+            "voters": ("founder@forma.dev", "mentor@forma.dev", "employer@forma.dev"),
+            "comments": (
+                {
+                    "author": "mentor@forma.dev",
+                    "role": UserRole.mentor,
+                    "hours_ago": 4,
+                    "accepted": False,
+                    "voters": ("jobseeker@forma.dev", "founder@forma.dev"),
+                    "body": (
+                        "Tremendous benchmark. The pattern of keeping WebSockets idle "
+                        "until the user focuses an active drawer is textbook resource "
+                        "conservation. For concurrency conflicts, consider adding an "
+                        "optimistic lock with a 30-second lease key in Redis (SET "
+                        "ticket:id:lock admin_uid NX EX 30)."
+                    ),
+                },
+            ),
+        },
+        {
+            "slug": "wins-milestones",
+            "author": "founder@forma.dev",
+            "role": UserRole.startup,
+            "post_type": PostType.showcase,
+            "title": (
+                "Milestone: Signed our first 20 enterprise manufacturing pilots "
+                "across Gujarat & Pune!"
+            ),
+            "content": (
+                "Six months ago, our team was writing code in a small co-working "
+                "space in Thane. Today, we crossed 20 active B2B enterprise pilots "
+                "for our IoT energy monitoring sensors across Surat and Pune "
+                "industrial belts.\n\n"
+                "Key Traction Metrics:\n"
+                "- Monthly Sensor Events: 1.8M telemetry pings per day\n"
+                "- Average Pilot Contract: ₹4.5L per facility\n"
+                "- DPIIT Seed Grant Support: Received ₹25L non-dilutive grant last "
+                "month\n\n"
+                "Biggest Lesson Learned:\n"
+                "Industrial procurement officers care about two things: downtime "
+                "reduction and whether our system integrates with their existing "
+                "Tally ERP. Once we built a 1-click Tally XML exporter, our close "
+                "rate doubled."
+            ),
+            "tags": ["Milestone", "B2B", "Manufacturing", "IoT", "DPIIT"],
+            "stage_badge": "early_revenue",
+            "hours_ago": 24,
+            "voters": (
+                "mentor@forma.dev",
+                "investor@forma.dev",
+                "jobseeker@forma.dev",
+                "employer@forma.dev",
+            ),
+            "comments": (),
+        },
+        {
+            "slug": "hiring-careers",
+            "author": "founder@forma.dev",
+            "role": UserRole.startup,
+            "post_type": PostType.looking_for,
+            "title": (
+                "Looking for: Founding Full-Stack / Next.js Engineer in Pune "
+                "(Equity + ₹18-24L)"
+            ),
+            "content": (
+                "We are FinFlow (DPIIT registered, pre-seed backed). We are expanding "
+                "our founding team to build automated corporate treasury "
+                "connectors.\n\n"
+                "Stack: Next.js 14 (App router), Tailwind CSS, Node.js, PostgreSQL, "
+                "Redis.\n"
+                "Commitment: Full-time on-site in Baner, Pune.\n"
+                "Compensation: Competitive INR salary + 0.5% - 1.5% ESOP grant.\n\n"
+                "If you love building high-performance fintech dashboards, reply or "
+                "send a Connect request!"
+            ),
+            "tags": ["Hiring", "FoundingEngineer", "NextJS", "Pune", "ESOP"],
+            "stage_badge": "early_revenue",
+            "hours_ago": 48,
+            "voters": ("jobseeker@forma.dev", "employer@forma.dev"),
+            "comments": (),
+        },
+        # The poll demo post (ported with Step 10f, when poll posts became
+        # real). Option counts equal the vote rows inserted below.
+        {
+            "slug": "tools-stack",
+            "author": "founder@forma.dev",
+            "role": UserRole.startup,
+            "post_type": PostType.poll,
+            "title": (
+                "Poll: Which Indian payment gateway provides the most reliable "
+                "webhook uptime & recurring UPI autopay in 2026?"
+            ),
+            "content": (
+                "We are choosing our primary payment aggregator for recurring "
+                "subscription billing and milestone escrow in India. Uptime, "
+                "instantaneous webhook deliveries, and low false-positive fraud "
+                "declines are our main criteria.\n\n"
+                "Vote below and share your operational experience in the comments!"
+            ),
+            "tags": ["Fintech", "PaymentGateways", "Razorpay", "Cashfree", "Stripe"],
+            "stage_badge": "early_revenue",
+            "hours_ago": 50,
+            "voters": ("mentor@forma.dev", "jobseeker@forma.dev"),
+            "comments": (),
+            "poll_options": (
+                "Razorpay (Standard Route + Subscriptions)",
+                "Cashfree (Payouts & AutoCollect Webhooks)",
+                "Stripe India (Global Cards + INR)",
+                "Juspay / HyperSDK (Direct Bank Routing)",
+            ),
+            # email -> option index; one real vote row per entry.
+            "poll_votes": {
+                "mentor@forma.dev": 0,
+                "investor@forma.dev": 0,
+                "jobseeker@forma.dev": 1,
+                "employer@forma.dev": 2,
+            },
+        },
+    )
+
+    emails = {spec["author"] for spec in posts_spec}
+    for spec in posts_spec:
+        emails.update(spec["voters"])
+        emails.update(spec.get("poll_votes", {}))
+        for comment in spec["comments"]:
+            emails.add(comment["author"])
+            emails.update(comment["voters"])
+    users = {
+        u.primary_email: u
+        for u in (
+            await db.execute(
+                select(User).where(
+                    User.primary_email.in_(emails), User.deleted_at.is_(None)
+                )
+            )
+        ).scalars()
+    }
+
+    slugs = {spec["slug"] for spec in posts_spec}
+    spaces = {
+        s.slug: s
+        for s in (
+            await db.execute(select(CommunitySpace).where(CommunitySpace.slug.in_(slugs)))
+        ).scalars()
+    }
+
+    members_added = posts_added = comments_added = reactions_added = 0
+
+    async def ensure_member(space: CommunitySpace, user: User) -> None:
+        nonlocal members_added
+        exists = (
+            await db.execute(
+                select(CommunitySpaceMember.space_id).where(
+                    CommunitySpaceMember.space_id == space.id,
+                    CommunitySpaceMember.user_id == user.id,
+                )
+            )
+        ).first()
+        if exists is None:
+            db.add(
+                CommunitySpaceMember(
+                    space_id=space.id, user_id=user.id, role_in_space=SpaceRole.member
+                )
+            )
+            space.member_count += 1
+            members_added += 1
+
+    for spec in posts_spec:
+        space = spaces.get(spec["slug"])
+        author = users.get(spec["author"])
+        if space is None or author is None:
+            continue
+        exists = (
+            await db.execute(
+                select(CommunityPost.id).where(
+                    CommunityPost.space_id == space.id,
+                    CommunityPost.title == spec["title"],
+                    CommunityPost.deleted_at.is_(None),
+                )
+            )
+        ).first()
+        if exists is not None:
+            continue
+
+        await ensure_member(space, author)
+        post = CommunityPost(
+            space_id=space.id,
+            author_id=author.id,
+            author_role=spec["role"].value,
+            post_type=spec["post_type"].value,
+            title=spec["title"],
+            content=spec["content"],
+            tags=spec["tags"],
+            stage_badge=spec["stage_badge"],
+            helpful_votes=len(spec["voters"]),
+            comment_count=len(spec["comments"]),
+            created_at=now - timedelta(hours=spec["hours_ago"]),
+            poll_closes_at=(
+                now + timedelta(days=7) if spec.get("poll_options") else None
+            ),
+        )
+        db.add(post)
+        await db.flush()
+        posts_added += 1
+
+        # 10f: poll options + real vote rows (counts equal the rows).
+        if spec.get("poll_options"):
+            option_rows: list[CommunityPollOption] = []
+            for order, label in enumerate(spec["poll_options"]):
+                option = CommunityPollOption(
+                    post_id=post.id, label=label, display_order=order
+                )
+                db.add(option)
+                option_rows.append(option)
+            await db.flush()
+            for voter_email, option_index in spec.get("poll_votes", {}).items():
+                voter = users.get(voter_email)
+                if voter is None:
+                    continue
+                option = option_rows[option_index]
+                db.add(
+                    CommunityPollVote(
+                        post_id=post.id, user_id=voter.id, option_id=option.id
+                    )
+                )
+                option.vote_count += 1
+
+        for voter_email in spec["voters"]:
+            voter = users.get(voter_email)
+            if voter is None:
+                continue
+            db.add(
+                CommunityReaction(
+                    user_id=voter.id, post_id=post.id, kind=ReactionKind.helpful
+                )
+            )
+            reactions_added += 1
+
+        for comment_spec in spec["comments"]:
+            commenter = users.get(comment_spec["author"])
+            if commenter is None:
+                continue
+            await ensure_member(space, commenter)
+            comment = CommunityComment(
+                post_id=post.id,
+                author_id=commenter.id,
+                author_role=comment_spec["role"].value,
+                body=comment_spec["body"],
+                helpful_votes=len(comment_spec["voters"]),
+                is_accepted=comment_spec["accepted"],
+                expert_label=EXPERT_LABELS.get(comment_spec["role"]),
+                is_expert=comment_spec["role"] in EXPERT_LABELS,
+                created_at=now - timedelta(hours=comment_spec["hours_ago"]),
+            )
+            db.add(comment)
+            await db.flush()
+            comments_added += 1
+            if comment_spec["accepted"]:
+                post.accepted_comment_id = comment.id
+            for voter_email in comment_spec["voters"]:
+                voter = users.get(voter_email)
+                if voter is None:
+                    continue
+                db.add(
+                    CommunityReaction(
+                        user_id=voter.id,
+                        comment_id=comment.id,
+                        kind=ReactionKind.helpful,
+                    )
+                )
+                reactions_added += 1
+
+    await db.commit()
+    return spaces_added, members_added, posts_added, comments_added, reactions_added
+
+
+async def seed_step10ijk_events(db: AsyncSession) -> tuple[int, int, int, int]:
+    """Step 10i-10k: demo AMAs with RSVPs and the demo events ported from
+    the frontend stores (mentor-data.js ``initialEvents`` and
+    investor-data.js ``events``), with future dates so the upcoming lists
+    stay populated in development. Counters equal the real RSVP /
+    registration rows. Idempotent: an AMA or event whose title/name
+    already exists is skipped with its rows."""
+    from app.models.community import AmaStatus, CommunityAma, CommunityRsvp  # noqa: PLC0415
+    from app.models.events import Event, EventRegistration  # noqa: PLC0415
+
+    now = datetime.now(UTC)
+    emails = (
+        "founder@forma.dev",
+        "mentor@forma.dev",
+        "investor@forma.dev",
+        "jobseeker@forma.dev",
+        "rhea@forma.dev",
+        "arjun@forma.dev",
+    )
+    users = {
+        u.primary_email: u
+        for u in (
+            await db.execute(
+                select(User).where(User.primary_email.in_(emails), User.deleted_at.is_(None))
+            )
+        ).scalars()
+    }
+    mentor = users.get("mentor@forma.dev")
+    investor = users.get("investor@forma.dev")
+    if mentor is None or investor is None:
+        return 0, 0, 0, 0
+    # AMA/event hosting needs verified mentors/investors (Step 10i rule).
+    for host in (mentor, investor):
+        if host.verification != ReviewState.verified:
+            host.verification = ReviewState.verified
+
+    amas_spec = (
+        {
+            "title": "Scaling SaaS pricing for Indian startups",
+            "host": mentor,
+            "topic": "Usage-based vs seat pricing, USD invoicing, early enterprise deals.",
+            "days": 2,
+            "rsvps": ("founder@forma.dev", "rhea@forma.dev", "arjun@forma.dev"),
+        },
+        {
+            "title": "What seed investors actually read in a data room",
+            "host": investor,
+            "topic": "A walk through a real diligence checklist, from cap table to contracts.",
+            "days": 6,
+            "rsvps": ("founder@forma.dev", "jobseeker@forma.dev"),
+        },
+    )
+    events_spec = (
+        {
+            "name": "Fintech Founder Demo Day",
+            "host": investor,
+            "description": (
+                "A focused day for early-stage fintech startups to share progress "
+                "with a curated group of investors and operators."
+            ),
+            "format": "hybrid",
+            "focus": "Fintech · Pre-seed and Seed",
+            "access": "open",
+            "location": "Mumbai Innovation Hub + online",
+            "meeting_url": "https://meet.forma.dev/fintech-demo-day",
+            "days": 5,
+            "capacity": 40,
+            "registrations": ("founder@forma.dev", "rhea@forma.dev"),
+        },
+        {
+            "name": "Investor Office Hours: Early Stage",
+            "host": investor,
+            "description": "Small-group office hours for founders preparing to fundraise.",
+            "format": "virtual",
+            "focus": "B2B SaaS · Seed",
+            "access": "invite",
+            "location": None,
+            "meeting_url": "https://meet.forma.dev/office-hours",
+            "days": 9,
+            "capacity": 8,
+            "registrations": (),
+        },
+        {
+            "name": "Climate Impact Evening",
+            "host": mentor,
+            "description": (
+                "Meet climate founders and impact investors for conversations and "
+                "short founder showcases."
+            ),
+            "format": "in_person",
+            "focus": "Climate · Idea to Seed",
+            "access": "open",
+            "location": "Bengaluru",
+            "meeting_url": None,
+            "days": 16,
+            "capacity": None,
+            "registrations": ("arjun@forma.dev",),
+        },
+    )
+
+    amas_added = rsvps_added = events_added = registrations_added = 0
+
+    for spec in amas_spec:
+        exists = (
+            await db.execute(select(CommunityAma.id).where(CommunityAma.title == spec["title"]))
+        ).first()
+        if exists is not None:
+            continue
+        starts = now + timedelta(days=spec["days"])
+        ama = CommunityAma(
+            title=spec["title"],
+            topic=spec["topic"],
+            host_user_id=spec["host"].id,
+            starts_at=starts,
+            ends_at=starts + timedelta(hours=1),
+            status=AmaStatus.scheduled.value,
+        )
+        db.add(ama)
+        await db.flush()
+        amas_added += 1
+        for email in spec["rsvps"]:
+            attendee = users.get(email)
+            if attendee is None:
+                continue
+            db.add(CommunityRsvp(ama_id=ama.id, user_id=attendee.id))
+            ama.attendee_count += 1
+            rsvps_added += 1
+
+    for spec in events_spec:
+        exists = (
+            await db.execute(select(Event.id).where(Event.name == spec["name"]))
+        ).first()
+        if exists is not None:
+            continue
+        starts = now + timedelta(days=spec["days"])
+        event = Event(
+            host_user_id=spec["host"].id,
+            name=spec["name"],
+            description=spec["description"],
+            format=spec["format"],
+            focus=spec["focus"],
+            access=spec["access"],
+            location=spec["location"],
+            meeting_url=spec["meeting_url"],
+            starts_at=starts,
+            ends_at=starts + timedelta(hours=3),
+            capacity=spec["capacity"],
+            status="scheduled",
+        )
+        db.add(event)
+        await db.flush()
+        events_added += 1
+        for email in spec["registrations"]:
+            attendee = users.get(email)
+            if attendee is None:
+                continue
+            db.add(
+                EventRegistration(
+                    event_id=event.id, user_id=attendee.id, status="registered"
+                )
+            )
+            event.attendee_count += 1
+            registrations_added += 1
+
+    await db.commit()
+    return amas_added, rsvps_added, events_added, registrations_added
+
+
+async def seed_community_follows(db: AsyncSession) -> int:
+    """Community profile follows: a small web of follow edges between the
+    base seed accounts so the profile page (followers/following tabs and
+    counts) has data in development. Idempotent: an existing edge is
+    skipped; missing accounts are skipped silently."""
+    from app.models.community import CommunityFollow  # noqa: PLC0415
+
+    pairs = [
+        # follower                 -> followee
+        ("founder@forma.dev", "mentor@forma.dev"),
+        ("founder@forma.dev", "investor@forma.dev"),
+        ("mentor@forma.dev", "founder@forma.dev"),
+        ("investor@forma.dev", "founder@forma.dev"),
+        ("jobseeker@forma.dev", "mentor@forma.dev"),
+        ("jobseeker@forma.dev", "founder@forma.dev"),
+    ]
+
+    async def by_email(email: str) -> User | None:
+        return (
+            await db.execute(select(User).where(User.primary_email == email))
+        ).scalar_one_or_none()
+
+    added = 0
+    for follower_email, followee_email in pairs:
+        follower = await by_email(follower_email)
+        followee = await by_email(followee_email)
+        if follower is None or followee is None or follower.id == followee.id:
+            continue
+        exists = (
+            await db.execute(
+                select(CommunityFollow).where(
+                    CommunityFollow.follower_id == follower.id,
+                    CommunityFollow.followee_id == followee.id,
+                )
+            )
+        ).scalar_one_or_none()
+        if exists is not None:
+            continue
+        db.add(CommunityFollow(follower_id=follower.id, followee_id=followee.id))
+        added += 1
+
+    if added:
+        await db.commit()
+    return added
+
+
 async def seed() -> None:
     settings = get_settings()
     if settings.ENVIRONMENT != "development":
@@ -7685,6 +8304,18 @@ async def seed() -> None:
         # retention (the dashboard and analytics figures are computed).
         cohort_15q_added = await seed_step15q(db)
 
+        # Step 10a-10d: community spaces, demo posts, comments and
+        # helpful reactions (authors come from the base seed accounts).
+        (spaces_10_added, members_10_added, posts_10_added,
+         comments_10_added, reactions_10_added) = await seed_step10_community(db)
+
+        # Step 10i-10k: demo AMAs with RSVPs and events with registrations.
+        (amas_10_added, rsvps_10_added, events_10_added,
+         event_regs_10_added) = await seed_step10ijk_events(db)
+
+        # Community profile follow edges between the base accounts.
+        follows_added = await seed_community_follows(db)
+
     await engine.dispose()
 
     print("Seeded (dev only):")
@@ -7719,6 +8350,13 @@ async def seed() -> None:
     print(f"  + AI models / AI reviews (15o): {models_15o_added} / {reviews_15o_added}")
     print(f"  + content items (templates, announcements, rubrics) (15p): {content_15p_added}")
     print(f"  + backdated analytics cohort accounts (15q): {cohort_15q_added}")
+    print(f"  + community spaces / members / posts / comments / reactions (10a-10d): "
+          f"{spaces_10_added} / {members_10_added} / {posts_10_added} / "
+          f"{comments_10_added} / {reactions_10_added}")
+    print(f"  + AMAs / RSVPs / events / registrations (10i-10k): "
+          f"{amas_10_added} / {rsvps_10_added} / {events_10_added} / "
+          f"{event_regs_10_added}")
+    print(f"  + community follow edges (profiles): {follows_added}")
     print(f"  + {readiness_added} readiness row(s)")
     print(f"  + {metrics_added} metric row(s) (5e)")
     print(f"  + {orgs_added} organisation(s) with owner memberships")

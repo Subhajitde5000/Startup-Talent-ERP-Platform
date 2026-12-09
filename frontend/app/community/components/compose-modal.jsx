@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   AlertTriangle,
@@ -13,7 +13,7 @@ import {
   UserPlus,
   BookOpen,
 } from 'lucide-react';
-import { analyzePostCompliance } from '../community-data';
+import { api, fileFieldErrors } from '@/lib/api/client';
 
 const POST_TYPES = [
   { id: 'Question', label: 'Question', icon: HelpCircle, color: 'text-amber-600' },
@@ -26,17 +26,40 @@ const POST_TYPES = [
 
 export default function ComposeModal({
   activePersona,
-  spaces,
+  spaces = [],
   initialPostType = 'Question',
+  initialDraft = null,
   onClose,
   onSubmit,
 }) {
-  const [selectedSpaceId, setSelectedSpaceId] = useState(spaces[0]?.id || 'ask-community');
-  const [postType, setPostType] = useState(initialPostType);
-  const [title, setTitle] = useState('');
-  const [content, setContent] = useState('');
-  const [tagsInput, setTagsInput] = useState('');
+  const isEditingDraft = Boolean(initialDraft?.id);
+  const isPublishedEdit = Boolean(initialDraft?.id && initialDraft?.isPublished);
+  const [selectedSpaceId, setSelectedSpaceId] = useState(
+    initialDraft?.spaceId || spaces[0]?.id || ''
+  );
+  const [postType, setPostType] = useState(() => {
+    if (initialDraft?.type) return initialDraft.type;
+    const firstAllowed = spaces[0]?.allowedPostTypes;
+    if (firstAllowed?.length && !firstAllowed.includes(initialPostType)) {
+      return firstAllowed[0];
+    }
+    return initialPostType;
+  });
+  const [title, setTitle] = useState(initialDraft?.title || '');
+  const [content, setContent] = useState(initialDraft?.content || '');
+  const [tagsInput, setTagsInput] = useState(
+    Array.isArray(initialDraft?.tags) ? initialDraft.tags.join(', ') : ''
+  );
   const [pollOptions, setPollOptions] = useState(['', '']);
+  const [isAnonymous, setIsAnonymous] = useState(Boolean(initialDraft?.isAnonymous));
+  const [submitting, setSubmitting] = useState(false);
+  const [submittingDraft, setSubmittingDraft] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const selectedSpace = spaces.find((s) => s.id === selectedSpaceId) || spaces[0] || null;
+  const effectiveSpaceId = selectedSpace?.id || '';
+  const allowedTypes = selectedSpace?.allowedPostTypes || null;
 
   // Contextual placeholders based on post type
   const placeholders = {
@@ -74,12 +97,39 @@ export default function ComposeModal({
 
   const currentPlaceholder = placeholders[postType] || placeholders.Question;
 
-  // Real-time compliance check
-  const complianceIssues = useMemo(() => {
-    return analyzePostCompliance(title, content);
+  // Real-time compliance preview via POST /community/compose/scan (10g).
+  // Debounced; the server stores nothing for previews. The same rules run
+  // again on publish, so this is a courtesy preview, not the gate.
+  const [scanIssues, setScanIssues] = useState([]);
+  const [scanVerdict, setScanVerdict] = useState('allow');
+  const scanAbortRef = useRef(null);
+
+  useEffect(() => {
+    if (!content.trim()) {
+      setScanIssues([]);
+      setScanVerdict('allow');
+      return undefined;
+    }
+    const timer = setTimeout(() => {
+      if (scanAbortRef.current) scanAbortRef.current.abort();
+      const controller = new AbortController();
+      scanAbortRef.current = controller;
+      api.community
+        .composeScan(
+          { title: title.trim() ? title : null, content },
+          controller.signal
+        )
+        .then((out) => {
+          setScanIssues(out.issues || []);
+          setScanVerdict(out.verdict);
+        })
+        .catch(() => {}); // preview only — publishing still enforces the rules
+    }, 600);
+    return () => clearTimeout(timer);
   }, [title, content]);
 
-  const hasCriticalIssue = complianceIssues.some((i) => i.type === 'critical');
+  const complianceIssues = scanIssues;
+  const hasCriticalIssue = scanVerdict === 'block';
 
   const handleAddPollOption = () => {
     if (pollOptions.length < 6) {
@@ -99,41 +149,54 @@ export default function ComposeModal({
     setPollOptions(updated);
   };
 
-  const handleSubmit = (e) => {
-    e.preventDefault();
-    if (!title.trim() || !content.trim()) return;
-    if (hasCriticalIssue) return;
+  const submitPost = async (isDraft) => {
+    if (!effectiveSpaceId || !title.trim() || !content.trim() || submitting) return;
+    if (!isDraft && hasCriticalIssue) return;
 
     const tags = tagsInput
       .split(',')
       .map((t) => t.trim().replace(/^#/, ''))
       .filter(Boolean);
 
-    let pollData = null;
-    if (postType === 'Poll') {
-      const validOptions = pollOptions.filter((o) => o.trim().length > 0);
-      if (validOptions.length >= 2) {
-        pollData = {
-          question: title,
-          totalVotes: 0,
-          userVotedOptionId: null,
-          options: validOptions.map((opt, idx) => ({
-            id: `opt_${idx + 1}`,
-            text: opt,
-            votes: 0,
-          })),
-        };
-      }
+    // 10f: poll options travel as plain labels; the server owns ids,
+    // ordering and the default close time (+7 days).
+    const validPollOptions =
+      !isEditingDraft && postType === 'Poll'
+        ? pollOptions.map((o) => o.trim()).filter(Boolean)
+        : [];
+    if (!isEditingDraft && postType === 'Poll' && validPollOptions.length < 2) {
+      setServerError('');
+      setFieldErrors({ poll: 'A poll needs at least 2 filled-in options.' });
+      return;
     }
 
-    onSubmit({
-      spaceId: selectedSpaceId,
-      type: postType,
-      title,
-      content,
-      tags,
-      pollData,
-    });
+    setSubmitting(true);
+    setSubmittingDraft(isDraft);
+    setServerError('');
+    setFieldErrors({});
+    try {
+      await onSubmit({
+        spaceId: effectiveSpaceId,
+        type: postType,
+        title,
+        content,
+        tags,
+        pollOptions: validPollOptions,
+        isAnonymous: Boolean(isAnonymous && selectedSpace?.anonymousAllowed),
+        isDraft,
+      });
+    } catch (err) {
+      setServerError(err?.message || 'Could not save the post. Please try again.');
+      setFieldErrors(fileFieldErrors(err));
+    } finally {
+      setSubmitting(false);
+      setSubmittingDraft(false);
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    await submitPost(false);
   };
 
   return (
@@ -168,16 +231,19 @@ export default function ComposeModal({
               {POST_TYPES.map((type) => {
                 const Icon = type.icon;
                 const isSelected = postType === type.id;
+                const isAllowed = !allowedTypes || allowedTypes.includes(type.id);
                 return (
                   <button
                     key={type.id}
                     type="button"
+                    disabled={isEditingDraft || !isAllowed}
+                    title={isAllowed ? undefined : 'Not allowed in the selected space'}
                     onClick={() => setPostType(type.id)}
                     className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition ${
                       isSelected
                         ? 'bg-[#0F1B2D] text-white shadow-xs'
                         : 'border border-[#E5E1D8] bg-[#FAF8F4] text-[#5A6E85] hover:bg-white hover:text-[#0F1B2D]'
-                    }`}
+                    } ${isAllowed ? '' : 'opacity-40 cursor-not-allowed'}`}
                   >
                     <Icon size={13} className={isSelected ? 'text-[#B8955A]' : type.color} />
                     <span>{type.label}</span>
@@ -193,16 +259,36 @@ export default function ComposeModal({
               Post In Space
             </label>
             <select
-              value={selectedSpaceId}
-              onChange={(e) => setSelectedSpaceId(e.target.value)}
-              className="w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#0F1B2D] focus:border-[#0F1B2D] focus:bg-white focus:outline-none transition"
+              value={effectiveSpaceId}
+              disabled={isEditingDraft || spaces.length === 0}
+              onChange={(e) => {
+                const nextId = e.target.value;
+                setSelectedSpaceId(nextId);
+                const next = spaces.find((s) => s.id === nextId);
+                if (next?.allowedPostTypes && !next.allowedPostTypes.includes(postType)) {
+                  setPostType(next.allowedPostTypes[0] || 'Question');
+                }
+                if (!next?.anonymousAllowed) setIsAnonymous(false);
+              }}
+              className="w-full rounded-lg border border-[#E5E1D8] bg-[#FAF8F4] px-3 py-2 text-xs font-medium text-[#0F1B2D] focus:border-[#0F1B2D] focus:bg-white focus:outline-none disabled:opacity-60 transition"
             >
-              {spaces.map((s) => (
-                <option key={s.id} value={s.id}>
-                  #{s.name} ({s.category})
+              {spaces.length === 0 ? (
+                <option value="">
+                  {initialDraft?.spaceName
+                    ? `#${initialDraft.spaceName}`
+                    : 'No spaces available'}
                 </option>
-              ))}
+              ) : (
+                spaces.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    #{s.name} ({s.category})
+                  </option>
+                ))
+              )}
             </select>
+            {fieldErrors.space_id && (
+              <p className="mt-1 text-[11px] text-red-700">{fieldErrors.space_id}</p>
+            )}
           </div>
 
           {/* Title Input */}
@@ -215,6 +301,9 @@ export default function ComposeModal({
               placeholder={currentPlaceholder.title}
               className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs font-semibold text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition"
             />
+            {fieldErrors.title && (
+              <p className="mt-1 text-[11px] text-red-700">{fieldErrors.title}</p>
+            )}
           </div>
 
           {/* Content Textarea */}
@@ -227,10 +316,13 @@ export default function ComposeModal({
               placeholder={currentPlaceholder.content}
               className="w-full rounded-lg border border-[#E5E1D8] px-3.5 py-2.5 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition leading-relaxed"
             />
+            {fieldErrors.content && (
+              <p className="mt-1 text-[11px] text-red-700">{fieldErrors.content}</p>
+            )}
           </div>
 
           {/* Interactive Poll Builder (If Poll selected) */}
-          {postType === 'Poll' && (
+          {!isEditingDraft && postType === 'Poll' && (
             <div className="space-y-2 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs">
               <div className="flex items-center justify-between mb-1">
                 <span className="font-semibold text-[#0F1B2D]">Poll Options (2 to 6)</span>
@@ -265,6 +357,9 @@ export default function ComposeModal({
                   )}
                 </div>
               ))}
+              {fieldErrors.poll && (
+                <p className="text-[11px] text-red-700">{fieldErrors.poll}</p>
+              )}
             </div>
           )}
 
@@ -277,7 +372,35 @@ export default function ComposeModal({
               placeholder={`Tags (comma separated): ${currentPlaceholder.tagHint}`}
               className="w-full rounded-lg border border-[#E5E1D8] bg-white px-3.5 py-2 text-xs text-[#0F1B2D] placeholder:text-[#A0AEC0] focus:border-[#0F1B2D] focus:outline-none transition"
             />
+            {fieldErrors.tags && (
+              <p className="mt-1 text-[11px] text-red-700">{fieldErrors.tags}</p>
+            )}
           </div>
+
+          {/* Anonymous option (only in spaces that allow it, e.g. confidential lounges) */}
+          {selectedSpace?.anonymousAllowed && (
+            <label className="flex items-center gap-2 text-xs text-[#0F1B2D]">
+              <input
+                type="checkbox"
+                checked={isAnonymous}
+                onChange={(e) => setIsAnonymous(e.target.checked)}
+                className="h-3.5 w-3.5 rounded border-[#E5E1D8] accent-[#0F1B2D]"
+              />
+              <span>
+                Post anonymously
+                <span className="ml-1 text-[10px] text-[#7B8CA3]">
+                  (your name is never shown with this post)
+                </span>
+              </span>
+            </label>
+          )}
+
+          {/* Server-side rejection (validation, rate limit, duplicate, …) */}
+          {serverError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] text-red-800">
+              {serverError}
+            </div>
+          )}
 
           {/* Subtle Compliance Warning if issue detected */}
           {complianceIssues.length > 0 && (
@@ -287,7 +410,7 @@ export default function ComposeModal({
                   <AlertTriangle
                     size={14}
                     className={`shrink-0 ${
-                      issue.type === 'critical' ? 'text-red-600' : 'text-amber-600'
+                      issue.severity === 'critical' ? 'text-red-600' : 'text-amber-600'
                     }`}
                   />
                   <p className="text-[11px] leading-tight">
@@ -299,7 +422,7 @@ export default function ComposeModal({
           )}
 
           {/* Footer Actions */}
-          <div className="flex items-center justify-end gap-2 border-t border-[#F2EFE9] pt-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[#F2EFE9] pt-3">
             <button
               type="button"
               onClick={onClose}
@@ -307,12 +430,28 @@ export default function ComposeModal({
             >
               Cancel
             </button>
+            {!isPublishedEdit && (
+              <button
+                type="button"
+                disabled={!effectiveSpaceId || !title.trim() || !content.trim() || submitting}
+                onClick={() => submitPost(true)}
+                className="rounded-lg border border-[#0F1B2D] px-4 py-2 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4] disabled:opacity-40 transition"
+              >
+                {submitting && submittingDraft ? 'Saving…' : 'Save Draft'}
+              </button>
+            )}
             <button
               type="submit"
-              disabled={hasCriticalIssue || !title.trim() || !content.trim()}
+              disabled={!effectiveSpaceId || hasCriticalIssue || !title.trim() || !content.trim() || submitting}
               className="rounded-lg bg-[#0F1B2D] px-5 py-2 text-xs font-bold text-white hover:bg-[#1C2B42] disabled:opacity-40 transition shadow-sm"
             >
-              Publish Post
+              {isPublishedEdit
+                ? submitting
+                  ? 'Saving…'
+                  : 'Save Changes'
+                : submitting && !submittingDraft
+                  ? 'Publishing…'
+                  : 'Publish Post'}
             </button>
           </div>
         </form>

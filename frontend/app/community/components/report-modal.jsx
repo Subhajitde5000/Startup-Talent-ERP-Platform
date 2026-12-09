@@ -2,14 +2,44 @@
 
 import React, { useState } from 'react';
 import { X, Flag } from 'lucide-react';
+import { REPORT_OPTIONS } from '../community-api';
+import { fileFieldErrors } from '@/lib/api/client';
 
 export default function ReportModal({
   post,
   onClose,
   onSubmitReport,
 }) {
-  const [reason, setReason] = useState('UNSOLICITED_FUNDRAISING');
+  const [optionId, setOptionId] = useState(REPORT_OPTIONS[0].id);
   const [notes, setNotes] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [serverError, setServerError] = useState('');
+  const [fieldErrors, setFieldErrors] = useState({});
+
+  const handleSubmit = async () => {
+    if (submitting) return;
+    const description = notes.trim();
+    // The API requires at least 10 characters of detail for moderators.
+    if (description.length < 10) {
+      setServerError('');
+      setFieldErrors({
+        description: 'Please give the moderators at least 10 characters of detail.',
+      });
+      return;
+    }
+    const option = REPORT_OPTIONS.find((o) => o.id === optionId) || REPORT_OPTIONS[0];
+    setSubmitting(true);
+    setServerError('');
+    setFieldErrors({});
+    try {
+      await onSubmitReport(option.category, description);
+    } catch (err) {
+      setServerError(err?.message || 'Could not submit the report. Please try again.');
+      setFieldErrors(fileFieldErrors(err));
+    } finally {
+      setSubmitting(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#0F1B2D]/60 p-4 backdrop-blur-sm animate-in fade-in">
@@ -28,21 +58,32 @@ export default function ReportModal({
         </div>
 
         <div className="mt-4 space-y-3 text-xs">
+          {serverError && (
+            <div className="rounded-lg border border-red-200 bg-red-50 p-2.5 text-[11px] font-semibold text-red-800">
+              {serverError}
+            </div>
+          )}
+
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-[#7B8CA3] mb-1">
               Violation Category
             </label>
             <select
-              value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              value={optionId}
+              onChange={(e) => setOptionId(e.target.value)}
               className="w-full rounded-lg border border-[#E5E1D8] bg-white p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
             >
-              <option value="UNSOLICITED_FUNDRAISING">Unsolicited Securities Pitch / Public Fundraising</option>
-              <option value="PII_HARVESTING">Sharing Personal Phone/PAN/Aadhaar/UPI PII</option>
-              <option value="UPFRONT_FEE_SCAM">Job/Interview Upfront Fee Solicitation</option>
-              <option value="SPAM_COMMERCIAL">Commercial Spam / Unaffiliated Affiliate Links</option>
-              <option value="HARASSMENT_ABUSE">Harassment or Abusive Conduct</option>
+              {REPORT_OPTIONS.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
             </select>
+            {fieldErrors.category && (
+              <p className="mt-1 text-[11px] font-semibold text-red-700">
+                {fieldErrors.category}
+              </p>
+            )}
           </div>
 
           <div>
@@ -53,9 +94,16 @@ export default function ReportModal({
               rows={3}
               value={notes}
               onChange={(e) => setNotes(e.target.value)}
-              placeholder="Describe why this post violates community guidelines..."
-              className="w-full rounded-lg border border-[#E5E1D8] p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none"
+              placeholder="Describe why this post violates community guidelines (required, at least 10 characters)..."
+              className={`w-full rounded-lg border p-2 text-xs text-[#0F1B2D] focus:border-[#0F1B2D] focus:outline-none ${
+                fieldErrors.description ? 'border-red-300' : 'border-[#E5E1D8]'
+              }`}
             />
+            {fieldErrors.description && (
+              <p className="mt-1 text-[11px] font-semibold text-red-700">
+                {fieldErrors.description}
+              </p>
+            )}
           </div>
         </div>
 
@@ -67,10 +115,11 @@ export default function ReportModal({
             Cancel
           </button>
           <button
-            onClick={() => onSubmitReport(reason, notes)}
-            className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition"
+            onClick={handleSubmit}
+            disabled={submitting}
+            className="rounded-lg bg-red-600 px-4 py-1.5 text-xs font-bold text-white hover:bg-red-700 transition disabled:opacity-60"
           >
-            Submit Report
+            {submitting ? 'Submitting…' : 'Submit Report'}
           </button>
         </div>
       </div>

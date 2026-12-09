@@ -44,8 +44,9 @@ class _Strict(BaseModel):
 
 
 class ReportCreate(_Strict):
-    """File a report. Only ``user``, ``organization``, ``job`` and
-    ``review`` targets are accepted today (422 ``TARGET_NOT_SUPPORTED``)."""
+    """File a report. ``user``, ``organization``, ``job``, ``review`` and
+    (10g) ``post``/``comment`` targets are accepted today
+    (422 ``TARGET_NOT_SUPPORTED`` for the rest)."""
 
     target_type: ModerationTarget
     target_id: UUID
@@ -131,6 +132,14 @@ class ReportReceipt(BaseModel):
     category: ReportCategory
     status: CaseStatus
     created_at: datetime
+
+
+class ReportPage(BaseModel):
+    """10g: GET /reports/mine — the caller's receipts, keyset-paginated."""
+
+    items: list[ReportReceipt]
+    next_cursor: str | None
+    has_more: bool
 
 
 # --------------------------------------------------------------- admin views

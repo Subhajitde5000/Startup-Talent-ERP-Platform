@@ -1,28 +1,98 @@
 'use client';
 
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import Link from 'next/link';
-import {
-  X,
-} from 'lucide-react';
+import { X } from 'lucide-react';
 import MentorPageShell from '../../mentor-page-shell';
-import { initialEvents, Btn, Card } from '../../mentor-data';
+import { Btn, Card } from '../../mentor-data';
+import { api, ApiError } from '@/lib/api/client';
+import {
+  formatEventWhen,
+  formatLabel,
+  accessLabel,
+  registrationBadge,
+} from '@/lib/events-ui';
 
 export default function MentorEventDetailPage() {
   const params = useParams();
-  const eventId = params?.eventId || 'demo-day-2026';
+  const eventId = params?.eventId;
 
   const [toast, setToast] = useState('');
-  const [modal, setModal] = useState('');
+  const [modalOpen, setModalOpen] = useState(false);
+  const [modalError, setModalError] = useState('');
+  const [modalBusy, setModalBusy] = useState(false);
+
+  const [event, setEvent] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
   const notify = (x) => {
     setToast(x);
     setTimeout(() => setToast(''), 2700);
   };
 
-  const event =
-    initialEvents.find((e) => e.id === eventId) || initialEvents[0];
+  const load = useCallback(
+    async (signal) => {
+      if (!eventId) return;
+      try {
+        const data = await api.events.get(eventId, signal);
+        setEvent(data);
+        setError('');
+      } catch (err) {
+        if (err?.name === 'AbortError') return;
+        if (err instanceof ApiError && err.status === 404) {
+          setError('This event does not exist or is no longer available.');
+        } else {
+          setError(err instanceof ApiError ? err.message : 'Could not load the event.');
+        }
+      } finally {
+        setLoading(false);
+      }
+    },
+    [eventId],
+  );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    load(controller.signal);
+    return () => controller.abort();
+  }, [load]);
+
+  const confirmRegistration = async () => {
+    setModalBusy(true);
+    setModalError('');
+    try {
+      const updated = await api.events.register(event.id);
+      setEvent(updated);
+      notify(
+        updated.my_registration === 'waitlisted'
+          ? 'Event is full — you are on the waitlist.'
+          : 'Registration confirmed.',
+      );
+      setModalOpen(false);
+    } catch (err) {
+      setModalError(err instanceof ApiError ? err.message : 'Registration failed.');
+    } finally {
+      setModalBusy(false);
+    }
+  };
+
+  const cancelRegistration = async () => {
+    try {
+      const updated = await api.events.cancelRegistration(event.id);
+      setEvent(updated);
+      notify('Registration cancelled.');
+    } catch (err) {
+      notify(err instanceof ApiError ? err.message : 'Could not cancel the registration.');
+    }
+  };
+
+  const badge = event ? registrationBadge(event) : null;
+  const seatsLeft =
+    event && event.capacity != null
+      ? Math.max(0, event.capacity - event.attendee_count)
+      : null;
 
   return (
     <MentorPageShell
@@ -38,11 +108,14 @@ export default function MentorEventDetailPage() {
             Mentor workspace <span className="mx-2 text-[#B8955A]">·</span> Investor events
           </p>
           <h1 className="serif mt-1 text-[30px] font-semibold text-[#0F1B2D]">
-            {event.name}
+            {loading ? 'Loading…' : event ? event.name : 'Event unavailable'}
           </h1>
-          <p className="mt-1 text-sm text-[#4A5568]">
-            {event.date} · {event.format} · {event.host}
-          </p>
+          {event && (
+            <p className="mt-1 text-sm text-[#4A5568]">
+              {formatEventWhen(event.starts_at)} · {formatLabel(event.format)}
+              {event.host?.display_name ? ` · ${event.host.display_name}` : ''}
+            </p>
+          )}
         </div>
         <Link
           href="/mentor/events"
@@ -52,141 +125,123 @@ export default function MentorEventDetailPage() {
         </Link>
       </div>
 
-      <div className="grid items-start gap-5 xl:grid-cols-3">
-        <div className="space-y-5 xl:col-span-2">
-          <Card title="About this event">
-            <div className="h-32 rounded-lg bg-[#0F1B2D]">
-              <div className="h-[2px] bg-[#B8955A]" />
-            </div>
-            <p className="mt-4 text-sm leading-6 text-[#0F1B2D]">{event.description}</p>
-            <p className="mt-3 text-xs text-[#4A5568]">
-              Focus: {event.focus} · Format: {event.format}
-            </p>
-          </Card>
+      {loading ? (
+        <Card title="Event">
+          <p className="text-sm text-[#4A5568]">Loading event…</p>
+        </Card>
+      ) : error ? (
+        <Card title="Event">
+          <p className="text-sm text-red-700">{error}</p>
+        </Card>
+      ) : (
+        <div className="grid items-start gap-5 xl:grid-cols-3">
+          <div className="space-y-5 xl:col-span-2">
+            <Card title="About this event">
+              <div className="h-32 rounded-lg bg-[#0F1B2D]">
+                <div className="h-[2px] bg-[#B8955A]" />
+              </div>
+              <p className="mt-4 text-sm leading-6 text-[#0F1B2D]">
+                {event.description || 'The host has not added a description yet.'}
+              </p>
+              <p className="mt-3 text-xs text-[#4A5568]">
+                {event.focus ? `Focus: ${event.focus} · ` : ''}Format:{' '}
+                {formatLabel(event.format)}
+                {event.ends_at ? ` · Ends ${formatEventWhen(event.ends_at)}` : ''}
+              </p>
+            </Card>
 
-          <Card title="Agenda">
-            <div className="space-y-3">
-              {[
-                ['10:00 AM', 'Welcome and opening'],
-                ['10:30 AM', 'Startup demos and Q&A'],
-                ['12:00 PM', 'Investor networking'],
-                ['1:00 PM', 'Mentor office hours'],
-              ].map(([t, x]) => (
-                <p
-                  key={t}
-                  className="flex gap-3 border-b border-[#E5E1D8] pb-3 text-xs text-[#0F1B2D]"
-                >
-                  <b className="w-20 shrink-0">{t}</b>
-                  <span className="text-[#4A5568]">{x}</span>
-                </p>
-              ))}
-            </div>
-          </Card>
-
-          <Card title="Who's attending">
-            <div className="grid grid-cols-3 gap-3">
-              {[
-                ['Startups', '12'],
-                ['Investors', '18'],
-                ['Mentors', '8'],
-              ].map(([x, v]) => (
-                <div key={x} className="rounded-lg bg-[#FAF8F4] p-3 text-center">
-                  <b className="serif text-xl text-[#0F1B2D]">{v}</b>
-                  <small className="block text-xs text-[#4A5568]">{x}</small>
+            <Card title="Attendance">
+              <div className="grid grid-cols-2 gap-3">
+                <div className="rounded-lg bg-[#FAF8F4] p-3 text-center">
+                  <b className="serif text-xl text-[#0F1B2D]">{event.attendee_count}</b>
+                  <small className="block text-xs text-[#4A5568]">Registered</small>
                 </div>
-              ))}
-            </div>
-            <h3 className="mt-4 text-xs font-semibold text-[#0F1B2D]">
-              Your startups at this event
-            </h3>
-            <p className="mt-2 text-xs text-[#4A5568]">
-              Acme Studio · Invited · Prototype · 4 of 6 readiness items signed
-            </p>
-          </Card>
+                <div className="rounded-lg bg-[#FAF8F4] p-3 text-center">
+                  <b className="serif text-xl text-[#0F1B2D]">
+                    {event.capacity != null ? event.capacity : '—'}
+                  </b>
+                  <small className="block text-xs text-[#4A5568]">
+                    {event.capacity != null ? 'Capacity' : 'No capacity limit'}
+                  </small>
+                </div>
+              </div>
+            </Card>
 
-          <Card title="How mentors can take part">
-            <div className="grid gap-3 sm:grid-cols-3">
-              {[
-                ['Attend and network', 'Join the full event'],
-                ['Mentor lounge', 'Offer founders a short advice slot'],
-                ['Pitch coaching', 'Offer a 20-minute prep session'],
-              ].map(([x, y]) => (
-                <button
-                  type="button"
-                  key={x}
-                  onClick={() => notify(`${x} selected.`)}
-                  className="rounded-lg border border-[#E5E1D8] p-3 text-left transition hover:border-[#0F1B2D]"
-                >
-                  <b className="text-xs text-[#0F1B2D]">{x}</b>
-                  <small className="mt-1 block text-xs text-[#4A5568]">{y}</small>
-                </button>
-              ))}
-            </div>
-          </Card>
+            <Card title="Logistics">
+              <p className="text-xs leading-5 text-[#4A5568]">
+                {event.location ? `Venue: ${event.location}.` : 'Online event.'}{' '}
+                {event.meeting_url ? (
+                  <>
+                    Meeting link:{' '}
+                    <a
+                      href={event.meeting_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="font-semibold text-[#9A7A45] hover:underline"
+                    >
+                      join here
+                    </a>
+                    .
+                  </>
+                ) : (
+                  'The meeting link is shared with registered attendees.'
+                )}{' '}
+                Code of conduct applies.
+              </p>
+            </Card>
+          </div>
 
-          <Card title="Logistics">
-            <p className="text-xs leading-5 text-[#4A5568]">
-              Venue: Mumbai Innovation Hub, Bandra Kurla Complex · Online access available after
-              registration. Accessible venue; captions provided for streamed sessions. Code of conduct
-              applies.
-            </p>
-          </Card>
+          <aside className="space-y-5 xl:sticky xl:top-24">
+            <Card title="Registration">
+              <span
+                className={`rounded-full px-2 py-1 text-xs font-semibold ${
+                  event.status === 'scheduled' && event.bookable
+                    ? 'bg-[#E7F3EC] text-[#286749]'
+                    : 'bg-[#F3EBDD] text-[#806236]'
+                }`}
+              >
+                {event.status === 'cancelled'
+                  ? 'Cancelled'
+                  : badge
+                    ? badge
+                    : event.bookable
+                      ? 'Open'
+                      : accessLabel(event.access).disabled || 'Closed'}
+              </span>
+              {seatsLeft != null && (
+                <p className="mt-3 text-xs text-[#0F1B2D]">
+                  {seatsLeft > 0 ? `${seatsLeft} seats left` : 'Full — waitlist open'}
+                </p>
+              )}
+              {!event.bookable && !badge && event.status === 'scheduled' && (
+                <p className="mt-2 text-xs text-[#4A5568]">{accessLabel(event.access).hint}</p>
+              )}
+              <div className="mt-4 space-y-2">
+                {event.is_host ? null : badge ? (
+                  <button
+                    type="button"
+                    onClick={cancelRegistration}
+                    className="w-full rounded-lg border border-red-200 py-2 text-xs font-semibold text-red-600 hover:bg-red-50"
+                  >
+                    Cancel registration
+                  </button>
+                ) : event.bookable ? (
+                  <Btn
+                    onClick={() => {
+                      setModalError('');
+                      setModalOpen(true);
+                    }}
+                  >
+                    {seatsLeft === 0 ? 'Join waitlist' : 'Register now'}
+                  </Btn>
+                ) : null}
+              </div>
+            </Card>
+          </aside>
         </div>
+      )}
 
-        <aside className="space-y-5 xl:sticky xl:top-24">
-          <Card title="Registration">
-            <span className="rounded-full bg-[#E7F3EC] px-2 py-1 text-xs font-semibold text-[#286749]">
-              Open
-            </span>
-            <p className="mt-3 text-xs text-[#0F1B2D]">Mentor seats: {event.slots} left</p>
-            <p className="mt-2 text-xs text-[#4A5568]">Registration deadline Nov 29 · 11:59 PM IST</p>
-            <div className="mt-4">
-              <Btn onClick={() => setModal('register')}>Register now</Btn>
-            </div>
-            <button
-              type="button"
-              onClick={() => notify('Calendar invite downloaded.')}
-              className="mt-3 w-full rounded-lg border border-[#E5E1D8] py-2 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-            >
-              Add to calendar
-            </button>
-            <button
-              type="button"
-              onClick={() => notify('Event link copied for your startup.')}
-              className="mt-2 w-full text-xs font-semibold text-[#9A7A45]"
-            >
-              Share with a startup
-            </button>
-          </Card>
-
-          <Card title="Recommend a startup">
-            <p className="text-xs leading-5 text-[#4A5568]">
-              Recommend an active mentee. The startup decides whether to apply.
-            </p>
-            <button
-              type="button"
-              onClick={() => setModal('recommend')}
-              className="mt-3 w-full rounded-lg border border-[#E5E1D8] py-2 text-xs font-semibold text-[#0F1B2D] hover:bg-[#FAF8F4]"
-            >
-              Recommend a startup
-            </button>
-          </Card>
-
-          <Card title="Contact & conduct">
-            <button
-              type="button"
-              onClick={() => notify('Organizer contact opened.')}
-              className="text-xs font-semibold text-[#9A7A45]"
-            >
-              Contact organizer
-            </button>
-            <p className="mt-2 text-xs text-[#4A5568]">Report a concern</p>
-          </Card>
-        </aside>
-      </div>
-
-      {/* Modals */}
-      {modal && (
+      {modalOpen && event && (
         <div className="fixed inset-0 z-40 grid place-items-center bg-[#0F1B2D]/45 p-4">
           <section
             role="dialog"
@@ -194,97 +249,54 @@ export default function MentorEventDetailPage() {
             className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
           >
             <div className="mb-5 flex items-center justify-between">
-              <h2 className="serif text-2xl font-semibold text-[#0F1B2D]">
-                {modal === 'register' ? 'Register for event' : 'Recommend a startup'}
-              </h2>
+              <h2 className="serif text-2xl font-semibold text-[#0F1B2D]">Register for event</h2>
               <button
                 type="button"
-                onClick={() => setModal('')}
+                onClick={() => setModalOpen(false)}
                 aria-label="Close"
                 className="text-[#4A5568] hover:text-[#0F1B2D]"
               >
                 <X size={18} />
               </button>
             </div>
-
-            {modal === 'register' ? (
-              <div className="space-y-3">
-                <label className="block text-sm font-medium text-[#0F1B2D]">
-                  Participation type
-                  <select className="mt-2 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 focus:outline-none">
-                    <option>Attend</option>
-                    <option>Office hours</option>
-                    <option>Pitch coaching</option>
-                  </select>
-                </label>
-                <label className="block text-sm font-medium text-[#0F1B2D]">
-                  Accessibility or dietary needs (optional)
-                  <input
-                    aria-label="Input field"
-                    className="mt-2 h-10 w-full rounded-lg border border-[#E5E1D8] px-3 focus:outline-none"
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-xs text-[#4A5568]">
-                  <input aria-label="Toggle option" type="checkbox" className="accent-[#0F1B2D]" />
-                  Share my name and expertise with attendees
-                </label>
-                <label className="flex items-center gap-2 text-xs text-[#4A5568]">
-                  <input aria-label="Toggle option" type="checkbox" className="accent-[#0F1B2D]" />
-                  I agree to the event code of conduct
-                </label>
-                <p className="text-xs text-[#4A5568]">
-                  Repeated no-shows may affect priority access.
+            <div className="space-y-3 text-sm">
+              <p className="font-semibold text-[#0F1B2D]">{event.name}</p>
+              <p className="text-xs text-[#4A5568]">
+                {formatEventWhen(event.starts_at)} · {formatLabel(event.format)}
+                {event.location ? ` · ${event.location}` : ''}
+              </p>
+              {seatsLeft === 0 && (
+                <p className="rounded-lg bg-[#F3EBDD] p-2 text-xs text-[#806236]">
+                  This event is full — you will join the waitlist and be promoted
+                  automatically when a seat frees up.
                 </p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <label className="block text-sm font-medium text-[#0F1B2D]">
-                  Active mentee
-                  <select className="mt-2 h-10 w-full rounded-lg border border-[#E5E1D8] bg-white px-3 focus:outline-none">
-                    <option>Acme Studio · Prototype</option>
-                    <option>GreenLedger · Idea</option>
-                  </select>
-                </label>
-                <label className="block text-sm font-medium text-[#0F1B2D]">
-                  Short endorsement (up to 280 characters)
-                  <textarea
-                    maxLength={280}
-                    rows={4}
-                    placeholder="Describe their progress and verified strengths…"
-                    className="mt-2 w-full rounded-lg border border-[#E5E1D8] p-3 text-sm focus:outline-none"
-                  />
-                </label>
-                <label className="flex items-center gap-2 text-xs text-[#4A5568]">
-                  <input aria-label="Toggle option" type="checkbox" className="accent-[#0F1B2D]" />
-                  I have no financial interest beyond the recorded agreement
-                </label>
-                <p className="text-xs text-[#4A5568]">
-                  We send your recommendation to the startup first. They decide whether to apply.
+              )}
+              <p className="text-xs text-[#4A5568]">
+                By registering you agree to the event code of conduct. Repeated no-shows may
+                affect priority access.
+              </p>
+              {modalError && (
+                <p className="rounded-lg border border-red-200 bg-red-50 p-2 text-xs text-red-700">
+                  {modalError}
                 </p>
-              </div>
-            )}
+              )}
+            </div>
 
             <div className="mt-6 flex justify-end gap-2">
               <button
                 type="button"
-                onClick={() => setModal('')}
+                onClick={() => setModalOpen(false)}
                 className="min-h-10 px-4 text-sm font-medium text-[#4A5568] hover:text-[#0F1B2D]"
               >
                 Cancel
               </button>
               <button
                 type="button"
-                onClick={() => {
-                  if (modal === 'register') {
-                    notify('Registration confirmed. Event added to My registrations.');
-                  } else {
-                    notify('Recommendation sent to startup.');
-                  }
-                  setModal('');
-                }}
-                className="min-h-10 rounded-lg bg-[#0F1B2D] px-4 text-sm font-semibold text-white hover:bg-[#1C2B42]"
+                disabled={modalBusy}
+                onClick={confirmRegistration}
+                className="min-h-10 rounded-lg bg-[#0F1B2D] px-4 text-sm font-semibold text-white hover:bg-[#1C2B42] disabled:opacity-50"
               >
-                {modal === 'register' ? 'Confirm registration' : 'Send recommendation'}
+                {modalBusy ? 'Registering…' : 'Confirm registration'}
               </button>
             </div>
           </section>

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 import {
   CheckCircle2,
   ThumbsUp,
@@ -8,13 +9,17 @@ import {
   Bookmark,
   Share2,
   Flag,
-  Vote,
   Award,
   ChevronRight,
   AlertTriangle,
   Check,
   Trash2,
+  Users,
+  Pencil,
+  ArrowUpRight,
 } from 'lucide-react';
+import PollWidget from './poll-widget';
+import { authorDiscoveryLink } from '../community-api';
 
 export default function CommunityPostCard({
   post,
@@ -22,14 +27,19 @@ export default function CommunityPostCard({
   onOpenThread,
   onUpvote,
   onToggleBookmark,
+  onToggleJoinDiscussion,
+  onSelectTag,
+  onEditPost,
   onPollVote,
   onOpenReport,
   onDismissFlag,
   onRemovePost,
   onShowToast,
 }) {
-  const isPostAuthor = post.author?.handle === activePersona.handle;
+  const isPostAuthor = Boolean(post.author?.id && post.author.id === activePersona.id);
   const isAdmin = activePersona.roleKey === 'admin';
+  const authorProfileHref = post.author?.id ? `/community/profile/${post.author.id}` : null;
+  const discoveryLink = authorDiscoveryLink(post.author, activePersona.roleKey);
 
   return (
     <article
@@ -37,7 +47,7 @@ export default function CommunityPostCard({
         post.isFlagged ? 'border-amber-300 ring-1 ring-amber-200' : 'border-[#E5E1D8]'
       }`}
     >
-      {/* Moderation Alert Banner if Flagged */}
+      {/* Moderation Alert Banner if Flagged / in the reported queue */}
       {post.isFlagged && (
         <div className="mb-3.5">
           {isAdmin ? (
@@ -45,32 +55,40 @@ export default function CommunityPostCard({
               <div className="flex items-center justify-between">
                 <span className="flex items-center gap-1.5 font-bold">
                   <AlertTriangle size={14} className="text-red-600" />
-                  Flagged: {post.reportReason || 'Policy Violation'}
+                  {post.queueMeta
+                    ? `Reported: ${post.reportReason}`
+                    : 'Flagged by the content scanner'}
                 </span>
                 <span className="text-[10px] text-red-700">
-                  By {post.reportedBy || 'Member'}
+                  {post.queueMeta
+                    ? `Status: ${post.queueMeta.status}`
+                    : 'Status: flagged'}
                 </span>
               </div>
               {post.reportNotes && (
                 <p className="mt-1 text-[11px] text-red-800 italic">
-                  "{post.reportNotes}"
+                  &ldquo;{post.reportNotes}&rdquo;
                 </p>
               )}
               <div className="mt-2 flex items-center justify-end gap-2 border-t border-red-200/60 pt-2">
-                <button
-                  onClick={() => onDismissFlag(post.id)}
-                  className="flex items-center gap-1 rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-red-50 transition"
-                >
-                  <Check size={12} className="text-emerald-600" />
-                  Dismiss
-                </button>
-                <button
-                  onClick={() => onRemovePost(post.id)}
-                  className="flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 transition"
-                >
-                  <Trash2 size={12} />
-                  Remove
-                </button>
+                {(!post.queueMeta || post.queueMeta.status !== 'published') && (
+                  <button
+                    onClick={() => onDismissFlag(post)}
+                    className="flex items-center gap-1 rounded border border-red-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0F1B2D] hover:bg-red-50 transition"
+                  >
+                    <Check size={12} className="text-emerald-600" />
+                    Dismiss & restore
+                  </button>
+                )}
+                {(!post.queueMeta || post.queueMeta.status !== 'removed') && (
+                  <button
+                    onClick={() => onRemovePost(post)}
+                    className="flex items-center gap-1 rounded bg-red-600 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-red-700 transition"
+                  >
+                    <Trash2 size={12} />
+                    Remove
+                  </button>
+                )}
               </div>
             </div>
           ) : (
@@ -85,14 +103,32 @@ export default function CommunityPostCard({
       {/* Top Header: Author + Meta */}
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-xs shadow-xs">
-            {post.author?.avatar || 'U'}
-          </div>
+          {authorProfileHref ? (
+            <Link
+              href={authorProfileHref}
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-xs shadow-xs hover:opacity-90 transition"
+            >
+              {post.author?.avatar || 'U'}
+            </Link>
+          ) : (
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0F1B2D] font-serif font-bold text-white text-xs shadow-xs">
+              {post.author?.avatar || 'U'}
+            </div>
+          )}
           <div>
             <div className="flex items-center gap-1.5">
-              <span className="text-xs font-bold text-[#0F1B2D]">
-                {post.author?.name}
-              </span>
+              {authorProfileHref ? (
+                <Link
+                  href={authorProfileHref}
+                  className="text-xs font-bold text-[#0F1B2D] hover:underline"
+                >
+                  {post.author?.name}
+                </Link>
+              ) : (
+                <span className="text-xs font-bold text-[#0F1B2D]">
+                  {post.author?.name}
+                </span>
+              )}
               {post.author?.verified && (
                 <CheckCircle2 size={12} className="text-[#B8955A]" />
               )}
@@ -108,10 +144,30 @@ export default function CommunityPostCard({
           </div>
         </div>
 
-        {/* Post Type Pill */}
-        <span className="rounded-full bg-[#FAF8F4] px-2 py-0.5 text-[10px] font-semibold text-[#0F1B2D] border border-[#E5E1D8] shrink-0">
-          {post.type}
-        </span>
+        {/* Post Type Pill & ERP Deep-Link */}
+        <div className="flex items-center gap-2 shrink-0">
+          {post.type === 'Looking for' && (
+            <Link
+              href={activePersona.roleKey === 'jobseeker' ? '/jobseeker/jobs' : '/startup/hiring'}
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5E1D8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] transition"
+            >
+              <span>{activePersona.roleKey === 'jobseeker' ? 'Browse Jobs' : 'Hiring Hub'}</span>
+              <ArrowUpRight size={10} />
+            </Link>
+          )}
+          {discoveryLink && (
+            <Link
+              href={discoveryLink.href}
+              className="inline-flex items-center gap-1 rounded-full border border-[#E5E1D8] bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#0F1B2D] hover:border-[#0F1B2D] transition"
+            >
+              <span>{discoveryLink.label}</span>
+              <ArrowUpRight size={10} />
+            </Link>
+          )}
+          <span className="rounded-full bg-[#FAF8F4] px-2 py-0.5 text-[10px] font-semibold text-[#0F1B2D] border border-[#E5E1D8]">
+            {post.type}
+          </span>
+        </div>
       </div>
 
       {/* Post Title & Content */}
@@ -127,51 +183,13 @@ export default function CommunityPostCard({
         </p>
       </div>
 
-      {/* Interactive Poll Widget */}
+      {/* Interactive Poll Widget (10f) */}
       {post.pollData && (
-        <div className="mt-3 rounded-xl border border-[#E5E1D8] bg-[#FAF8F4] p-3 text-xs">
-          <div className="mb-2 flex items-center justify-between text-[11px] text-[#7B8CA3]">
-            <span className="font-semibold text-[#0F1B2D] flex items-center gap-1.5">
-              <Vote size={13} className="text-[#B8955A]" />
-              Poll
-            </span>
-            <span>{post.pollData.totalVotes} votes</span>
-          </div>
-          <div className="space-y-1.5">
-            {post.pollData.options.map((option) => {
-              const pct =
-                post.pollData.totalVotes > 0
-                  ? Math.round((option.votes / post.pollData.totalVotes) * 100)
-                  : 0;
-              const hasVoted = post.pollData.userVotedOptionId === option.id;
-
-              return (
-                <button
-                  key={option.id}
-                  disabled={Boolean(post.pollData.userVotedOptionId)}
-                  onClick={() => onPollVote(post.id, option.id)}
-                  className={`relative block w-full overflow-hidden rounded-lg border p-2 text-left text-xs transition ${
-                    hasVoted
-                      ? 'border-[#B8955A] bg-amber-50/60 font-semibold'
-                      : 'border-[#E5E1D8] bg-white hover:border-[#0F1B2D]'
-                  }`}
-                >
-                  <span
-                    className="absolute inset-y-0 left-0 bg-[#B8955A]/15 transition-all pointer-events-none"
-                    style={{ width: `${pct}%` }}
-                  />
-                  <span className="relative flex items-center justify-between">
-                    <span className="font-medium text-[#0F1B2D]">
-                      {option.text} {hasVoted && '✓'}
-                    </span>
-                    <span className="text-[11px] font-bold text-[#0F1B2D]">
-                      {pct}% ({option.votes})
-                    </span>
-                  </span>
-                </button>
-              );
-            })}
-          </div>
+        <div className="mt-3">
+          <PollWidget
+            poll={post.pollData}
+            onVote={(optionId) => onPollVote(post.id, optionId)}
+          />
         </div>
       )}
 
@@ -205,12 +223,14 @@ export default function CommunityPostCard({
       {post.tags && post.tags.length > 0 && (
         <div className="mt-2.5 flex flex-wrap gap-1">
           {post.tags.map((tag) => (
-            <span
+            <button
               key={tag}
-              className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[10px] font-medium text-[#5A6E85] border border-[#E5E1D8]"
+              type="button"
+              onClick={() => onSelectTag?.(tag)}
+              className="rounded bg-[#FAF8F4] px-1.5 py-0.5 text-[10px] font-medium text-[#5A6E85] border border-[#E5E1D8] hover:border-[#0F1B2D] hover:text-[#0F1B2D] transition"
             >
               #{tag}
-            </span>
+            </button>
           ))}
         </div>
       )}
@@ -237,12 +257,43 @@ export default function CommunityPostCard({
             className="flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-medium hover:bg-[#FAF8F4] hover:text-[#0F1B2D] transition"
           >
             <MessageCircle size={13} />
-            <span>{post.commentsCount || (post.comments?.length || 0)} Answers</span>
+            <span>
+              {post.commentsCount || (post.comments?.length || 0)}{' '}
+              {post.type === 'Discussion' ? 'Replies' : 'Answers'}
+            </span>
           </button>
+
+          {/* Join Topic Room (Discussion posts) */}
+          {post.type === 'Discussion' && onToggleJoinDiscussion && (
+            <button
+              type="button"
+              onClick={() => onToggleJoinDiscussion(post.id)}
+              className={`flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-xs font-semibold transition ${
+                post.isJoinedDiscussion
+                  ? 'bg-indigo-50 text-indigo-800 border border-indigo-200'
+                  : 'border border-[#E5E1D8] text-[#0F1B2D] hover:bg-[#FAF8F4]'
+              }`}
+            >
+              <Users size={12} />
+              <span>
+                {post.isJoinedDiscussion ? 'Joined' : 'Join Topic'} ({post.participantCount ?? 0})
+              </span>
+            </button>
+          )}
         </div>
 
-        {/* Right Action Icons: Bookmark, Share, Flag */}
+        {/* Right Action Icons: Edit, Bookmark, Share, Flag */}
         <div className="flex items-center gap-1">
+          {isPostAuthor && post.canEdit && onEditPost && (
+            <button
+              type="button"
+              onClick={() => onEditPost(post)}
+              title="Edit post"
+              className="rounded p-1.5 text-[#7B8CA3] hover:text-[#0F1B2D] transition"
+            >
+              <Pencil size={14} />
+            </button>
+          )}
           <button
             onClick={() => onToggleBookmark(post.id)}
             title="Bookmark"

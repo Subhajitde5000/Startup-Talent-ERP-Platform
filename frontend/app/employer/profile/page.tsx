@@ -308,6 +308,10 @@ function EmployerProfileContent() {
         subtitle="Manage your organization identity, hiring overview, and public recruiter details."
         actions={
           <>
+            <Link href="/community/profile" className="fm-btn fm-btn--ghost">
+              <Icon name="community" size={16} />
+              <span>Community Profile</span>
+            </Link>
             {orgStatus === 'ready' && (
               <>
                 <Button

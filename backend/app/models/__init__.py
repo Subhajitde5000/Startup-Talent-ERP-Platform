@@ -6,6 +6,20 @@ from app.models.appeal import Dispute, ModerationAppeal
 from app.models.application_note import ApplicationNote
 from app.models.audit import AuditEvent, AuditExportRequest, AuditIntegrityCheck
 from app.models.auth import AuthSession, EmailVerificationToken, LoginAttempt, PasswordResetToken
+from app.models.community import (
+    CommunityAma,
+    CommunityComment,
+    CommunityNotification,
+    CommunityPollOption,
+    CommunityPollVote,
+    CommunityPost,
+    CommunityPostParticipant,
+    CommunityPostView,
+    CommunityReaction,
+    CommunityRsvp,
+    CommunitySpace,
+    CommunitySpaceMember,
+)
 from app.models.compliance import ComplianceVendor, DataProcessingRecord, DpiaAssessment
 from app.models.compliance_ops import (
     ComplianceCalendarItem,
@@ -17,6 +31,7 @@ from app.models.consent import ConsentRecord, UserConsent
 from app.models.content import ContentItem, ContentVersion
 from app.models.data_room import DataRoom, DataRoomDocument, DataRoomDocumentVersion, DataRoomFolder
 from app.models.data_room_access import DataRoomAccessRequest, DocumentView
+from app.models.events import Event, EventRegistration
 from app.models.file import File
 from app.models.fraud import FraudDetection, SecurityAlert
 from app.models.hire import (
@@ -35,7 +50,7 @@ from app.models.job import Job, JobBenefit, JobSkill
 from app.models.job_alert import AlertFrequency, JobAlert
 from app.models.job_application import ApplicationStageEvent, JobApplication
 from app.models.matching import FairnessMetric, MatchingRule
-from app.models.moderation import ModerationCase, UserReport
+from app.models.moderation import ModerationCase, ModerationScan, UserReport
 from app.models.offer import JobOffer, JobOfferStatus, OfferDeclineReason
 from app.models.opportunities import Opportunity
 from app.models.platform_config import AdminPreferences, FeatureFlag, PlatformLimit
@@ -96,6 +111,7 @@ __all__ = [
     "ContentItem",
     "ContentVersion",
     "ModerationCase",
+    "ModerationScan",
     "UserReport",
     "AdminMember",
     "AuditEvent",
@@ -156,4 +172,18 @@ __all__ = [
     "PracticeTranscriptTurn",
     "Verification",
     "VerificationCheck",
+    "CommunitySpace",
+    "CommunitySpaceMember",
+    "CommunityPost",
+    "CommunityPostParticipant",
+    "CommunityNotification",
+    "CommunityComment",
+    "CommunityPollOption",
+    "CommunityPollVote",
+    "CommunityReaction",
+    "CommunityPostView",
+    "CommunityAma",
+    "CommunityRsvp",
+    "Event",
+    "EventRegistration",
 ]
