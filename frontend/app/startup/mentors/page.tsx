@@ -373,7 +373,12 @@ export default function MentorsOverviewPage() {
                             )}
                           </div>
                         </div>
-                        <Link href={`/startup/mentors/${m.id}`} className="fm-btn fm-btn--dark">
+                        <Link
+                          href={`/startup/mentors/${m.id}`}
+                          className="fm-btn fm-btn--dark"
+                          style={{ color: 'var(--fm-cream)' }}
+                        >
+                          <Icon name="dashboard" size={16} />
                           Open workspace
                         </Link>
                       </div>
