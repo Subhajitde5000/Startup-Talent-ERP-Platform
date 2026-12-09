@@ -10,13 +10,6 @@ import {
   EmployerSafetyStrip as SafetyStrip,
 } from '@/components';
 import {
-  company,
-  plans,
-  invoices,
-  seats,
-  billingSummary,
-} from '@/app/employer/employer-data';
-import {
   BadgeCheck,
   Check,
   CheckCircle2,
@@ -31,6 +24,85 @@ import {
   Users,
   X,
 } from 'lucide-react';
+
+// Pre-Step-14 demo billing records. Plans, subscriptions, invoices and payment
+// methods arrive with Step 14 (Billing and payments) in BUILD_PLAN.md; until
+// then the sample rows live in the page that renders them rather than in a
+// shared demo module that has been removed.
+const company = {
+  name: 'Northstar Health',
+  plan: 'Growth',
+  seats: 10,
+  seatsUsed: 4,
+  renewalDate: '01 March 2027',
+  nextCharge: '₹59,880',
+  paymentMethod: 'Visa •••• 4417',
+  verified: true,
+};
+
+const plans = [
+  {
+    name: 'Starter',
+    price: '₹0',
+    period: '/ month',
+    tagline: 'For teams making their first few hires.',
+    features: [
+      '2 active job posts',
+      'Basic applicant pipeline',
+      'Email support',
+      'Public company page',
+    ],
+  },
+  {
+    name: 'Growth',
+    price: '₹4,990',
+    period: '/ month',
+    tagline: 'For scaling teams hiring every quarter.',
+    features: [
+      '15 active job posts',
+      '10 recruiter seats',
+      'Scorecards and compare',
+      'Interview scheduling',
+      'Talent search and shortlists',
+      'Priority support',
+    ],
+  },
+  {
+    name: 'Enterprise',
+    price: 'Custom',
+    period: '',
+    tagline: 'For multi-team hiring with compliance needs.',
+    features: [
+      'Unlimited job posts',
+      'Unlimited seats',
+      'Custom hiring stages',
+      'Dedicated success manager',
+      'SLA and audit exports',
+      'SSO-ready workspace',
+    ],
+  },
+];
+
+const invoices = [
+  { id: 'INV-2026-0142', date: '01 Mar 2026', amount: '₹59,880', status: 'Paid' },
+  { id: 'INV-2025-0118', date: '01 Mar 2025', amount: '₹59,880', status: 'Paid' },
+  { id: 'INV-2024-0093', date: '01 Mar 2024', amount: '₹47,880', status: 'Paid' },
+];
+
+const seats = [
+  { name: 'Vikram Singh', email: 'employer@forma.dev', role: 'Owner' },
+  { name: 'Priya Mehta', email: 'hiring-admin@forma.dev', role: 'Admin' },
+  { name: 'Rahul Verma', email: 'hiring-member@forma.dev', role: 'Member' },
+  { name: 'Sana Desai', email: 'hiring-viewer@forma.dev', role: 'Viewer' },
+];
+
+const billingSummary = [
+  { label: 'Current Plan', value: 'Growth' },
+  { label: 'Active Job Posts', value: '6 of 15' },
+  { label: 'Recruiter Seats', value: '4 of 10' },
+  { label: 'Next Renewal', value: '₹59,880' },
+];
+
 
 export default function EmployerBillingPage() {
   const [activeTab, setActiveTab] = useState('Plan Tiers');

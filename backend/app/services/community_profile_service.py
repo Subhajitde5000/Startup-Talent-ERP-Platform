@@ -14,7 +14,7 @@ import base64
 import binascii
 import uuid
 from datetime import UTC, datetime
-from typing import Literal
+from typing import Any, Literal
 
 from sqlalchemy import Select, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -64,7 +64,7 @@ async def _member_or_404(db: AsyncSession, user_id: uuid.UUID) -> User:
     return member
 
 
-async def _count(db: AsyncSession, query: Select[tuple[int]]) -> int:
+async def _count(db: AsyncSession, query: Select[Any]) -> int:
     return int((await db.execute(query)).scalar_one() or 0)
 
 

@@ -983,7 +983,7 @@ async def candidate_invitations(
 
     job_ids = [r.job_id for r in rows]
     org_ids = [r.org_id for r in rows]
-    sender_ids = [r.sent_by for r in rows if r.sent_by]
+    sender_ids = [sid for r in rows if (sid := r.sent_by) is not None]
 
     # Batch query jobs
     jobs_map: dict[uuid.UUID, Job] = {
@@ -1049,7 +1049,7 @@ async def candidate_invitations(
                 org_id=org.id,
                 org_name=org.name,
                 org_logo_file_id=org.logo_file_id,
-                inviter_name=senders_map.get(r.sent_by),
+                inviter_name=senders_map.get(r.sent_by) if r.sent_by else None,
                 note=r.note,
                 created_at=r.created_at,
                 applied=app_id is not None,

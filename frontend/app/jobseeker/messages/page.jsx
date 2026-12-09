@@ -20,7 +20,84 @@ import {
   JobBtn,
   defaultUser,
 } from '@/components/jobseeker-ui';
-import { threads } from '../jobseeker-data';
+
+// Pre-Step-11 demo conversations. This page is not wired to the messaging API
+// yet (Step 11 in BUILD_PLAN.md), so the sample threads live here, in the page
+// that renders them, instead of a shared demo module that no longer exists.
+const threads = [
+  {
+    id: 't1',
+    recipient: 'Vikram Singh',
+    company: 'Northstar Health',
+    role: 'Head of Talent Acquisition · Northstar Health',
+    time: '10:45 AM',
+    lastMessage: 'Fantastic! We sent the calendar invite with the Google Meet link.',
+    messages: [
+      {
+        id: 'm1',
+        sender: 'Vikram Singh',
+        isMe: false,
+        text: 'Hi! Our founders reviewed your design systems portfolio. We would love to chat this Thursday at 11:00 AM IST.',
+        time: '10:30 AM',
+      },
+      {
+        id: 'm2',
+        sender: defaultUser.name,
+        isMe: true,
+        text: 'Thank you for reaching out. Thursday at 11:00 AM IST works perfectly for me.',
+        time: '10:42 AM',
+      },
+      {
+        id: 'm3',
+        sender: 'Vikram Singh',
+        isMe: false,
+        text: 'Fantastic! We sent the calendar invite with the Google Meet link.',
+        time: '10:45 AM',
+      },
+    ],
+  },
+  {
+    id: 't2',
+    recipient: 'Priya Mehta',
+    company: 'Northstar Health',
+    role: 'Hiring Admin · Northstar Health',
+    time: 'Yesterday',
+    lastMessage: 'Your take-home review is scheduled for Friday.',
+    messages: [
+      {
+        id: 'm1',
+        sender: 'Priya Mehta',
+        isMe: false,
+        text: 'Thanks for submitting the take-home. The panel reviews it on Friday.',
+        time: 'Yesterday',
+      },
+      {
+        id: 'm2',
+        sender: defaultUser.name,
+        isMe: true,
+        text: 'Perfect, I will keep Friday afternoon free for a follow-up call.',
+        time: 'Yesterday',
+      },
+    ],
+  },
+  {
+    id: 't3',
+    recipient: 'Aarav Sharma',
+    company: 'Northstar Labs Pvt Ltd',
+    role: 'Founder & CEO · Northstar Labs',
+    time: 'Mon',
+    lastMessage: 'Great speaking with you — sharing the full job description now.',
+    messages: [
+      {
+        id: 'm1',
+        sender: 'Aarav Sharma',
+        isMe: false,
+        text: 'Great speaking with you earlier. Sharing the full job description now.',
+        time: 'Mon',
+      },
+    ],
+  },
+];
 
 export default function MessagesPage() {
   const [activeThreadId, setActiveThreadId] = useState(threads[0]?.id || 't1');

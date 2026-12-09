@@ -371,7 +371,7 @@ export default function AdminManualPage() {
               <Search size={32} className="mx-auto text-[#94A3B8] mb-3" />
               <h4 className="text-sm font-semibold text-[#0F1B2D]">No matching pages found</h4>
               <p className="text-xs text-[#64748B] mt-1">
-                Try adjusting your search terms or selecting 'All Modules' from the filter dropdown.
+                Try adjusting your search terms or selecting &apos;All Modules&apos; from the filter dropdown.
               </p>
               <button
                 type="button"
@@ -617,14 +617,14 @@ export default function AdminManualPage() {
                   <tr>
                     <td className="py-2.5 px-3 font-semibold text-[#0F1B2D]">DPIIT Document OCR Failure</td>
                     <td className="py-2.5 px-3 text-[#64748B]">Low scan resolution (&lt;150 DPI) or distorted angles</td>
-                    <td className="py-2.5 px-3">Click 'Request Correction' in <code>/admin/verifications/[id]</code></td>
+                    <td className="py-2.5 px-3">Click &apos;Request Correction&apos; in <code>/admin/verifications/[id]</code></td>
                     <td className="py-2.5 px-3 text-emerald-700">Founder uploads native uncompressed PDF from Startup India</td>
                   </tr>
                   <tr>
                     <td className="py-2.5 px-3 font-semibold text-[#0F1B2D]">Failed Third-Party Webhook</td>
                     <td className="py-2.5 px-3 text-[#64748B]">Partner ATS endpoint timeout (&gt;5000ms) or HTTP 500</td>
                     <td className="py-2.5 px-3">Inspect payload response code at <code>/admin/events</code></td>
-                    <td className="py-2.5 px-3 text-emerald-700">Click 'Retry Failed Event' once partner server recovers</td>
+                    <td className="py-2.5 px-3 text-emerald-700">Click &apos;Retry Failed Event&apos; once partner server recovers</td>
                   </tr>
                   <tr>
                     <td className="py-2.5 px-3 font-semibold text-[#0F1B2D]">Rejected Bank Payout Line</td>

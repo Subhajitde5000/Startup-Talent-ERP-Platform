@@ -221,4 +221,4 @@ async def mark_all_read(db: AsyncSession, user: User) -> int:
         .values(read_at=_now())
     )
     await db.commit()
-    return int(res.rowcount or 0)
+    return int(res.rowcount or 0)  # type: ignore[attr-defined]

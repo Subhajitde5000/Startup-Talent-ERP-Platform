@@ -9,7 +9,7 @@ export default function NotFound() {
         </div>
         <h1 className="text-3xl font-serif font-semibold mb-2">Page not found</h1>
         <p className="text-[#4A5568] mb-6 max-w-lg mx-auto">
-          The page you're looking for doesn't exist or has been moved.
+          The page you&apos;re looking for doesn&apos;t exist or has been moved.
         </p>
         <div className="flex flex-col sm:flex-row gap-3 justify-center">
           <Link

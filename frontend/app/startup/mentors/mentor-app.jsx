@@ -2559,7 +2559,7 @@ export default function MentorApp({ page = 'overview', id = 'rhea' }) {
                         <div className="py-12 text-center" role="status">
                           <p className="text-sm font-semibold">No mentorship requests sent yet.</p>
                           <p className="mt-1 text-xs text-[#4A5568]">
-                            Browse verified advisors and send requests tailored to your startup's needs.
+                            Browse verified advisors and send requests tailored to your startup&apos;s needs.
                           </p>
                           <Link
                             href="/startup/mentors/find"
